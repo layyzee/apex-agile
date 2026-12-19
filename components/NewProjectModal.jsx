@@ -44,7 +44,7 @@ export default function NewProjectModal({
 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-[#121215] border border-white/10 rounded-2xl overflow-hidden shadow-2xl animate-in fade-in duration-150">
+      <div className="w-full max-w-lg bg-[#121215] border border-white/10 rounded-2xl overflow-hidden shadow-sm animate-in fade-in duration-150">
         <div className="p-4 border-b border-white/10 bg-zinc-950 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <FolderPlus className="w-4 h-4 text-blue-400" />

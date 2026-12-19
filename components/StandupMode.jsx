@@ -196,7 +196,7 @@ export default function StandupMode({
                 Daily Standup Mode
               </h2>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 Live Walk-the-Board
               </span>
             </div>
@@ -237,7 +237,7 @@ export default function StandupMode({
           {/* Active 60s Timer Pill */}
           <div className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg border transition-all ${
             timeLeft <= 10 
-              ? 'bg-rose-500/15 border-rose-500/30 text-rose-300 animate-pulse' 
+              ? 'bg-rose-500/15 border-rose-500/30 text-rose-300' 
               : 'bg-zinc-900 border-white/[0.08] text-zinc-200'
           }`}>
             <Clock className="w-3.5 h-3.5 text-zinc-400" />
@@ -663,7 +663,7 @@ export default function StandupMode({
       {/* 4. Flag Blocker Modal */}
       {blockerModalIssue && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[#121114] border border-rose-500/30 p-5 space-y-4 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl bg-[#121114] border border-rose-500/30 p-5 space-y-4 shadow-sm">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-rose-400" />

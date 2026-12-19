@@ -55,7 +55,7 @@ export default function CommandPalette({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-[#121215] border border-white/10 rounded-2xl overflow-hidden shadow-2xl animate-in fade-in duration-100"
+        className="w-full max-w-xl bg-[#121215] border border-white/10 rounded-2xl overflow-hidden shadow-sm animate-in fade-in duration-100"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
