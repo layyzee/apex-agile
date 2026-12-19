@@ -230,7 +230,7 @@ export default function Header({
 
             {/* Profile Popover Menu */}
             {isProfileOpen && (
-              <div className="absolute right-0 top-full mt-2 w-72 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-2 z-50 flex flex-col gap-1 select-none">
+              <div className="absolute right-0 top-full mt-2 w-72 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm py-2 z-50 flex flex-col gap-1 select-none">
                 {/* Active Profile Info */}
                 <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3">
                   <Avatar name={currentUser?.name || 'Balaji Palani'} size="md" />

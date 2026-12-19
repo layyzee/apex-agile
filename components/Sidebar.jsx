@@ -195,7 +195,7 @@ export default function Sidebar({
             onClick={onCloseMobile}
           />
           {/* Drawer Pane */}
-          <aside className="relative w-72 max-w-[85vw] h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-4 flex flex-col z-10 shadow-2xl overflow-y-auto">
+          <aside className="relative w-72 max-w-[85vw] h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-4 flex flex-col z-10 shadow-sm overflow-y-auto">
             {sidebarContent}
           </aside>
         </div>

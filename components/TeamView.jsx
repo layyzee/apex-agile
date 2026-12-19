@@ -103,7 +103,7 @@ export default function TeamView({
       {/* Add Member Modal */}
       {isAddOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-xl p-6 flex flex-col gap-4">
+          <div className="w-full max-w-md rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <h2 className="font-headline text-title-lg text-light-on-surface font-semibold">Add squad member</h2>
               <button

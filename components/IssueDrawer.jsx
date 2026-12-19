@@ -150,7 +150,7 @@ export default function IssueDrawer({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40 select-none">
       <div
-        className="w-full sm:w-[580px] h-full bg-light-surface-container-lowest border-l border-light-outline-variant flex flex-col shadow-2xl overflow-hidden animate-in slide-in-from-right duration-200"
+        className="w-full sm:w-[580px] h-full bg-light-surface-container-lowest border-l border-light-outline-variant flex flex-col shadow-sm overflow-hidden animate-in slide-in-from-right duration-200"
       >
         {/* Drawer Header */}
         <header className="sticky top-0 z-10 h-14 px-gutter-md bg-light-surface-container-lowest border-b border-light-outline-variant flex items-center justify-between gap-gutter-sm">
