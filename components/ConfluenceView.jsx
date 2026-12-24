@@ -22,8 +22,10 @@ import {
   GitBranch,
   BarChart3,
   MessageSquare,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import RetroBoard from './RetroBoard';
 
 const PAGE_TEMPLATES = [
   {
@@ -132,8 +134,13 @@ function renderMarkdownPreview(text = '') {
 export default function ConfluenceView({
   issues = [],
   currentUser,
+  currentProject,
+  activeSprint,
   initialPageId = null,
+  isMobileOpen = false,
+  onCloseMobile,
   onSelectIssue,
+  onIssueCreated,
   onSwitchToJira,
 }) {
   const [spaces, setSpaces] = useState([]);
@@ -388,204 +395,270 @@ export default function ConfluenceView({
     }));
   }, [selectedPage, issues]);
 
-  return (
-    <div className="flex-1 flex min-h-0 overflow-hidden bg-slate-50/50 dark:bg-slate-950">
-      {/* Confluence Left Navigation Rail */}
-      <aside className="hidden md:flex w-64 shrink-0 flex-col justify-between bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-3 overflow-y-auto">
-        <div className="flex flex-col gap-5">
-          {/* Primary Confluence Nav */}
-          <nav aria-label="Confluence navigation" className="flex flex-col gap-0.5">
+  const sidebarInner = (
+    <div className="flex flex-col h-full justify-between">
+      <div className="flex flex-col gap-5">
+        {isMobileOpen && (
+          <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800 md:hidden">
+            <span className="font-headline text-sm font-semibold text-slate-900 dark:text-white">
+              Confluence
+            </span>
             <button
               type="button"
-              onClick={() => {
-                setNavSection('home');
-                setSelectedPageId(null);
-              }}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-left cursor-pointer transition-colors ${
-                navSection === 'home' && !selectedPageId
-                  ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-              }`}
+              onClick={onCloseMobile}
+              aria-label="Close navigation"
+              className="w-7 h-7 rounded flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
             >
-              <Home className="w-4 h-4 shrink-0" />
-              <span>For you</span>
+              <X className="w-4 h-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setNavSection('recent');
-                setSelectedPageId(null);
-              }}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-left cursor-pointer transition-colors ${
-                navSection === 'recent' && !selectedPageId
-                  ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Clock className="w-4 h-4 shrink-0" />
-              <span>Recent</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setNavSection('starred');
-                setSelectedPageId(null);
-              }}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-left cursor-pointer transition-colors ${
-                navSection === 'starred' && !selectedPageId
-                  ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Star className="w-4 h-4 shrink-0" />
-              <span>Starred</span>
-            </button>
-          </nav>
+          </div>
+        )}
+        {/* Primary Confluence Nav */}
+        <nav aria-label="Confluence navigation" className="flex flex-col gap-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              setNavSection('home');
+              setSelectedPageId(null);
+              if (onCloseMobile) onCloseMobile();
+            }}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-left cursor-pointer transition-colors ${
+              navSection === 'home' && !selectedPageId
+                ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Home className="w-4 h-4 shrink-0" />
+            <span>For you</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setNavSection('recent');
+              setSelectedPageId(null);
+              if (onCloseMobile) onCloseMobile();
+            }}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-left cursor-pointer transition-colors ${
+              navSection === 'recent' && !selectedPageId
+                ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Clock className="w-4 h-4 shrink-0" />
+            <span>Recent</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setNavSection('starred');
+              setSelectedPageId(null);
+              if (onCloseMobile) onCloseMobile();
+            }}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-left cursor-pointer transition-colors ${
+              navSection === 'starred' && !selectedPageId
+                ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Star className="w-4 h-4 shrink-0" />
+            <span>Starred</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setNavSection('retro');
+              setSelectedPageId(null);
+              if (onCloseMobile) onCloseMobile();
+            }}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-left cursor-pointer transition-colors ${
+              navSection === 'retro' && !selectedPageId
+                ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <MessageSquare className="w-4 h-4 shrink-0" />
+            <span>Sprint retro board</span>
+          </button>
+        </nav>
 
-          {/* Spaces List */}
-          <div className="flex flex-col gap-1">
+        {/* Spaces List */}
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between px-2.5 pb-1">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Spaces
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsNewSpaceOpen((v) => !v)}
+              aria-label="Create space"
+              className="w-5 h-5 rounded flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {isNewSpaceOpen && (
+            <form onSubmit={handleCreateSpace} className="px-2 pb-2 flex gap-1.5">
+              <input
+                type="text"
+                value={newSpaceName}
+                onChange={(e) => setNewSpaceName(e.target.value)}
+                placeholder="Space name"
+                className="flex-1 min-w-0 px-2 py-1 text-xs rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+              />
+              <button
+                type="submit"
+                className="px-2 py-1 rounded-md bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 cursor-pointer"
+              >
+                Add
+              </button>
+            </form>
+          )}
+
+          <div className="flex flex-col gap-0.5">
+            {spaces.map((spc) => {
+              const isActive = navSection === 'space' && selectedSpaceId === spc.id;
+              return (
+                <button
+                  key={spc.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedSpaceId(spc.id);
+                    setNavSection('space');
+                    setSelectedPageId(null);
+                    if (onCloseMobile) onCloseMobile();
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-left cursor-pointer transition-colors ${
+                    isActive
+                      ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <FolderOpen className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{spc.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Nested Page Tree for Active Space */}
+        {selectedSpace && (
+          <div className="flex flex-col gap-1 border-t border-slate-200/80 dark:border-slate-800 pt-4">
             <div className="flex items-center justify-between px-2.5 pb-1">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Spaces
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                {selectedSpace.name} pages
               </span>
               <button
                 type="button"
-                onClick={() => setIsNewSpaceOpen((v) => !v)}
-                aria-label="Create space"
+                onClick={() => handleCreatePage(null, null)}
+                aria-label="New page in space"
                 className="w-5 h-5 rounded flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {isNewSpaceOpen && (
-              <form onSubmit={handleCreateSpace} className="px-2 pb-2 flex gap-1.5">
-                <input
-                  type="text"
-                  value={newSpaceName}
-                  onChange={(e) => setNewSpaceName(e.target.value)}
-                  placeholder="Space name"
-                  className="flex-1 min-w-0 px-2 py-1 text-xs rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                />
-                <button
-                  type="submit"
-                  className="px-2 py-1 rounded-md bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 cursor-pointer"
-                >
-                  Add
-                </button>
-              </form>
-            )}
-
             <div className="flex flex-col gap-0.5">
-              {spaces.map((spc) => {
-                const isActive = navSection === 'space' && selectedSpaceId === spc.id;
+              {spaceTreePages.roots.map((rootPage) => {
+                const children = spaceTreePages.childrenMap[rootPage.id] || [];
+                const isRootSelected = selectedPageId === rootPage.id;
                 return (
-                  <button
-                    key={spc.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedSpaceId(spc.id);
-                      setNavSection('space');
-                      setSelectedPageId(null);
-                    }}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-left cursor-pointer transition-colors ${
-                      isActive
-                        ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <FolderOpen className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{spc.name}</span>
-                  </button>
+                  <div key={rootPage.id} className="flex flex-col gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPageId(rootPage.id);
+                        setIsEditing(false);
+                        if (onCloseMobile) onCloseMobile();
+                      }}
+                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left cursor-pointer transition-colors ${
+                        isRootSelected
+                          ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate flex-1">{rootPage.title}</span>
+                    </button>
+                    {children.map((child) => {
+                      const isChildSelected = selectedPageId === child.id;
+                      return (
+                        <button
+                          key={child.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedPageId(child.id);
+                            setIsEditing(false);
+                            if (onCloseMobile) onCloseMobile();
+                          }}
+                          className={`w-full flex items-center gap-2 pl-7 pr-2.5 py-1.5 rounded-lg text-xs text-left cursor-pointer transition-colors ${
+                            isChildSelected
+                              ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
+                              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          <FileText className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate flex-1">{child.title}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 );
               })}
             </div>
           </div>
+        )}
+      </div>
 
-          {/* Nested Page Tree for Active Space */}
-          {selectedSpace && (
-            <div className="flex flex-col gap-1 border-t border-slate-200/80 dark:border-slate-800 pt-4">
-              <div className="flex items-center justify-between px-2.5 pb-1">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-                  {selectedSpace.name} pages
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleCreatePage(null, null)}
-                  aria-label="New page in space"
-                  className="w-5 h-5 rounded flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </div>
+      {/* Back to Jira Shortcut */}
+      <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={() => {
+            if (onCloseMobile) onCloseMobile();
+            if (onSwitchToJira) onSwitchToJira();
+          }}
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Jira board</span>
+        </button>
+      </div>
+    </div>
+  );
 
-              <div className="flex flex-col gap-0.5">
-                {spaceTreePages.roots.map((rootPage) => {
-                  const children = spaceTreePages.childrenMap[rootPage.id] || [];
-                  const isRootSelected = selectedPageId === rootPage.id;
-                  return (
-                    <div key={rootPage.id} className="flex flex-col gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedPageId(rootPage.id);
-                          setIsEditing(false);
-                        }}
-                        className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left cursor-pointer transition-colors ${
-                          isRootSelected
-                            ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
-                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                        }`}
-                      >
-                        <FileText className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate flex-1">{rootPage.title}</span>
-                      </button>
-                      {children.map((child) => {
-                        const isChildSelected = selectedPageId === child.id;
-                        return (
-                          <button
-                            key={child.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedPageId(child.id);
-                              setIsEditing(false);
-                            }}
-                            className={`w-full flex items-center gap-2 pl-7 pr-2.5 py-1.5 rounded-lg text-xs text-left cursor-pointer transition-colors ${
-                              isChildSelected
-                                ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
-                                : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            <FileText className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate flex-1">{child.title}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Back to Jira Shortcut */}
-        <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={onSwitchToJira}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Jira board</span>
-          </button>
-        </div>
+  return (
+    <div className="flex-1 flex min-h-0 overflow-hidden bg-slate-50/50 dark:bg-slate-950">
+      {/* Desktop Confluence Left Navigation Rail */}
+      <aside className="hidden md:flex w-64 shrink-0 flex-col bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-3 overflow-y-auto">
+        {sidebarInner}
       </aside>
+
+      {/* Mobile Confluence Drawer */}
+      {isMobileOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
+            onClick={onCloseMobile}
+          />
+          <aside className="relative w-72 max-w-[85vw] h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-4 flex flex-col z-10 overflow-y-auto">
+            {sidebarInner}
+          </aside>
+        </div>
+      )}
 
       {/* Main Content Area */}
       <main className="flex-1 min-w-0 overflow-y-auto p-6 sm:p-8">
         {loading ? (
           <div className="max-w-4xl mx-auto text-sm text-slate-500">Loading pages...</div>
+        ) : navSection === 'retro' && !selectedPage ? (
+          <RetroBoard
+            currentProject={currentProject}
+            activeSprint={activeSprint}
+            currentUser={currentUser}
+            onIssueCreated={onIssueCreated}
+          />
         ) : selectedPage ? (
           /* Page Reader / Editor View */
           <div className="max-w-4xl mx-auto flex flex-col gap-5">

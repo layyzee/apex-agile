@@ -782,6 +782,7 @@ export default function ApexAgileApp() {
               {activeView === 'code' && (
                 <CodeDeploymentsView
                   currentProject={currentProject}
+                  currentUser={currentUser}
                   onSelectIssue={(iss) => {
                     const match = issues.find((i) => i.key === iss.key) || iss;
                     setSelectedIssue(match);
@@ -859,8 +860,13 @@ export default function ApexAgileApp() {
                 <ConfluenceView
                   issues={issues}
                   currentUser={currentUser}
+                  currentProject={currentProject}
+                  activeSprint={activeSprint}
                   initialPageId={confluencePageId}
+                  isMobileOpen={isMobileSidebarOpen}
+                  onCloseMobile={() => setIsMobileSidebarOpen(false)}
                   onSelectIssue={(iss) => setSelectedIssue(iss)}
+                  onIssueCreated={(newIss) => setIssues((prev) => [newIss, ...prev])}
                   onSwitchToJira={() => setActiveView('board')}
                 />
               )}
