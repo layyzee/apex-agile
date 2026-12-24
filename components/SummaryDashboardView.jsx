@@ -339,28 +339,28 @@ ${workloadByAssignee.members.map((m) => `* **${m.name}:** ${m.points} pts across
         {/* Completed */}
         <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-xs uppercase tracking-wider font-semibold">Completed Issues</span>
+            <span className="text-xs font-medium">Completed issues</span>
             <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="my-3">
             <div className="flex items-baseline gap-2">
-              <span className="font-headline text-3xl font-bold tabular-nums text-slate-900 dark:text-white">
+              <span className="font-headline text-3xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {statusMetrics.done}
               </span>
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-xs text-slate-500 font-mono tabular-nums">
                 / {statusMetrics.total} ({statusMetrics.pctDone}%)
               </span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 mt-2 overflow-hidden">
               <div 
                 style={{ width: `${statusMetrics.pctDone}%` }} 
-                className="h-full bg-emerald-500 rounded-full transition-all duration-300" 
+                className="h-full bg-emerald-500 rounded-full transition-[width] duration-300" 
               />
             </div>
           </div>
           <p className="text-[11px] text-slate-500 flex items-center justify-between">
             <span>Points delivered</span>
-            <span className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
+            <span className="font-medium text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">
               {statusMetrics.donePoints} SP
             </span>
           </p>
@@ -369,28 +369,28 @@ ${workloadByAssignee.members.map((m) => `* **${m.name}:** ${m.points} pts across
         {/* In Progress & Review */}
         <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-xs uppercase tracking-wider font-semibold">In Progress &amp; Review</span>
+            <span className="text-xs font-medium">In progress &amp; review</span>
             <Flame className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           </div>
           <div className="my-3">
             <div className="flex items-baseline gap-2">
-              <span className="font-headline text-3xl font-bold tabular-nums text-slate-900 dark:text-white">
+              <span className="font-headline text-3xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {statusMetrics.inProgress + statusMetrics.review}
               </span>
-              <span className="text-xs text-blue-600 dark:text-blue-400 font-mono">
+              <span className="text-xs text-blue-600 dark:text-blue-400 font-mono tabular-nums">
                 ({statusMetrics.pctInProgress + statusMetrics.pctReview}% WIP)
               </span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 mt-2 overflow-hidden">
               <div 
                 style={{ width: `${statusMetrics.pctInProgress + statusMetrics.pctReview}%` }} 
-                className="h-full bg-blue-500 rounded-full transition-all duration-300" 
+                className="h-full bg-blue-500 rounded-full transition-[width] duration-300" 
               />
             </div>
           </div>
           <p className="text-[11px] text-slate-500 flex items-center justify-between">
             <span>Active sprint flow</span>
-            <span className="font-semibold text-blue-600 dark:text-blue-400 font-mono">
+            <span className="font-medium text-blue-600 dark:text-blue-400 font-mono tabular-nums">
               {statusMetrics.inProgressPoints} SP in-flight
             </span>
           </p>
@@ -399,29 +399,29 @@ ${workloadByAssignee.members.map((m) => `* **${m.name}:** ${m.points} pts across
         {/* Blockers & Critical */}
         <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-xs uppercase tracking-wider font-semibold">Blockers &amp; Urgent</span>
+            <span className="text-xs font-medium">Blockers &amp; urgent</span>
             <AlertCircle className={`w-5 h-5 ${urgentMetrics.blockedCount > 0 ? 'text-amber-500' : 'text-slate-400'}`} />
           </div>
           <div className="my-3">
             <div className="flex items-baseline gap-2">
-              <span className="font-headline text-3xl font-bold tabular-nums text-slate-900 dark:text-white">
+              <span className="font-headline text-3xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {urgentMetrics.blockedCount}
               </span>
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-xs text-slate-500 font-mono tabular-nums">
                 blocked · {urgentMetrics.criticalCount} critical
               </span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 mt-2 overflow-hidden">
               <div 
                 style={{ width: `${Math.min(100, urgentMetrics.blockedCount * 33)}%` }} 
-                className="h-full bg-amber-500 rounded-full transition-all duration-300" 
+                className="h-full bg-amber-500 rounded-full transition-[width] duration-300" 
               />
             </div>
           </div>
           <p className="text-[11px] text-slate-500 flex items-center justify-between">
-            <span>Sprint Goal Risk</span>
-            <span className={`font-semibold font-mono ${urgentMetrics.blockedCount > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
-              {urgentMetrics.blockedCount > 0 ? 'Triage Required' : 'Shielded'}
+            <span>Sprint goal risk</span>
+            <span className={`font-medium font-mono ${urgentMetrics.blockedCount > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
+              {urgentMetrics.blockedCount > 0 ? 'Triage required' : 'Shielded'}
             </span>
           </p>
         </div>
@@ -429,28 +429,28 @@ ${workloadByAssignee.members.map((m) => `* **${m.name}:** ${m.points} pts across
         {/* Total Velocity Volume */}
         <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-xs uppercase tracking-wider font-semibold">Total Sprint Scope</span>
-            <TrendingUp className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+            <span className="text-xs font-medium">Total sprint scope</span>
+            <TrendingUp className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           </div>
           <div className="my-3">
             <div className="flex items-baseline gap-2">
-              <span className="font-headline text-3xl font-bold tabular-nums text-slate-900 dark:text-white">
+              <span className="font-headline text-3xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {statusMetrics.totalPoints}
               </span>
-              <span className="text-xs text-purple-600 dark:text-purple-400 font-mono">
-                Story Points
+              <span className="text-xs text-slate-500 font-mono">
+                Story points
               </span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 mt-2 overflow-hidden">
               <div 
                 style={{ width: '100%' }} 
-                className="h-full bg-purple-500 rounded-full" 
+                className="h-full bg-blue-500 rounded-full" 
               />
             </div>
           </div>
           <p className="text-[11px] text-slate-500 flex items-center justify-between">
             <span>Historical velocity</span>
-            <span className="font-semibold text-slate-700 dark:text-slate-300 font-mono">
+            <span className="font-medium text-slate-700 dark:text-slate-300 font-mono tabular-nums">
               34 pts rolling avg
             </span>
           </p>

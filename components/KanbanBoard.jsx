@@ -15,21 +15,34 @@ import {
 } from 'lucide-react';
 import Avatar from './Avatar';
 
-function getEpicBadgeStyle(epicName = '') {
+function getEpicDotColor(epicName = '') {
   const name = (epicName || '').toLowerCase();
-  if (name.includes('auth')) {
-    return 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800';
+  if (name.includes('auth')) return 'bg-violet-500';
+  if (name.includes('telemetry')) return 'bg-blue-500';
+  if (name.includes('infra')) return 'bg-rose-500';
+  if (name.includes('design')) return 'bg-emerald-500';
+  return 'bg-slate-400';
+}
+
+function formatColTitle(name = '') {
+  const lower = name.toLowerCase();
+  if (lower === 'to do') return 'To Do';
+  if (lower === 'in progress') return 'In Progress';
+  if (lower === 'in review') return 'In Review';
+  if (lower === 'done') return 'Done';
+  return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+}
+
+function formatEpicLabel(name = '') {
+  if (!name) return 'General';
+  if (name === name.toUpperCase()) {
+    return name
+      .toLowerCase()
+      .split(/\s+/)
+      .map((w) => (w === 'v3' ? 'v3' : w.charAt(0).toUpperCase() + w.slice(1)))
+      .join(' ');
   }
-  if (name.includes('telemetry')) {
-    return 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800';
-  }
-  if (name.includes('infra')) {
-    return 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800';
-  }
-  if (name.includes('design')) {
-    return 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
-  }
-  return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+  return name;
 }
 
 export default function KanbanBoard({
@@ -162,10 +175,10 @@ export default function KanbanBoard({
 
         <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-headline text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <h1 className="font-headline text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
               {activeSprint?.name || 'PLAT Sprint 42: Auth & Telemetry'}
             </h1>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium tabular-nums">
               <Clock className="w-3.5 h-3.5" />
               <span>6 days remaining</span>
             </span>
@@ -259,7 +272,7 @@ export default function KanbanBoard({
         </div>
 
         {/* Sprint Summary Metrics */}
-        <div className="flex items-center gap-3 text-xs text-slate-500 font-mono">
+        <div className="flex items-center gap-3 text-xs text-slate-500 font-mono tabular-nums">
           <span>{filteredIssues.length} issues</span>
           <span>·</span>
           <span>{totalPoints} story points</span>
@@ -306,17 +319,17 @@ export default function KanbanBoard({
               onDragOver={(e) => handleDragOver(e, col.id)}
               onDragLeave={() => handleDragLeave(col.id)}
               onDrop={(e) => handleDrop(e, col.id)}
-              className={`rounded-lg md:bg-slate-100/70 md:dark:bg-slate-800/40 p-0 md:p-3 flex-col gap-2.5 min-h-0 md:min-h-[460px] transition-colors ${
+              className={`rounded-xl md:bg-slate-100/70 md:dark:bg-slate-800/40 p-0 md:p-3 flex-col gap-2.5 min-h-0 md:min-h-[460px] transition-colors ${
                 isTarget ? 'ring-2 ring-blue-500 bg-blue-50 dark:bg-blue-950/20' : ''
               } ${isSelectedMobile ? 'flex' : 'hidden md:flex'}`}
             >
               {/* Column Header (Desktop only) */}
               <header className="hidden md:flex items-center justify-between pb-2 border-b border-slate-200/80 dark:border-slate-700/60">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                    {col.name}
+                  <h2 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    {formatColTitle(col.name)}
                   </h2>
-                  <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                  <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[11px] font-mono font-medium tabular-nums rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
                     {colIssues.length}
                   </span>
                 </div>
@@ -338,8 +351,9 @@ export default function KanbanBoard({
                 ) : (
                   colIssues.map((issue) => {
                     const isSelected = selectedIssueId === issue.id;
-                    const epicName = issue.epic_name || (issue.epic_id ? issue.epic_id.replace('epic-', '').toUpperCase() : 'AUTH V3');
-                    const epicBadgeClass = getEpicBadgeStyle(epicName);
+                    const rawEpic = issue.epic_name || (issue.epic_id ? issue.epic_id.replace('epic-', '') : 'Auth v3');
+                    const epicDotColor = getEpicDotColor(rawEpic);
+                    const epicLabel = formatEpicLabel(rawEpic);
                     const issueType = (issue.issue_type || 'story').toLowerCase();
                     const priority = (issue.priority || 'medium').toLowerCase();
 
@@ -349,19 +363,20 @@ export default function KanbanBoard({
                         draggable
                         onDragStart={(e) => handleDragStart(e, issue.id)}
                         onClick={() => onSelectIssue && onSelectIssue(issue)}
-                        className={`w-full p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-xs transition-all cursor-pointer flex flex-col gap-2.5 shadow-2xs ${
+                        className={`w-full p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-xs transition-[border-color,box-shadow] cursor-pointer flex flex-col gap-2.5 shadow-2xs ${
                           isSelected ? 'ring-2 ring-blue-500 border-blue-500' : ''
                         }`}
                       >
-                        {/* Epic Lozenge */}
+                        {/* Epic Label */}
                         <div className="flex items-center justify-between">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider border ${epicBadgeClass}`}>
-                            {epicName}
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/60">
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${epicDotColor}`} />
+                            <span>{epicLabel}</span>
                           </span>
                         </div>
 
                         {/* Card Title */}
-                        <h3 className="font-title text-sm text-slate-900 dark:text-white font-semibold leading-snug line-clamp-2">
+                        <h3 className="font-title text-sm text-slate-900 dark:text-white font-medium leading-snug line-clamp-2">
                           {issue.title}
                         </h3>
 
@@ -389,7 +404,7 @@ export default function KanbanBoard({
                               <Equal className="w-4 h-4 text-amber-500 shrink-0" title="Medium priority" />
                             )}
 
-                            <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold">
+                            <span className="font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium border border-slate-200/60 dark:border-slate-700/60">
                               {issue.story_points || 0}
                             </span>
 
