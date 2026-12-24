@@ -90,7 +90,8 @@ export async function PATCH(request) {
   try {
     const db = getDb();
     const body = await request.json();
-    const { sprint_id, action, start_date, end_date, rollover_destination } = body;
+    const { sprint_id, action, start_date, end_date, rollover_destination, actor } = body;
+    const actorName = actor || 'Balaji Palani';
 
     if (!sprint_id || !action) {
       return NextResponse.json({ success: false, error: 'sprint_id and action are required' }, { status: 400 });
@@ -132,8 +133,20 @@ export async function PATCH(request) {
         WHERE i.sprint_id = ? AND ws.category != 'done'
       `).all(sprint_id);
 
-      // 3. Rollover incomplete issues to target destination (Next Sprint or Backlog null)
-      const targetSprintId = rollover_destination === 'backlog' ? null : rollover_destination;
+      // 3. Rollover incomplete issues to target destination (Next Sprint, Create New Sprint, or Backlog null)
+      let targetSprintId = rollover_destination === 'backlog' ? null : rollover_destination;
+      if (rollover_destination === 'create_new') {
+        const newId = `sprint-${Date.now().toString(36)}`;
+        const count = db.prepare('SELECT COUNT(*) as c FROM sprints WHERE project_id = ?').get(currentSprint.project_id)?.c || 1;
+        const startD = new Date().toISOString().split('T')[0];
+        const endD = new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0];
+        db.prepare(`
+          INSERT INTO sprints (id, project_id, name, goal, duration_weeks, start_date, end_date, status)
+          VALUES (?, ?, ?, 'Continuation from previous sprint', 2, ?, ?, 'future')
+        `).run(newId, currentSprint.project_id, `Sprint ${count + 1}`, startD, endD);
+        targetSprintId = newId;
+      }
+
       const updateStmt = db.prepare(`UPDATE issues SET sprint_id = ? WHERE id = ?`);
 
       for (const iss of incompleteIssues) {
@@ -142,10 +155,11 @@ export async function PATCH(request) {
         // Record history log
         db.prepare(`
           INSERT INTO issue_history (id, issue_id, actor, field_changed, old_value, new_value)
-          VALUES (?, ?, 'Balaji Palani', 'sprint_rollover', ?, ?)
+          VALUES (?, ?, ?, 'sprint_rollover', ?, ?)
         `).run(
           `hist-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
           iss.id,
+          actorName,
           currentSprint.name,
           targetSprintId ? 'Rolled over to Next Sprint' : 'Moved back to Product Backlog'
         );
