@@ -26,6 +26,31 @@ import {
   Legend,
 } from 'recharts';
 
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload || payload.length === 0) return null;
+  return (
+    <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 shadow-sm text-xs">
+      <p className="font-medium text-slate-900 dark:text-white mb-1">{label}</p>
+      <div className="flex flex-col gap-0.5">
+        {payload.map((entry) => (
+          <div key={entry.dataKey} className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: entry.color }}
+              />
+              <span>{entry.name}</span>
+            </span>
+            <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-white">
+              {entry.value}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AnalyticsView({
   activeSprint,
   issues = [],
@@ -334,10 +359,10 @@ export default function AnalyticsView({
           <div className="w-full h-72">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={cfdData} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} allowDecimals={false} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.2)" />
+                <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#94A3B8' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#94A3B8' }} allowDecimals={false} />
+                <Tooltip content={<ChartTooltip />} />
                 <Legend wrapperStyle={{ fontSize: '12px' }} />
                 <Area type="monotone" dataKey="done" stackId="1" stroke="#16A34A" fill="#22C55E" fillOpacity={0.25} name="Done" />
                 <Area type="monotone" dataKey="review" stackId="1" stroke="#7C3AED" fill="#8B5CF6" fillOpacity={0.25} name="In Review" />
@@ -363,10 +388,10 @@ export default function AnalyticsView({
             <div className="w-full h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={velocityHistory} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="sprint" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.2)" />
+                  <XAxis dataKey="sprint" tick={{ fontSize: 11, fill: '#94A3B8' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#94A3B8' }} />
+                  <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Bar dataKey="committed" fill="#CBD5E1" radius={[4, 4, 0, 0]} name="Committed SP" />
                   <Bar dataKey="completed" fill="#0C66E4" radius={[4, 4, 0, 0]} name="Completed SP" />
@@ -389,10 +414,10 @@ export default function AnalyticsView({
             <div className="w-full h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={burndownData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.2)" />
+                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#94A3B8' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#94A3B8' }} />
+                  <Tooltip content={<ChartTooltip />} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Line type="monotone" dataKey="ideal" stroke="#94A3B8" strokeDasharray="4 4" dot={false} name="Ideal SP" />
                   <Line type="monotone" dataKey="actual" stroke="#0C66E4" strokeWidth={2} connectNulls={false} name="Remaining SP" />
