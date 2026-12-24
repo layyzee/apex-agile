@@ -946,6 +946,7 @@ export default function ApexAgileApp() {
         onClose={() => setIsCmdKOpen(false)}
         issues={issues}
         onSelectIssue={(iss) => setSelectedIssue(iss)}
+        onOpenConfluencePage={handleOpenConfluencePage}
       />
 
       {/* Live Daily Standup Mode */}
