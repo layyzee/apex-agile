@@ -73,10 +73,10 @@ export default function Header({
   };
 
   const navItems = [
-    { id: 'summary', label: 'Your work' },
+    { id: 'foryou', label: 'Your work' },
     { id: 'board', label: 'Projects' },
     { id: 'issues', label: 'Filters' },
-    { id: 'timeline', label: 'Dashboards' },
+    { id: 'summary', label: 'Dashboards' },
     { id: 'team', label: 'Teams' },
   ];
 

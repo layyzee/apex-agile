@@ -12,7 +12,8 @@ import {
   Bookmark,
   Bug,
   CheckCircle2,
-  Plus
+  Plus,
+  FileText
 } from 'lucide-react';
 import Avatar from './Avatar';
 
@@ -40,20 +41,15 @@ export default function IssueDrawer({
   allIssues = [],
   components = [],
   fixVersions = [],
+  currentUser,
   onClose,
   onSaveIssue,
   onDeleteIssue,
+  onOpenConfluencePage,
 }) {
   const [formData, setFormData] = useState({ ...issue });
-  const [comments, setComments] = useState([
-    {
-      id: 1,
-      author: 'Priya Nair',
-      avatar: AVATARS.priya,
-      time: '1h ago',
-      text: 'Added audit event schema for token rotation failures so Datadog alerts fire within 30s.',
-    },
-  ]);
+  const [comments, setComments] = useState([]);
+  const [linkedPages, setLinkedPages] = useState([]);
   const [commentInput, setCommentInput] = useState('');
   const [subtasks, setSubtasks] = useState([]);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
@@ -68,8 +64,10 @@ export default function IssueDrawer({
     try {
       const res = await fetch(`/api/issues/${id}`);
       const data = await res.json();
-      if (data.success && data.subtasks) {
-        setSubtasks(data.subtasks);
+      if (data.success) {
+        setSubtasks(data.subtasks || []);
+        setComments(data.comments || []);
+        setLinkedPages(data.linkedPages || []);
       }
     } catch (err) {
       console.error(err);
@@ -87,20 +85,27 @@ export default function IssueDrawer({
     }
   };
 
-  const handleAddComment = (e) => {
+  const handleAddComment = async (e) => {
     e.preventDefault();
-    if (!commentInput.trim()) return;
-    setComments((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        author: 'Elena Rostova',
-        avatar: AVATARS.elena,
-        time: 'Just now',
-        text: commentInput.trim(),
-      },
-    ]);
+    const text = commentInput.trim();
+    if (!text) return;
     setCommentInput('');
+    try {
+      const res = await fetch(`/api/issues/${formData.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          author_name: currentUser?.name || 'Balaji Palani',
+          body: text,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.comment) {
+        setComments((prev) => [...prev, data.comment]);
+      }
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const handleAddSubtask = async (e) => {
@@ -279,6 +284,38 @@ export default function IssueDrawer({
             </div>
           </section>
 
+          {/* Linked Confluence Pages */}
+          {linkedPages.length > 0 && (
+            <section className="flex flex-col gap-gutter-sm">
+              <h2 className="font-title text-title-sm text-light-on-surface font-semibold">
+                Confluence pages ({linkedPages.length})
+              </h2>
+              <div className="flex flex-col gap-1.5">
+                {linkedPages.map((pg) => (
+                  <button
+                    key={pg.id}
+                    type="button"
+                    onClick={() => onOpenConfluencePage && onOpenConfluencePage(pg.id)}
+                    className="w-full p-2.5 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant hover:border-blue-400 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FileText className="w-4 h-4 text-blue-600 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-light-on-surface truncate">{pg.title}</p>
+                        <p className="text-[11px] text-light-on-surface-variant truncate">{pg.space_name}</p>
+                      </div>
+                    </div>
+                    {pg.status === 'draft' && (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 shrink-0">
+                        Draft
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Development / Linked PR Section */}
           <section className="flex flex-col gap-gutter-sm">
             <h2 className="font-title text-title-sm text-light-on-surface font-semibold">Development</h2>
@@ -352,24 +389,34 @@ export default function IssueDrawer({
           <section className="flex flex-col gap-gutter-md">
             <h2 className="font-title text-title-sm text-light-on-surface font-semibold">Activity &amp; Comments</h2>
             <div className="flex flex-col gap-gutter-md">
-              {comments.map((c) => (
-                <div key={c.id} className="flex items-start gap-gutter-sm">
-                  <Avatar name={c.author} size="sm" />
-                  <div className="flex-1 p-gutter-md rounded bg-light-surface-container-lowest border border-light-outline-variant">
-                    <div className="flex items-center justify-between gap-gutter-xs mb-1">
-                      <span className="font-title text-title-sm text-light-on-surface font-semibold">
-                        {c.author}
-                      </span>
-                      <span className="font-body text-body-sm text-light-on-surface-variant">
-                        {c.time}
-                      </span>
+              {comments.length === 0 ? (
+                <p className="text-xs text-light-on-surface-variant">No comments yet. Start the discussion below.</p>
+              ) : (
+                comments.map((c) => {
+                  const author = c.author_name || c.author || 'Balaji Palani';
+                  const timeLabel = c.created_at
+                    ? new Date(c.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+                    : c.time || 'Just now';
+                  return (
+                    <div key={c.id} className="flex items-start gap-gutter-sm">
+                      <Avatar name={author} size="sm" />
+                      <div className="flex-1 p-gutter-md rounded bg-light-surface-container-lowest border border-light-outline-variant">
+                        <div className="flex items-center justify-between gap-gutter-xs mb-1">
+                          <span className="font-title text-title-sm text-light-on-surface font-semibold">
+                            {author}
+                          </span>
+                          <span className="font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                            {timeLabel}
+                          </span>
+                        </div>
+                        <p className="font-body text-body-sm text-light-on-surface-variant">
+                          {c.body || c.text}
+                        </p>
+                      </div>
                     </div>
-                    <p className="font-body text-body-sm text-light-on-surface-variant">
-                      {c.text}
-                    </p>
-                  </div>
-                </div>
-              ))}
+                  );
+                })
+              )}
             </div>
           </section>
         </div>

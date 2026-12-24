@@ -132,6 +132,7 @@ function renderMarkdownPreview(text = '') {
 export default function ConfluenceView({
   issues = [],
   currentUser,
+  initialPageId = null,
   onSelectIssue,
   onSwitchToJira,
 }) {
@@ -141,7 +142,14 @@ export default function ConfluenceView({
 
   const [navSection, setNavSection] = useState('home'); // 'home' | 'recent' | 'starred' | 'space'
   const [selectedSpaceId, setSelectedSpaceId] = useState('spc-plat');
-  const [selectedPageId, setSelectedPageId] = useState(null);
+  const [selectedPageId, setSelectedPageId] = useState(initialPageId);
+
+  useEffect(() => {
+    if (initialPageId) {
+      setSelectedPageId(initialPageId);
+      setIsEditing(false);
+    }
+  }, [initialPageId]);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Editor state

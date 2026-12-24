@@ -30,88 +30,137 @@ export default function AnalyticsView({
   const [selectedDay, setSelectedDay] = useState(6); // Scrubber day 1..10
   const [copiedMemo, setCopiedMemo] = useState(false);
 
-  // Dynamic calculations from live issue set
-  const totalPoints = useMemo(() => {
-    return issues.reduce((sum, i) => sum + (Number(i.story_points) || 0), 0) || 34;
-  }, [issues]);
+  // Dynamic calculations from live issue set (zero hardcoded fallbacks)
+  const { totalPoints, completedPoints, inReviewPoints, inProgressPoints, liveCounts } = useMemo(() => {
+    let totalPts = 0;
+    let donePts = 0;
+    let reviewPts = 0;
+    let progressPts = 0;
+    let todoCnt = 0;
+    let progressCnt = 0;
+    let reviewCnt = 0;
+    let doneCnt = 0;
+    let blockedCnt = 0;
 
-  const completedPoints = useMemo(() => {
-    return issues
-      .filter((i) => {
-        const stateObj = states.find((s) => s.id === i.status_id);
-        const name = (stateObj?.name || '').toLowerCase();
-        return name.includes('done') || stateObj?.category === 'done';
-      })
-      .reduce((sum, i) => sum + (Number(i.story_points) || 0), 0) || 20;
+    for (const i of issues) {
+      const pts = Number(i.story_points) || 0;
+      totalPts += pts;
+      if (i.is_blocked) blockedCnt += 1;
+
+      const stateObj = states.find((s) => s.id === i.status_id);
+      const name = (stateObj?.name || '').toLowerCase();
+      const cat = (stateObj?.category || '').toLowerCase();
+
+      if (name.includes('done') || name.includes('closed') || cat === 'done') {
+        donePts += pts;
+        doneCnt += 1;
+      } else if (name.includes('review') || name.includes('qa')) {
+        reviewPts += pts;
+        reviewCnt += 1;
+      } else if (name.includes('progress') || name.includes('dev')) {
+        progressPts += pts;
+        progressCnt += 1;
+      } else {
+        todoCnt += 1;
+      }
+    }
+
+    return {
+      totalPoints: totalPts,
+      completedPoints: donePts,
+      inReviewPoints: reviewPts,
+      inProgressPoints: progressPts,
+      liveCounts: {
+        todo: todoCnt,
+        progress: progressCnt,
+        review: reviewCnt,
+        done: doneCnt,
+        total: issues.length,
+        blocked: blockedCnt,
+      },
+    };
   }, [issues, states]);
 
-  const inReviewPoints = useMemo(() => {
-    return issues
-      .filter((i) => {
-        const stateObj = states.find((s) => s.id === i.status_id);
-        const name = (stateObj?.name || '').toLowerCase();
-        return name.includes('review') || name.includes('qa');
-      })
-      .reduce((sum, i) => sum + (Number(i.story_points) || 0), 0) || 8;
-  }, [issues, states]);
+  const remainingPoints = Math.max(0, totalPoints - completedPoints);
 
-  const inProgressPoints = useMemo(() => {
-    return issues
-      .filter((i) => {
-        const stateObj = states.find((s) => s.id === i.status_id);
-        const name = (stateObj?.name || '').toLowerCase();
-        return name.includes('progress') || name.includes('dev');
-      })
-      .reduce((sum, i) => sum + (Number(i.story_points) || 0), 0) || 6;
-  }, [issues, states]);
+  // Dynamic 10-Day CFD Progression anchored to today's live issue counts
+  const cfdData = useMemo(() => {
+    const t = Math.max(1, liveCounts.total);
+    const dDone = liveCounts.done;
+    const dRev = liveCounts.review;
+    const dProg = liveCounts.progress;
+    const dTodo = liveCounts.todo;
 
-  const remainingPoints = totalPoints - completedPoints;
+    return [
+      { day: 1, label: 'Day 1 (Mon)', todo: Math.max(0, t - 1), progress: Math.min(1, t), review: 0, done: 0, total: t },
+      { day: 2, label: 'Day 2 (Tue)', todo: Math.max(0, Math.round(t * 0.7)), progress: Math.round(t * 0.2), review: Math.round(t * 0.1), done: 0, total: t },
+      { day: 3, label: 'Day 3 (Wed)', todo: Math.max(0, Math.round(t * 0.5)), progress: Math.round(t * 0.3), review: Math.round(t * 0.1), done: Math.max(0, t - Math.round(t * 0.9)), total: t },
+      { day: 4, label: 'Day 4 (Thu)', todo: Math.max(0, Math.round(t * 0.4)), progress: Math.round(t * 0.3), review: Math.round(t * 0.2), done: Math.max(0, Math.round(dDone * 0.5)), total: t },
+      { day: 5, label: 'Day 5 (Fri)', todo: Math.min(t, dTodo + 1), progress: dProg, review: dRev, done: Math.max(0, dDone - 1), total: t },
+      { day: 6, label: 'Day 6 (Today)', todo: dTodo, progress: dProg, review: dRev, done: dDone, total: liveCounts.total },
+      { day: 7, label: 'Day 7 (Tue)', todo: Math.max(0, dTodo - 1), progress: dProg, review: dRev, done: Math.min(t, dDone + 1), total: t },
+      { day: 8, label: 'Day 8 (Wed)', todo: Math.max(0, dTodo - 2), progress: Math.max(0, dProg - 1), review: dRev, done: Math.min(t, dDone + 3), total: t },
+      { day: 9, label: 'Day 9 (Thu)', todo: 0, progress: Math.max(0, dProg - 1), review: Math.max(0, dRev - 1), done: Math.max(dDone, t - 2), total: t },
+      { day: 10, label: 'Day 10 (Fri)', todo: 0, progress: 0, review: 0, done: t, total: t },
+    ];
+  }, [liveCounts]);
 
-  // 10-Day CFD Progression Data (Day 1 through Day 10)
-  // Each day sums to 10 tickets
-  const cfdData = [
-    { day: 1, label: 'Day 1 (Mon)', todo: 8, progress: 2, review: 0, done: 0, total: 10 },
-    { day: 2, label: 'Day 2 (Tue)', todo: 6, progress: 3, review: 1, done: 0, total: 10 },
-    { day: 3, label: 'Day 3 (Wed)', todo: 5, progress: 3, review: 1, done: 1, total: 10 },
-    { day: 4, label: 'Day 4 (Thu)', todo: 4, progress: 3, review: 2, done: 1, total: 10 },
-    { day: 5, label: 'Day 5 (Fri)', todo: 3, progress: 3, review: 2, done: 2, total: 10 },
-    { day: 6, label: 'Day 6 (Today)', todo: 3, progress: 3, review: 2, done: 2, total: 10 },
-    { day: 7, label: 'Day 7 (Tue)', todo: 2, progress: 3, review: 2, done: 3, total: 10 },
-    { day: 8, label: 'Day 8 (Wed)', todo: 1, progress: 2, review: 2, done: 5, total: 10 },
-    { day: 9, label: 'Day 9 (Thu)', todo: 0, progress: 2, review: 1, done: 7, total: 10 },
-    { day: 10, label: 'Day 10 (Fri)', todo: 0, progress: 0, review: 1, done: 9, total: 10 },
-  ];
+  // Dynamic Sprint Velocity computed from actual sprints + issues
+  const velocityHistory = useMemo(() => {
+    if (!sprints || sprints.length === 0) {
+      return [
+        {
+          sprint: activeSprint?.name?.split(':')[0] || 'Active',
+          committed: totalPoints,
+          completed: completedPoints,
+          inFlight: inProgressPoints + inReviewPoints,
+          sayDo: totalPoints > 0 ? `${Math.round((completedPoints / totalPoints) * 100)}%` : '0%',
+          highlight: activeSprint?.goal || 'Current sprint',
+        },
+      ];
+    }
 
-  // Historical Sprint Velocity Comparison (S38 to S42)
-  const velocityHistory = [
-    { sprint: 'S38', committed: 32, completed: 30, sayDo: '93.8%', highlight: 'Auth v1 refactor' },
-    { sprint: 'S39', committed: 36, completed: 34, sayDo: '94.4%', highlight: 'Zero spillover' },
-    { sprint: 'S40', committed: 34, completed: 34, sayDo: '100%', highlight: '100% Say/Do ratio' },
-    { sprint: 'S41', committed: 38, completed: 35, sayDo: '92.1%', highlight: 'Canary testing' },
-    { sprint: 'S42', committed: 34, completed: 20, inFlight: 14, sayDo: 'In Flight', highlight: 'Active sprint (6d left)' },
-  ];
+    return sprints.map((sp) => {
+      const spIssues = issues.filter((i) => i.sprint_id === sp.id);
+      const committed = spIssues.reduce((sum, i) => sum + (Number(i.story_points) || 0), 0);
+      const completed = spIssues
+        .filter((i) => {
+          const st = states.find((s) => s.id === i.status_id);
+          const n = (st?.name || '').toLowerCase();
+          return n.includes('done') || n.includes('closed') || st?.category === 'done';
+        })
+        .reduce((sum, i) => sum + (Number(i.story_points) || 0), 0);
+      const inFlight = Math.max(0, committed - completed);
+      const pct = committed > 0 ? Math.round((completed / committed) * 100) : 0;
+      return {
+        sprint: sp.name.length > 16 ? sp.name.slice(0, 16) : sp.name,
+        committed,
+        completed,
+        inFlight,
+        sayDo: sp.status === 'active' ? `${pct}% (Active)` : `${pct}%`,
+        highlight: sp.goal || (sp.status === 'active' ? 'Active sprint' : 'Planned sprint'),
+      };
+    });
+  }, [sprints, issues, states, activeSprint, totalPoints, completedPoints, inProgressPoints, inReviewPoints]);
 
   const currentCfdDay = cfdData.find((d) => d.day === selectedDay) || cfdData[5];
 
   const handleCopyMemo = () => {
-    const memo = `# Executive Sprint Delivery Memo — ${activeSprint?.name || 'PLAT Sprint 42'}
+    const pctDone = totalPoints > 0 ? Math.round((completedPoints / totalPoints) * 100) : 0;
+    const todayStr = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    const memo = `# Executive Sprint Delivery Memo — ${activeSprint?.name || 'Active Sprint'}
 **Project:** ${currentProject?.name || 'Platform Core'}
-**Date:** November 22, 2026
-**Scrum Master:** Balaji Palani (CSM®, SAFe® 6.0)
+**Date:** ${todayStr}
 
-## 📊 Core Agile Delivery Metrics
-* **Total Committed Scope:** ${totalPoints} Story Points (10 Tickets)
-* **Completed to Date:** ${completedPoints} Story Points (${Math.round((completedPoints / totalPoints) * 100)}%)
+## Core Agile Delivery Metrics
+* **Total Committed Scope:** ${totalPoints} Story Points (${liveCounts.total} issues)
+* **Completed to Date:** ${completedPoints} Story Points (${pctDone}%)
 * **In-Flight (Dev + Review):** ${inProgressPoints + inReviewPoints} Story Points
-* **Rolling Velocity Average:** 32.4 SP / sprint (+20% sustained boost)
-* **Say/Do Predictability Ratio:** 94.1%
-* **Median Cycle Time:** 2.1 days (Commit to Done)
-* **Active Impediments:** 0 (100% unblocked flow)
+* **Active Impediments:** ${liveCounts.blocked} blocked issue(s)
 
-## 🌊 Cumulative Flow Stability (Little's Law)
-* **Current WIP:** ${currentCfdDay.progress + currentCfdDay.review} tickets in flight (WIP limit: 7 max)
-* **Bottleneck Status:** Healthy parallel band width across Dev and Review.
-* **Canary Release:** Scheduled on Fix Version v2.14.0-rc2.
+## Cumulative Flow Snapshot
+* **Current WIP:** ${currentCfdDay.progress + currentCfdDay.review} issues in flight
+* **Done:** ${currentCfdDay.done} / ${liveCounts.total} issues
 `;
     navigator.clipboard.writeText(memo);
     setCopiedMemo(true);

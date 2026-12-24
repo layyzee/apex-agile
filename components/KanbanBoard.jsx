@@ -55,6 +55,7 @@ export default function KanbanBoard({
   onUpdateIssueStatus,
   onCompleteSprint,
   onOpenStandup,
+  onNewIssue,
 }) {
   const [searchBoard, setSearchBoard] = useState('');
   const [selectedAssignee, setSelectedAssignee] = useState(null);
@@ -180,7 +181,15 @@ export default function KanbanBoard({
             </h1>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium tabular-nums">
               <Clock className="w-3.5 h-3.5" />
-              <span>6 days remaining</span>
+              <span>
+                {(() => {
+                  if (!activeSprint?.end_date) return 'Active sprint';
+                  const diff = Math.ceil((new Date(activeSprint.end_date) - new Date()) / (1000 * 60 * 60 * 24));
+                  if (diff < 0) return 'Sprint ended';
+                  if (diff === 0) return 'Ends today';
+                  return `${diff} ${diff === 1 ? 'day' : 'days'} remaining`;
+                })()}
+              </span>
             </span>
           </div>
 
@@ -335,6 +344,7 @@ export default function KanbanBoard({
                 </div>
                 <button
                   type="button"
+                  onClick={() => onNewIssue && onNewIssue(col.id)}
                   aria-label={`Add issue to ${col.name}`}
                   className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                 >

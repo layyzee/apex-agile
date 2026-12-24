@@ -19,6 +19,7 @@ import CodeDeploymentsView from '@/components/CodeDeploymentsView';
 import ProjectsDirectoryView from '@/components/ProjectsDirectoryView';
 import ServiceDeskView from '@/components/ServiceDeskView';
 import ConfluenceView from '@/components/ConfluenceView';
+import ForYouView from '@/components/ForYouView';
 import JqlBar from '@/components/JqlBar';
 import StandupMode from '@/components/StandupMode';
 import IssueDrawer from '@/components/IssueDrawer';
@@ -68,6 +69,13 @@ export default function ApexAgileApp() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isCmdKOpen, setIsCmdKOpen] = useState(false);
   const [isStandupOpen, setIsStandupOpen] = useState(false);
+  const [confluencePageId, setConfluencePageId] = useState(null);
+
+  const handleOpenConfluencePage = (pageId) => {
+    setConfluencePageId(pageId);
+    setSelectedIssue(null);
+    setActiveView('confluence');
+  };
 
   // 1. Initial Load: Projects & Users
   useEffect(() => {
@@ -733,6 +741,10 @@ export default function ApexAgileApp() {
                   onUpdateIssueStatus={handleUpdateIssueStatus}
                   onCompleteSprint={() => setActiveView('backlog')}
                   onOpenStandup={() => setIsStandupOpen(true)}
+                  onNewIssue={() => {
+                    setNewIssueSprintId(activeSprint?.id || null);
+                    setIsNewIssueOpen(true);
+                  }}
                 />
               )}
 
@@ -847,8 +859,23 @@ export default function ApexAgileApp() {
                 <ConfluenceView
                   issues={issues}
                   currentUser={currentUser}
+                  initialPageId={confluencePageId}
                   onSelectIssue={(iss) => setSelectedIssue(iss)}
                   onSwitchToJira={() => setActiveView('board')}
+                />
+              )}
+
+              {activeView === 'foryou' && (
+                <ForYouView
+                  projects={projects}
+                  currentProject={currentProject}
+                  issues={issues}
+                  states={states}
+                  currentUser={currentUser}
+                  onSelectProject={(p) => setCurrentProject(p)}
+                  onSelectIssue={(iss) => setSelectedIssue(iss)}
+                  onOpenConfluencePage={handleOpenConfluencePage}
+                  setActiveView={setActiveView}
                 />
               )}
             </>
@@ -866,9 +893,11 @@ export default function ApexAgileApp() {
           allIssues={issues}
           components={components}
           fixVersions={fixVersions}
+          currentUser={currentUser}
           onClose={() => setSelectedIssue(null)}
           onSaveIssue={handleSaveIssue}
           onDeleteIssue={handleDeleteIssue}
+          onOpenConfluencePage={handleOpenConfluencePage}
         />
       )}
 
