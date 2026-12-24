@@ -372,14 +372,14 @@ export default function Header({
       </header>
 
       {/* Bottom Mobile Navigation Bar */}
-      <nav aria-label="Mobile navigation" className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 grid grid-cols-4 items-center select-none shadow-lg">
+      <nav aria-label="Mobile navigation" className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 items-center select-none shadow-lg">
         <button
           onClick={() => setActiveTab('board')}
           className={`flex flex-col items-center justify-center gap-1 py-1 cursor-pointer ${
             activeTab === 'board' ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
-          <Kanban className="w-5 h-5" />
+          <Kanban className="w-4 h-4" />
           <span className="text-[11px] leading-tight">Board</span>
         </button>
 
@@ -389,7 +389,7 @@ export default function Header({
             activeTab === 'backlog' ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
-          <ListTodo className="w-5 h-5" />
+          <ListTodo className="w-4 h-4" />
           <span className="text-[11px] leading-tight">Backlog</span>
         </button>
 
@@ -399,7 +399,7 @@ export default function Header({
             activeTab === 'issues' ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
-          <Layers className="w-5 h-5" />
+          <Layers className="w-4 h-4" />
           <span className="text-[11px] leading-tight">Issues</span>
         </button>
 
@@ -409,8 +409,18 @@ export default function Header({
             activeTab === 'summary' ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
-          <LayoutDashboard className="w-5 h-5" />
+          <LayoutDashboard className="w-4 h-4" />
           <span className="text-[11px] leading-tight">Summary</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('confluence')}
+          className={`flex flex-col items-center justify-center gap-1 py-1 cursor-pointer ${
+            activeTab === 'confluence' ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          <span className="text-[11px] leading-tight">Docs</span>
         </button>
       </nav>
     </>

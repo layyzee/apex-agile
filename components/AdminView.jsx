@@ -1,88 +1,89 @@
 'use client';
 
-import { useState } from 'react';
-import { Download, X, UserPlus, ShieldCheck } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Download, X, UserPlus, ShieldCheck, Activity } from 'lucide-react';
+import { toast } from 'sonner';
 import Avatar from './Avatar';
-
-const AVATARS = {
-  elena: 'https://lh3.googleusercontent.com/aida/ALJJyrDT0ygT73l1oUoLN-ldq4D7iK67gQRn2Jk7sBkqg00OyGKoqWQZmoRgvpSJ9yBujVKEsKamItF_rzwvRR9GvaIUS4xjNTiLupFexLBJ7GFYZdSJkyY5uCqQXPuCpnXXcN3cZl0SjBUXkf08AfWbQLcqKuuD5bWUTUaMgsKPLsXBFH58TvdsBeHggVY-ycBQeeRkHLak_R1Bx4dYrDhktkSi7Y1mbVHmwnKtJZuZJfFUTrMrLQNe',
-  marcus: 'https://lh3.googleusercontent.com/aida/ALJJyrDgKx4jLzMiXGShOOaAzLOjwe-zDqHHXWBB1EKN99ni4lK8OMMkRiG-_xTTRI7voe3_3HfhmuaPa5-6F_6xJ4jLmz7pBtBqo4WWmFsxDVbWJC_K4-hU1FtU8r_-lAvFTzWcpMVWSnbVsdLHaUUaLN35F1HkIRAKQNdISHkxepLOraNDp84np6OnjPQaRH6GBuDuhRAIfTTnSiJ6_WcsbFEJJAkaKaLCGpruOK8dxOBzLEGjhYYpXw',
-  priya: 'https://lh3.googleusercontent.com/aida/ALJJyrCklGpvdGYSopZxSSrRrPtkBdl957Q7Ogz3uX4fzie9G6mTQH6uP4Ci9ogj6r8yyxr5FSklMt7HTI9LHmOQx-1AJAW00HC-R94bmNKCEc1e-aUownDKA7Pw9u-0SzqwGKOMXci_2P53ra7QQllboBJxCniFDjxsHLcxZZzShy3IZKKuPnALJYUM8lxbC3lHfz-oLxtUKoE_SWLs1a7Uj3mETCnd6AwoJglU90DUhLV8p3Jl2FT6',
-  kenji: 'https://lh3.googleusercontent.com/aida/ALJJyrBLdMi5794naAeeCGG9DPABynyRt6Kim8iD-BJ15u6KvCSy_z-bZ0rWPW2JTpGksViGt4Yhc8-g9QJ2O4mGtC7-aSzx_oMVSgOebe-dPhF6N6c_UQfVmFAqtxO6uiBV29EU8xE7bMFUcK8xvF2msv3T8RMNnRxl_QVBhXA_LavlWbFf1jFPvTN4LuPBqMy4W0pO5UpgwlOHIyzGiTZTEFovVZW8yWTboQYzKXGMJ4Gt6YcDFOE',
-};
-
-const DEFAULT_MEMBERS = [
-  {
-    id: 1,
-    name: 'Elena Rostova',
-    email: 'elena.rostova@acme.dev',
-    avatar: AVATARS.elena,
-    role: 'Org Admin',
-    status: 'Active',
-    lastActive: 'Online now',
-  },
-  {
-    id: 2,
-    name: 'Marcus Vance',
-    email: 'marcus.vance@acme.dev',
-    avatar: AVATARS.marcus,
-    role: 'Project Admin',
-    status: 'Active',
-    lastActive: '12m ago',
-  },
-  {
-    id: 3,
-    name: 'Priya Nair',
-    email: 'priya.nair@acme.dev',
-    avatar: AVATARS.priya,
-    role: 'Member',
-    status: 'Active',
-    lastActive: '1h ago',
-  },
-  {
-    id: 4,
-    name: 'Kenji Sato',
-    email: 'kenji.sato@acme.dev',
-    avatar: AVATARS.kenji,
-    role: 'Project Admin',
-    status: 'Active',
-    lastActive: '2h ago',
-  },
-];
 
 export default function AdminView({
   projects = [],
   users = [],
   issues = [],
 }) {
-  const [members, setMembers] = useState(DEFAULT_MEMBERS);
+  const [members, setMembers] = useState([]);
+  const [logs, setLogs] = useState([]);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('Member');
+
+  useEffect(() => {
+    setMembers(
+      users.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role || 'Member',
+        status: 'Active',
+        capacity: u.capacity_points || 8,
+      }))
+    );
+  }, [users]);
+
+  useEffect(() => {
+    fetch('/api/admin/logs')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success) setLogs(d.logs || []);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleRoleChange = (id, newRole) => {
     setMembers((prev) =>
       prev.map((m) => (m.id === id ? { ...m, role: newRole } : m))
     );
+    toast.success(`Role updated to ${newRole}`);
   };
 
-  const handleInviteSubmit = (e) => {
+  const handleInviteSubmit = async (e) => {
     e.preventDefault();
     if (!inviteEmail.trim()) return;
-    const namePart = inviteEmail.split('@')[0].replace('.', ' ');
-    const capitalName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
-    setMembers((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        name: capitalName,
-        email: inviteEmail.trim(),
-        avatar: AVATARS.elena,
-        role: inviteRole,
-        status: 'Active',
-        lastActive: 'Invited just now',
-      },
-    ]);
+    const namePart = inviteEmail.split('@')[0].replace(/[._-]/g, ' ');
+    const capitalName = namePart
+      .split(' ')
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+
+    try {
+      const res = await fetch('/api/team', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: capitalName || 'New Member',
+          email: inviteEmail.trim(),
+          role: inviteRole,
+          capacity_points: 8,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.user) {
+        setMembers((prev) => [
+          ...prev,
+          {
+            id: data.user.id,
+            name: data.user.name,
+            email: data.user.email,
+            role: data.user.role,
+            status: 'Active',
+            capacity: data.user.capacity_points || 8,
+          },
+        ]);
+        toast.success(`Invited ${data.user.name}`);
+      }
+    } catch {
+      toast.error('Failed to invite member');
+    }
     setInviteEmail('');
     setIsInviteOpen(false);
   };
@@ -90,95 +91,95 @@ export default function AdminView({
   const handleExportData = () => {
     const data = {
       exportedAt: new Date().toISOString(),
-      platform: 'Apex Agile Enterprise v1.0',
+      platform: 'Apex Agile Enterprise',
       projects,
-      users,
+      users: members,
       issues,
+      auditLogs: logs,
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `apex-agile-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `apex-agile-export-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   return (
-    <div className="flex-1 min-w-0 p-gutter-xl flex flex-col gap-gutter-xl select-none">
-      {/* Breadcrumb & Header */}
+    <div className="flex-1 min-w-0 p-gutter-xl flex flex-col gap-gutter-xl select-none overflow-y-auto">
       <div className="flex flex-col gap-gutter-xs">
         <nav aria-label="Breadcrumb" className="flex items-center gap-gutter-xs font-body text-body-sm text-light-on-surface-variant">
-          <span className="hover:text-light-on-surface cursor-pointer">Settings</span>
+          <span>Enterprise</span>
           <span aria-hidden="true">/</span>
-          <span className="hover:text-light-on-surface cursor-pointer">Administration</span>
-          <span aria-hidden="true">/</span>
-          <span className="text-light-on-surface font-medium">Users &amp; access</span>
+          <span className="text-light-on-surface font-medium">Admin &amp; RBAC</span>
         </nav>
 
         <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-          <div>
-            <h1 className="font-headline text-headline-lg text-light-on-surface font-semibold tracking-tight">
-              Users &amp; role-based access
-            </h1>
-            <p className="font-body text-body-sm text-light-on-surface-variant">
-              Manage organization roles, project permissions, and seat allocation
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+          <h1 className="font-headline text-headline-lg text-light-on-surface font-semibold tracking-tight">
+            Admin &amp; RBAC
+          </h1>
+          <div className="flex items-center gap-gutter-sm">
             <button
-              onClick={handleExportData}
               type="button"
-              className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded-sm bg-light-surface-container border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-high transition-colors font-label text-label-md cursor-pointer"
+              onClick={handleExportData}
+              className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-light-surface-container-low border border-light-outline-variant text-light-on-surface text-xs font-medium hover:bg-light-surface-container transition-colors cursor-pointer"
             >
-              <Download className="w-4 h-4" />
-              <span>Export JSON Snapshot</span>
+              <Download className="w-3.5 h-3.5" />
+              <span>Export JSON</span>
             </button>
             <button
-              onClick={() => setIsInviteOpen(true)}
               type="button"
-              className="inline-flex items-center justify-center px-gutter-md py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors font-label text-label-lg cursor-pointer"
+              onClick={() => setIsInviteOpen(true)}
+              className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-xs font-medium transition-colors cursor-pointer"
             >
-              Invite member
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Invite user</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Seat & Security KPI Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-4 gap-gutter-lg">
-        <div className="p-gutter-lg rounded bg-light-surface-container-lowest border border-light-outline-variant">
-          <p className="font-label text-label-sm text-light-on-surface-variant uppercase font-semibold">Licensed seats</p>
-          <p className="font-headline text-headline-md text-light-on-surface tabular-nums mt-1 font-bold">18 / 25</p>
-          <p className="text-xs text-light-on-surface-variant mt-1">7 seats available</p>
+      {/* Security & Policy Summary Strip */}
+      <section aria-label="Security policies" className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+        <div className="p-gutter-lg rounded-xl bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-light-on-surface-variant">Workspace members</p>
+            <p className="font-headline text-title-lg text-light-on-surface font-semibold mt-0.5 tabular-nums">{members.length} active</p>
+          </div>
+          <ShieldCheck className="w-5 h-5 text-emerald-600" />
         </div>
-        <div className="p-gutter-lg rounded bg-light-surface-container-lowest border border-light-outline-variant">
-          <p className="font-label text-label-sm text-light-on-surface-variant uppercase font-semibold">Org admins</p>
-          <p className="font-headline text-headline-md text-light-on-surface tabular-nums mt-1 font-bold">2</p>
-          <p className="text-xs text-light-on-surface-variant mt-1">Full privileged access</p>
+        <div className="p-gutter-lg rounded-xl bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-light-on-surface-variant">Tracked projects</p>
+            <p className="font-headline text-title-lg text-light-on-surface font-semibold mt-0.5 tabular-nums">{projects.length} spaces</p>
+          </div>
+          <span className="px-2 py-0.5 rounded-md bg-status-done-bg text-light-on-surface text-xs font-medium">SQLite</span>
         </div>
-        <div className="p-gutter-lg rounded bg-light-surface-container-lowest border border-light-outline-variant">
-          <p className="font-label text-label-sm text-light-on-surface-variant uppercase font-semibold">Authentication</p>
-          <p className="font-headline text-headline-md text-light-on-surface mt-1 font-bold">Okta SAML 2.0</p>
-          <p className="text-xs text-status-done font-medium mt-1">Enforced with PKCE</p>
-        </div>
-        <div className="p-gutter-lg rounded bg-light-surface-container-lowest border border-light-outline-variant">
-          <p className="font-label text-label-sm text-light-on-surface-variant uppercase font-semibold">Database Latency</p>
-          <p className="font-headline text-headline-md text-status-done tabular-nums mt-1 font-bold">&lt; 3.2 ms</p>
-          <p className="text-xs text-light-on-surface-variant mt-1">Local-first ₹0 cost</p>
+        <div className="p-gutter-lg rounded-xl bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-light-on-surface-variant">Audit events</p>
+            <p className="font-headline text-title-lg text-light-on-surface font-semibold mt-0.5 tabular-nums">{logs.length} recent</p>
+          </div>
+          <Activity className="w-5 h-5 text-blue-600" />
         </div>
       </section>
 
-      {/* Members & Role Assignment Table */}
-      <section aria-label="Organization members" className="rounded bg-light-surface-container-lowest border border-light-outline-variant overflow-x-auto">
-        <table className="w-full text-left border-collapse min-w-[660px]">
+      {/* Members & RBAC Table */}
+      <section aria-label="Members and permissions" className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-x-auto">
+        <header className="px-gutter-lg py-gutter-md border-b border-light-outline-variant bg-light-surface-container-low flex items-center justify-between">
+          <h2 className="font-title text-title-md text-light-on-surface font-semibold tabular-nums">
+            Members &amp; roles ({members.length})
+          </h2>
+        </header>
+        <table className="w-full text-left border-collapse min-w-[640px]">
           <thead>
             <tr className="border-b border-light-outline-variant bg-light-surface-container-low">
-              <th className="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant uppercase font-semibold">Member</th>
-              <th className="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant uppercase font-semibold">Email</th>
-              <th className="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant uppercase font-semibold">Role</th>
-              <th className="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant uppercase font-semibold">Status</th>
-              <th className="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant uppercase font-semibold">Last active</th>
+              <th className="px-gutter-lg py-gutter-sm text-xs font-medium text-light-on-surface-variant">Member</th>
+              <th className="px-gutter-lg py-gutter-sm text-xs font-medium text-light-on-surface-variant">Email</th>
+              <th className="px-gutter-lg py-gutter-sm text-xs font-medium text-light-on-surface-variant">Role</th>
+              <th className="px-gutter-lg py-gutter-sm text-xs font-medium text-light-on-surface-variant">Capacity</th>
+              <th className="px-gutter-lg py-gutter-sm text-xs font-medium text-light-on-surface-variant">Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-light-outline-variant">
@@ -187,7 +188,7 @@ export default function AdminView({
                 <td className="px-gutter-lg py-gutter-md">
                   <div className="flex items-center gap-2">
                     <Avatar name={m.name} size="sm" />
-                    <span className="font-title text-title-sm text-light-on-surface font-semibold">{m.name}</span>
+                    <span className="font-title text-title-sm text-light-on-surface font-medium">{m.name}</span>
                   </div>
                 </td>
                 <td className="px-gutter-lg py-gutter-md font-body text-body-sm text-light-on-surface-variant">
@@ -198,21 +199,58 @@ export default function AdminView({
                     aria-label={`Role for ${m.name}`}
                     value={m.role}
                     onChange={(e) => handleRoleChange(m.id, e.target.value)}
-                    className="rounded-sm bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface py-1 px-2 focus:outline-none focus:border-light-primary"
+                    className="rounded-md bg-light-surface-container-low border border-light-outline-variant text-xs text-light-on-surface py-1 px-2 focus:outline-none focus:border-light-primary cursor-pointer"
                   >
+                    <option value={m.role}>{m.role}</option>
                     <option value="Org Admin">Org Admin</option>
                     <option value="Project Admin">Project Admin</option>
                     <option value="Member">Member</option>
                     <option value="Viewer">Viewer</option>
                   </select>
                 </td>
+                <td className="px-gutter-lg py-gutter-md font-mono text-xs tabular-nums text-light-on-surface-variant">
+                  {m.capacity} SP
+                </td>
                 <td className="px-gutter-lg py-gutter-md">
-                  <span className="px-gutter-sm py-0.5 rounded-sm bg-status-done-bg text-light-on-surface font-label text-label-sm uppercase font-semibold">
+                  <span className="px-gutter-sm py-0.5 rounded-md bg-status-done-bg text-light-on-surface text-xs font-medium">
                     {m.status}
                   </span>
                 </td>
-                <td className="px-gutter-lg py-gutter-md font-body text-body-sm text-light-on-surface-variant">
-                  {m.lastActive}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      {/* Live Audit Log */}
+      <section aria-label="Audit log" className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-x-auto">
+        <header className="px-gutter-lg py-gutter-md border-b border-light-outline-variant bg-light-surface-container-low flex items-center justify-between">
+          <h2 className="font-title text-title-md text-light-on-surface font-semibold">
+            Enterprise audit log
+          </h2>
+          <span className="text-xs text-light-on-surface-variant">Live from SQLite</span>
+        </header>
+        <table className="w-full text-left border-collapse min-w-[640px]">
+          <thead>
+            <tr className="border-b border-light-outline-variant bg-light-surface-container-low">
+              <th className="px-gutter-lg py-gutter-sm text-xs font-medium text-light-on-surface-variant">Actor</th>
+              <th className="px-gutter-lg py-gutter-sm text-xs font-medium text-light-on-surface-variant">Event</th>
+              <th className="px-gutter-lg py-gutter-sm text-xs font-medium text-light-on-surface-variant">Target</th>
+              <th className="px-gutter-lg py-gutter-sm text-xs font-medium text-light-on-surface-variant">Change</th>
+              <th className="px-gutter-lg py-gutter-sm text-xs font-medium text-light-on-surface-variant">Timestamp</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-light-outline-variant">
+            {logs.map((log) => (
+              <tr key={log.id} className="hover:bg-light-surface-container-low/40">
+                <td className="px-gutter-lg py-gutter-sm text-xs font-medium text-light-on-surface">{log.actor}</td>
+                <td className="px-gutter-lg py-gutter-sm text-xs text-light-on-surface-variant font-mono">{log.action}</td>
+                <td className="px-gutter-lg py-gutter-sm text-xs font-mono text-light-primary">{log.target || 'Workspace'}</td>
+                <td className="px-gutter-lg py-gutter-sm text-xs text-light-on-surface-variant">
+                  {log.old_value ? `${log.old_value} → ${log.new_value}` : log.new_value}
+                </td>
+                <td className="px-gutter-lg py-gutter-sm text-xs text-light-on-surface-variant tabular-nums">
+                  {log.timestamp ? new Date(log.timestamp).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Recent'}
                 </td>
               </tr>
             ))}
@@ -223,7 +261,7 @@ export default function AdminView({
       {/* Invite Modal */}
       {isInviteOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm p-6 flex flex-col gap-4">
+          <div className="w-full max-w-md rounded-xl bg-light-surface-container-lowest border border-light-outline-variant shadow-sm p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <h2 className="font-headline text-title-lg text-light-on-surface font-semibold">Invite squad member</h2>
               <button
@@ -235,22 +273,22 @@ export default function AdminView({
             </div>
             <form onSubmit={handleInviteSubmit} className="flex flex-col gap-3">
               <div>
-                <label className="block text-xs font-medium text-light-on-surface-variant uppercase mb-1">Work email</label>
+                <label className="block text-xs font-medium text-light-on-surface-variant mb-1">Work email</label>
                 <input
                   type="email"
                   required
                   placeholder="name@acme.dev"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-sm text-light-on-surface focus:outline-none focus:border-light-primary"
+                  className="w-full px-3 py-1.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant text-sm text-light-on-surface focus:outline-none focus:border-light-primary"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-light-on-surface-variant uppercase mb-1">Assign role</label>
+                <label className="block text-xs font-medium text-light-on-surface-variant mb-1">Assign role</label>
                 <select
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-sm text-light-on-surface focus:outline-none focus:border-light-primary"
+                  className="w-full px-3 py-1.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant text-sm text-light-on-surface focus:outline-none focus:border-light-primary"
                 >
                   <option value="Org Admin">Org Admin</option>
                   <option value="Project Admin">Project Admin</option>
@@ -262,13 +300,13 @@ export default function AdminView({
                 <button
                   type="button"
                   onClick={() => setIsInviteOpen(false)}
-                  className="px-3 py-1.5 rounded-sm text-sm text-light-on-surface-variant hover:bg-light-surface-container"
+                  className="px-3 py-1.5 rounded-lg text-sm text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-sm bg-light-primary text-white text-sm font-medium hover:bg-light-primary-container"
+                  className="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 cursor-pointer"
                 >
                   Send invitation
                 </button>
