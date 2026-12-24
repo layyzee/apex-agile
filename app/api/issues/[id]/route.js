@@ -34,7 +34,50 @@ export async function GET(request, { params }) {
       SELECT * FROM subtasks WHERE parent_issue_id = ? ORDER BY created_at ASC
     `).all(issue.id);
 
-    return NextResponse.json({ success: true, issue, history, subtasks });
+    const comments = db.prepare(`
+      SELECT * FROM issue_comments WHERE issue_id = ? ORDER BY created_at ASC
+    `).all(issue.id);
+
+    const linkedPages = db.prepare(`
+      SELECT p.id, p.title, p.status, p.space_id, s.name as space_name
+      FROM pages p
+      JOIN spaces s ON p.space_id = s.id
+      WHERE (',' || COALESCE(p.linked_issue_keys, '') || ',') LIKE ?
+      ORDER BY p.updated_at DESC
+    `).all(`%,${issue.key},%`);
+
+    return NextResponse.json({ success: true, issue, history, subtasks, comments, linkedPages });
+  } catch (error) {
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+
+export async function POST(request, { params }) {
+  try {
+    const { id } = await params;
+    const db = getDb();
+    const body = await request.json();
+
+    const issue = db.prepare('SELECT id FROM issues WHERE id = ? OR key = ?').get(id, id);
+    if (!issue) {
+      return NextResponse.json({ success: false, error: 'Issue not found' }, { status: 404 });
+    }
+
+    const commentText = (body.body || '').trim();
+    if (!commentText) {
+      return NextResponse.json({ success: false, error: 'Comment text is required' }, { status: 400 });
+    }
+
+    const commentId = `cmt-${Date.now()}`;
+    const authorName = body.author_name || 'Balaji Palani';
+
+    db.prepare(`
+      INSERT INTO issue_comments (id, issue_id, author_name, body)
+      VALUES (?, ?, ?, ?)
+    `).run(commentId, issue.id, authorName, commentText);
+
+    const comment = db.prepare('SELECT * FROM issue_comments WHERE id = ?').get(commentId);
+    return NextResponse.json({ success: true, comment }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

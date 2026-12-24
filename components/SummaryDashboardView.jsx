@@ -449,9 +449,9 @@ ${workloadByAssignee.members.map((m) => `* **${m.name}:** ${m.points} pts across
             </div>
           </div>
           <p className="text-[11px] text-slate-500 flex items-center justify-between">
-            <span>Historical velocity</span>
+            <span>Total issues in scope</span>
             <span className="font-medium text-slate-700 dark:text-slate-300 font-mono tabular-nums">
-              34 pts rolling avg
+              {statusMetrics.total} issues
             </span>
           </p>
         </div>
