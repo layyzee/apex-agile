@@ -17,7 +17,9 @@ import {
   UserCheck,
   UserPlus,
   ShieldCheck,
-  Sparkles
+  Sparkles,
+  LayoutGrid,
+  FileText
 } from 'lucide-react';
 import Avatar from './Avatar';
 import ApexLogo from './ApexLogo';
@@ -42,13 +44,18 @@ export default function Header({
   onToggleSidebar,
 }) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isAppSwitcherOpen, setIsAppSwitcherOpen] = useState(false);
   const profileMenuRef = useRef(null);
+  const appSwitcherRef = useRef(null);
 
-  // Close profile dropdown on outside click
+  // Close dropdowns on outside click
   useEffect(() => {
     function handleClickOutside(event) {
       if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
         setIsProfileOpen(false);
+      }
+      if (appSwitcherRef.current && !appSwitcherRef.current.contains(event.target)) {
+        setIsAppSwitcherOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -88,15 +95,76 @@ export default function Header({
             <Menu className="w-5 h-5" />
           </button>
 
+          {/* 9-dot App Switcher */}
+          <div className="relative" ref={appSwitcherRef}>
+            <button
+              type="button"
+              onClick={() => setIsAppSwitcherOpen((v) => !v)}
+              aria-label="Switch application"
+              title="Switch between Jira and Confluence"
+              className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors cursor-pointer shrink-0 ${
+                isAppSwitcherOpen
+                  ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+
+            {isAppSwitcherOpen && (
+              <div className="absolute left-0 top-full mt-2 w-60 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-2 z-50 flex flex-col gap-1">
+                <p className="px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Switch to
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('board');
+                    setIsAppSwitcherOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs transition-colors cursor-pointer ${
+                    activeTab !== 'confluence'
+                      ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Kanban className="w-4 h-4 shrink-0" />
+                  <div>
+                    <p className="font-medium">Apex Jira</p>
+                    <p className="text-[11px] text-slate-500">Sprints, backlog &amp; issues</p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('confluence');
+                    setIsAppSwitcherOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs transition-colors cursor-pointer ${
+                    activeTab === 'confluence'
+                      ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <FileText className="w-4 h-4 shrink-0" />
+                  <div>
+                    <p className="font-medium">Apex Confluence</p>
+                    <p className="text-[11px] text-slate-500">Spaces, pages &amp; templates</p>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
+
           {/* Brand Mark */}
           <div 
             className="flex items-center gap-2 cursor-pointer shrink-0 group" 
-            onClick={() => setActiveTab('board')}
+            onClick={() => setActiveTab(activeTab === 'confluence' ? 'confluence' : 'board')}
           >
             <ApexLogo size={24} />
             {/* Desktop Brand text */}
             <span className="hidden sm:inline font-headline text-base font-semibold text-slate-900 dark:text-white tracking-tight leading-none">
-              Apex
+              {activeTab === 'confluence' ? 'Confluence' : 'Apex'}
             </span>
             {/* Mobile Sprint Context */}
             <div className="sm:hidden min-w-0">
