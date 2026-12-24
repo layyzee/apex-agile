@@ -18,6 +18,7 @@ import ReleasesView from '@/components/ReleasesView';
 import CodeDeploymentsView from '@/components/CodeDeploymentsView';
 import ProjectsDirectoryView from '@/components/ProjectsDirectoryView';
 import ServiceDeskView from '@/components/ServiceDeskView';
+import ConfluenceView from '@/components/ConfluenceView';
 import JqlBar from '@/components/JqlBar';
 import StandupMode from '@/components/StandupMode';
 import IssueDrawer from '@/components/IssueDrawer';
@@ -604,21 +605,23 @@ export default function ApexAgileApp() {
   return (
     <div className={`flex h-screen bg-[var(--bg-canvas)] text-[var(--text-main)] overflow-hidden transition-colors duration-150 ${theme === 'dark' ? 'dark' : ''}`}>
       {/* 1. Global Left Sidebar */}
-      <Sidebar
-        projects={projects}
-        currentProject={currentProject}
-        onSelectProject={(p) => {
-          setCurrentProject(p);
-          setActiveView('board');
-        }}
-        onNewProject={() => setIsNewProjectOpen(true)}
-        activeView={activeView}
-        setActiveView={setActiveView}
-        currentUser={currentUser}
-        onOpenLogin={() => setIsLoginOpen(true)}
-        isOpenMobile={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
-      />
+      {activeView !== 'confluence' && (
+        <Sidebar
+          projects={projects}
+          currentProject={currentProject}
+          onSelectProject={(p) => {
+            setCurrentProject(p);
+            setActiveView('board');
+          }}
+          onNewProject={() => setIsNewProjectOpen(true)}
+          activeView={activeView}
+          setActiveView={setActiveView}
+          currentUser={currentUser}
+          onOpenLogin={() => setIsLoginOpen(true)}
+          isOpenMobile={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        />
+      )}
 
       {/* 2. Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -837,6 +840,15 @@ export default function ApexAgileApp() {
                   projects={projects}
                   users={users}
                   issues={issues}
+                />
+              )}
+
+              {activeView === 'confluence' && (
+                <ConfluenceView
+                  issues={issues}
+                  currentUser={currentUser}
+                  onSelectIssue={(iss) => setSelectedIssue(iss)}
+                  onSwitchToJira={() => setActiveView('board')}
                 />
               )}
             </>

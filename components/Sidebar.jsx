@@ -16,7 +16,8 @@ import {
   Settings,
   Plus,
   X,
-  FolderGit2
+  FolderGit2,
+  FileText
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -51,6 +52,7 @@ export default function Sidebar({
   ];
 
   const enterpriseItems = [
+    { id: 'confluence', label: 'Confluence pages', icon: FileText },
     { id: 'servicedesk', label: 'IT Service Desk', icon: LifeBuoy },
     { id: 'projects_dir', label: 'Projects directory', icon: Folder },
     { id: 'admin', label: 'Admin & RBAC', icon: ShieldCheck },
