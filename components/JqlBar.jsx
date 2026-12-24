@@ -46,11 +46,11 @@ export default function JqlBar({
   };
 
   return (
-    <div className="bg-[#0c0c0e] border-b border-white/[0.05] px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+    <div className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
       {/* JQL Search Input */}
       <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-2xl">
         <div className="relative w-full flex items-center">
-          <span className="absolute left-2.5 text-[10px] font-mono font-bold text-blue-400 select-none">
+          <span className="absolute left-2.5 text-[11px] font-mono font-semibold text-blue-600 dark:text-blue-400 select-none">
             JQL
           </span>
           <input
@@ -62,12 +62,12 @@ export default function JqlBar({
             }}
             onKeyDown={handleKeyDown}
             placeholder="e.g. status = 'Done' AND points >= 5 AND priority = 'critical'"
-            className="w-full bg-zinc-950/80 border border-white/[0.07] hover:border-white/[0.14] focus:border-blue-500/80 rounded-lg pl-10 pr-8 py-1.5 text-xs text-zinc-100 font-mono placeholder:text-zinc-600 focus:outline-none transition-colors"
+            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-blue-500 rounded-lg pl-10 pr-8 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors"
           />
           {inputVal && (
             <button
               onClick={handleClear}
-              className="absolute right-2 p-1 text-zinc-500 hover:text-zinc-300"
+              className="absolute right-2 p-1 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -76,7 +76,7 @@ export default function JqlBar({
 
         {/* Results Counter */}
         {inputVal && (
-          <span className="text-[11px] font-mono text-zinc-400 shrink-0">
+          <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
             {matchingCount} / {totalCount} matching
           </span>
         )}
@@ -84,17 +84,17 @@ export default function JqlBar({
 
       {/* Preset Filter Chips */}
       <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="text-[10px] font-mono text-zinc-500 mr-1 hidden sm:inline">Presets:</span>
+        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mr-1 hidden sm:inline">Presets:</span>
         {presets.map((p) => {
           const isActive = activePreset === p.id;
           return (
             <button
               key={p.id}
               onClick={() => handleApplyPreset(p)}
-              className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors border ${
+              className={`px-2 py-0.5 rounded-md text-[11px] font-mono transition-colors border cursor-pointer ${
                 isActive
-                  ? 'bg-blue-600/20 text-blue-300 border-blue-500/30 font-medium'
-                  : 'bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 border-white/[0.04]'
+                  ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-700 font-medium'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
               }`}
             >
               {p.label}

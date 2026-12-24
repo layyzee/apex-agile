@@ -594,9 +594,9 @@ export default function StandupMode({
           <div className="p-4 rounded-xl bg-[#121114] border border-rose-500/20 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-                <h3 className="font-semibold text-xs text-rose-300 uppercase tracking-wider font-mono">
-                  Active Impediments ({blockedIssues.length})
+                <span className="w-2 h-2 rounded-full bg-rose-500" />
+                <h3 className="font-medium text-xs text-rose-300 font-mono tabular-nums">
+                  Active impediments ({blockedIssues.length})
                 </h3>
               </div>
               <span className="text-[10px] font-mono text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">

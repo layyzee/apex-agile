@@ -75,9 +75,9 @@ export default function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-14 px-3 sm:px-5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 sm:gap-4 select-none">
+      <header className="sticky top-0 z-30 h-14 px-3 sm:px-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 sm:gap-3 select-none min-w-0">
         {/* Left Side: Brand Mark, Global Navigation on Desktop */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           {/* Mobile menu toggle */}
           <button
             onClick={onToggleSidebar}
@@ -95,7 +95,7 @@ export default function Header({
           >
             <ApexLogo size={24} />
             {/* Desktop Brand text */}
-            <span className="hidden sm:inline font-headline text-base font-bold text-slate-900 dark:text-white tracking-tight leading-none">
+            <span className="hidden sm:inline font-headline text-base font-semibold text-slate-900 dark:text-white tracking-tight leading-none">
               Apex
             </span>
             {/* Mobile Sprint Context */}
@@ -148,7 +148,7 @@ export default function Header({
               onOpenCommandPalette && onOpenCommandPalette();
             }}
             role="search"
-            className="hidden sm:flex relative items-center w-40 md:w-52 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus-within:bg-white dark:focus-within:bg-slate-900 focus-within:border-blue-500 transition-colors"
+            className="hidden sm:flex relative items-center w-36 md:w-44 xl:w-48 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus-within:bg-white dark:focus-within:bg-slate-900 focus-within:border-blue-500 transition-colors"
           >
             <button type="submit" aria-label="Submit search" className="pl-2 pr-1 text-slate-400 dark:text-slate-500 flex items-center">
               <Search className="w-3.5 h-3.5" />
@@ -215,14 +215,14 @@ export default function Header({
               onClick={() => setIsProfileOpen(!isProfileOpen)}
               type="button"
               aria-label="Account menu"
-              className="flex items-center gap-1.5 p-0.5 rounded-full hover:ring-2 hover:ring-blue-500 cursor-pointer shrink-0 transition-all"
+              className="flex items-center gap-1.5 p-0.5 pr-1 rounded-full hover:ring-2 hover:ring-blue-500 cursor-pointer shrink-0 transition-[box-shadow,background-color]"
             >
               <Avatar 
                 name={currentUser?.name || 'Balaji Palani'} 
                 src={currentUser?.photo} 
                 size="sm" 
               />
-              <span className="hidden xl:inline-block max-w-[110px] text-xs font-medium text-slate-700 dark:text-slate-300 truncate text-left">
+              <span className="hidden xl:inline-block max-w-[120px] text-xs font-medium text-slate-700 dark:text-slate-300 truncate text-left">
                 {currentUser?.name || 'Balaji Palani'}
               </span>
               <ChevronDown className="hidden sm:inline w-3 h-3 text-slate-400" />
@@ -252,8 +252,8 @@ export default function Header({
 
                 {/* Fast Role Switcher Section */}
                 <div className="px-3 pt-2 pb-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">
-                    Switch Squad Persona
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                    Switch squad persona
                   </p>
                   <div className="flex flex-col gap-0.5">
                     {users.map((u) => {

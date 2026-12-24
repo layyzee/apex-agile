@@ -58,12 +58,12 @@ export default function Sidebar({
 
   const sidebarContent = (
     <div className="flex flex-col h-full justify-between">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         {/* Project Identity */}
         <div className="flex items-center justify-between gap-3 px-2 py-1">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded bg-purple-100 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-              <FolderGit2 className="w-5 h-5" />
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200/70 dark:border-blue-800/50 flex items-center justify-center shrink-0">
+              <FolderGit2 className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <p className="font-semibold text-sm text-slate-900 dark:text-white truncate">
@@ -87,8 +87,8 @@ export default function Sidebar({
         </div>
 
         {/* Planning Navigation */}
-        <nav aria-label="Project planning" className="flex flex-col gap-1">
-          <p className="px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        <nav aria-label="Project planning" className="flex flex-col gap-0.5">
+          <p className="px-2.5 pb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
             Planning
           </p>
           {planningItems.map((item) => {
@@ -98,9 +98,9 @@ export default function Sidebar({
               <button
                 key={item.id}
                 onClick={() => handleNavClick(item.id)}
-                className={`w-full flex items-center gap-3 px-2.5 py-2 rounded text-sm transition-colors text-left cursor-pointer ${
+                className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm transition-colors text-left cursor-pointer ${
                   isActive
-                    ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-semibold'
+                    ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -112,8 +112,8 @@ export default function Sidebar({
         </nav>
 
         {/* Development Navigation */}
-        <nav aria-label="Development workflows" className="flex flex-col gap-1">
-          <p className="px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        <nav aria-label="Development workflows" className="flex flex-col gap-0.5">
+          <p className="px-2.5 pb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
             Development
           </p>
           {developmentItems.map((item) => {
@@ -123,9 +123,9 @@ export default function Sidebar({
               <button
                 key={item.id}
                 onClick={() => handleNavClick(item.id)}
-                className={`w-full flex items-center gap-3 px-2.5 py-2 rounded text-sm transition-colors text-left cursor-pointer ${
+                className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm transition-colors text-left cursor-pointer ${
                   isActive
-                    ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-semibold'
+                    ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -137,8 +137,8 @@ export default function Sidebar({
         </nav>
 
         {/* Enterprise / Service Management Navigation */}
-        <nav aria-label="Enterprise management" className="flex flex-col gap-1">
-          <p className="px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        <nav aria-label="Enterprise management" className="flex flex-col gap-0.5">
+          <p className="px-2.5 pb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
             Enterprise
           </p>
           {enterpriseItems.map((item) => {
@@ -148,9 +148,9 @@ export default function Sidebar({
               <button
                 key={item.id}
                 onClick={() => handleNavClick(item.id)}
-                className={`w-full flex items-center gap-3 px-2.5 py-2 rounded text-sm transition-colors text-left cursor-pointer ${
+                className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm transition-colors text-left cursor-pointer ${
                   isActive
-                    ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-semibold'
+                    ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
