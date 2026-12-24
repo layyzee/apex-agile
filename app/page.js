@@ -215,10 +215,15 @@ export default function ApexAgileApp() {
       const res = await fetch('/api/sprints', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sprint_id: sprintId, action: 'start' }),
+        body: JSON.stringify({
+          sprint_id: sprintId,
+          action: 'start',
+          actor: currentUser?.name || 'Balaji Palani',
+        }),
       });
       const data = await res.json();
       if (data.success) {
+        toast.success('Sprint started');
         loadProjectData(currentProject.id);
       }
     } catch (err) {
@@ -235,10 +240,12 @@ export default function ApexAgileApp() {
           sprint_id: sprintId,
           action: 'complete',
           rollover_destination: rolloverDestination,
+          actor: currentUser?.name || 'Balaji Palani',
         }),
       });
       const data = await res.json();
       if (data.success) {
+        toast.success(`Sprint completed · ${data.rolled_over_count || 0} open issue(s) rolled over`);
         loadProjectData(currentProject.id);
       }
     } catch (err) {
@@ -735,11 +742,12 @@ export default function ApexAgileApp() {
                   states={states}
                   issues={activeSprintIssues}
                   epics={epics}
+                  sprints={sprints}
                   activeSprint={activeSprint}
                   selectedIssueId={selectedIssue?.id}
                   onSelectIssue={(iss) => setSelectedIssue(iss)}
                   onUpdateIssueStatus={handleUpdateIssueStatus}
-                  onCompleteSprint={() => setActiveView('backlog')}
+                  onCompleteSprint={handleCompleteSprint}
                   onOpenStandup={() => setIsStandupOpen(true)}
                   onNewIssue={() => {
                     setNewIssueSprintId(activeSprint?.id || null);

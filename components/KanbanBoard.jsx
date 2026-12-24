@@ -14,6 +14,7 @@ import {
   MoreHorizontal 
 } from 'lucide-react';
 import Avatar from './Avatar';
+import CompleteSprintModal from './CompleteSprintModal';
 
 function getEpicDotColor(epicName = '') {
   const name = (epicName || '').toLowerCase();
@@ -49,6 +50,7 @@ export default function KanbanBoard({
   states = [],
   issues = [],
   epics = [],
+  sprints = [],
   activeSprint,
   selectedIssueId,
   onSelectIssue,
@@ -63,6 +65,7 @@ export default function KanbanBoard({
   const [draggedIssueId, setDraggedIssueId] = useState(null);
   const [dragTargetColId, setDragTargetColId] = useState(null);
   const [mobileColId, setMobileColId] = useState(null);
+  const [isCompleteModalOpen, setIsCompleteModalOpen] = useState(false);
 
   // Filter Issues
   const filteredIssues = useMemo(() => {
@@ -195,7 +198,7 @@ export default function KanbanBoard({
 
           <div className="flex items-center gap-2">
             <button
-              onClick={onCompleteSprint}
+              onClick={() => setIsCompleteModalOpen(true)}
               type="button"
               className="inline-flex items-center justify-center h-8 px-4 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors text-xs font-semibold cursor-pointer shadow-xs"
             >
@@ -433,6 +436,16 @@ export default function KanbanBoard({
           );
         })}
       </section>
+
+      <CompleteSprintModal
+        isOpen={isCompleteModalOpen}
+        onClose={() => setIsCompleteModalOpen(false)}
+        activeSprint={activeSprint}
+        issues={issues}
+        states={states}
+        sprints={sprints}
+        onConfirmComplete={onCompleteSprint}
+      />
     </main>
   );
 }
