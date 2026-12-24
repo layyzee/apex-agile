@@ -101,6 +101,27 @@
   --status-review-bg: rgba(110, 93, 198, 0.2);
   --status-warning: #F1A10D;
   --status-warning-bg: rgba(165, 72, 0, 0.2);
+
+  /* Override Tailwind v4 @theme light-* tokens in dark mode */
+  --color-light-primary: #60A5FA;
+  --color-light-on-primary: #0F172A;
+  --color-light-primary-container: #3B82F6;
+  --color-light-surface: #0B0D14;
+  --color-light-surface-container-lowest: #0F172A;
+  --color-light-surface-container-low: #111827;
+  --color-light-surface-container: #1E293B;
+  --color-light-surface-container-high: #334155;
+  --color-light-surface-container-highest: #475569;
+  --color-light-on-surface: #F1F5F9;
+  --color-light-on-surface-variant: #94A3B8;
+  --color-light-outline: #64748B;
+  --color-light-outline-variant: #1E293B;
+  --color-light-error-container: rgba(220, 38, 38, 0.2);
+  --color-light-on-error-container: #FCA5A5;
+  --color-status-done-bg: rgba(31, 132, 90, 0.2);
+  --color-status-progress-bg: rgba(12, 102, 228, 0.2);
+  --color-status-review-bg: rgba(110, 93, 198, 0.2);
+  --color-status-warning-bg: rgba(165, 72, 0, 0.2);
 }
 
 body {
