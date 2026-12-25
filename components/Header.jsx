@@ -84,7 +84,7 @@ export default function Header({
     <>
       <header className="sticky top-0 z-30 h-14 px-3 sm:px-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 sm:gap-3 select-none min-w-0">
         {/* Left Side: Brand Mark, Global Navigation on Desktop */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
           {/* Mobile menu toggle */}
           <button
             onClick={onToggleSidebar}
@@ -178,14 +178,14 @@ export default function Header({
           <div className="hidden md:block h-4 w-[1px] bg-slate-200 dark:bg-slate-700 mx-0.5 shrink-0" />
 
           {/* Global Navigation Links (Desktop) */}
-          <nav aria-label="Global navigation" className="hidden lg:flex items-center gap-0.5 shrink-0">
+          <nav aria-label="Global navigation" className="hidden lg:flex items-center gap-0.5 min-w-0 overflow-x-auto">
             {navItems.map((item) => {
               const isActive = activeTab === item.id || (item.id === 'board' && activeTab === 'backlog');
               return (
                 <button
                   key={item.id}
                   onClick={() => setActiveTab(item.id)}
-                  className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isActive
                       ? 'text-blue-600 bg-blue-50 dark:bg-blue-950/40 dark:text-blue-400 font-semibold'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
@@ -216,7 +216,7 @@ export default function Header({
               onOpenCommandPalette && onOpenCommandPalette();
             }}
             role="search"
-            className="hidden sm:flex relative items-center w-36 md:w-44 xl:w-48 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus-within:bg-white dark:focus-within:bg-slate-900 focus-within:border-blue-500 transition-colors"
+            className="hidden sm:flex relative items-center w-28 md:w-36 xl:w-44 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus-within:bg-white dark:focus-within:bg-slate-900 focus-within:border-blue-500 transition-colors"
           >
             <button type="submit" aria-label="Submit search" className="pl-2 pr-1 text-slate-400 dark:text-slate-500 flex items-center">
               <Search className="w-3.5 h-3.5" />
