@@ -28,6 +28,31 @@ export default function NewIssueModal({
   const [sprintId, setSprintId] = useState(defaultSprintId || 'sprint-24-1');
   const [statusId, setStatusId] = useState('state-todo');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [aiRefining, setAiRefining] = useState(false);
+
+  const handleAiRefine = async () => {
+    const input = `${title}\n${description}`.trim();
+    if (!input) return;
+    setAiRefining(true);
+    try {
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'refine_issue', requirement: input }),
+      });
+      const data = await res.json();
+      if (data.aiUsed && data.result) {
+        if (data.result.title) setTitle(data.result.title);
+        if (data.result.rewritten_story) setDescription(data.result.rewritten_story);
+        if (Array.isArray(data.result.acceptance_criteria)) {
+          setAcceptanceCriteria(data.result.acceptance_criteria.map((a) => `- ${a}`).join('\n'));
+        }
+        if (data.result.story_points) setStoryPoints(Number(data.result.story_points));
+      }
+    } finally {
+      setAiRefining(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -251,21 +276,32 @@ export default function NewIssueModal({
           </div>
 
           {/* Action Footer */}
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/5">
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/5">
             <button
               type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
+              onClick={handleAiRefine}
+              disabled={aiRefining || (!title.trim() && !description.trim())}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-500/40 bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 font-medium text-xs disabled:opacity-40 transition-colors"
             >
-              Cancel
+              <Sparkles className="w-3.5 h-3.5" />
+              {aiRefining ? 'Refining (Groq)...' : 'AI Refine & Estimate'}
             </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || !title.trim()}
-              className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs disabled:opacity-50 transition-all shadow-sm"
-            >
-              {isSubmitting ? 'Creating...' : 'Create Issue'}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting || !title.trim()}
+                className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs disabled:opacity-50 transition-all shadow-sm"
+              >
+                {isSubmitting ? 'Creating...' : 'Create Issue'}
+              </button>
+            </div>
           </div>
         </form>
       </div>
