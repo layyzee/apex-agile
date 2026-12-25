@@ -36,6 +36,26 @@ export default function StandupMode({
 
   // View Mode: 'squad' (by person) | 'rtl' (Right-to-Left by column)
   const [standupMode, setStandupMode] = useState('squad');
+  const [aiPlan, setAiPlan] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const generateAiStandupPlan = async () => {
+    setAiLoading(true);
+    try {
+      const summaryText = blockedIssues.length
+        ? blockedIssues.map((b) => `${b.key}: ${b.title} (Reason: ${b.blocked_reason || 'Blocked'})`).join('\n')
+        : 'No blocked issues currently flagged in active sprint.';
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'standup_plan', requirement: summaryText }),
+      });
+      const data = await res.json();
+      if (data.aiUsed && data.result) setAiPlan(data.result);
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   // Speaker Timer state (default 60 seconds per person)
   const DEFAULT_SECONDS = 60;
@@ -634,6 +654,34 @@ export default function StandupMode({
                   </div>
                 ))}
               </div>
+            )}
+          </div>
+
+          {/* AI Blocker Action Plan (Groq) */}
+          <div className="p-4 rounded-xl bg-[#101014] border border-teal-500/25 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="font-semibold text-xs text-teal-300 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                AI Intervention Plan
+              </h4>
+              <button
+                type="button"
+                onClick={generateAiStandupPlan}
+                disabled={aiLoading}
+                className="px-2 py-1 rounded bg-teal-600 hover:bg-teal-500 text-white text-[10px] font-medium disabled:opacity-50"
+              >
+                {aiLoading ? 'Analyzing...' : 'Generate'}
+              </button>
+            </div>
+            {aiPlan ? (
+              <div className="space-y-1.5 text-[11px] text-zinc-300">
+                <p className="font-medium text-zinc-100">{aiPlan.summary}</p>
+                <ul className="list-disc list-inside space-y-1 text-zinc-400">
+                  {(aiPlan.actions || []).map((a, idx) => <li key={idx}>{a}</li>)}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-[11px] text-zinc-500">Click Generate to get a Groq AI swarming plan for active blockers.</p>
             )}
           </div>
 

@@ -86,6 +86,26 @@ export default function ReleasesView({
   const [newVersionDesc, setNewVersionDesc] = useState('');
   const [newReleaseDate, setNewReleaseDate] = useState('');
   const [selectedCabVersion, setSelectedCabVersion] = useState(null);
+  const [aiCabMarkdown, setAiCabMarkdown] = useState('');
+  const [aiCabLoading, setAiCabLoading] = useState(false);
+
+  const handleAiCabNotes = async (ver) => {
+    setAiCabLoading(true);
+    try {
+      const baseText = generateCabNotes(ver);
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'cab_notes', requirement: baseText }),
+      });
+      const data = await res.json();
+      if (data.aiUsed && data.result?.markdown) {
+        setAiCabMarkdown(data.result.markdown);
+      }
+    } finally {
+      setAiCabLoading(false);
+    }
+  };
   const [copied, setCopied] = useState(false);
 
   // Combine database versions with canonical Stitch versions
@@ -365,14 +385,25 @@ export default function ReleasesView({
               </button>
             </div>
             <div className="flex-1 overflow-y-auto rounded bg-light-surface-container-low p-4 font-mono text-xs text-light-on-surface whitespace-pre-wrap leading-relaxed border border-light-outline-variant">
-              {generateCabNotes(selectedCabVersion)}
+              {aiCabMarkdown || generateCabNotes(selectedCabVersion)}
             </div>
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-xs text-light-on-surface-variant">Ready for Change Advisory Board submission</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => handleAiCabNotes(selectedCabVersion)}
+                disabled={aiCabLoading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-teal-600/40 bg-teal-50 text-teal-800 text-xs font-medium hover:bg-teal-100 disabled:opacity-50 cursor-pointer"
+              >
+                <span>{aiCabLoading ? 'Generating AI Brief...' : 'AI Executive Brief (Groq)'}</span>
+              </button>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => handleCopyNotes(selectedCabVersion)}
+                  onClick={() => {
+                    navigator.clipboard.writeText(aiCabMarkdown || generateCabNotes(selectedCabVersion));
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1600);
+                  }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-light-primary text-white text-xs font-medium hover:bg-light-primary-container transition-colors cursor-pointer"
                 >
                   {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -380,7 +411,7 @@ export default function ReleasesView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSelectedCabVersion(null)}
+                  onClick={() => { setSelectedCabVersion(null); setAiCabMarkdown(''); }}
                   className="px-3 py-1.5 rounded-sm text-xs text-light-on-surface-variant hover:bg-light-surface-container"
                 >
                   Close
