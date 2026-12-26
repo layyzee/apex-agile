@@ -1,6 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type'
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function GET(request) {
   try {
     const db = getDb();
@@ -180,9 +190,9 @@ export async function POST(request) {
       WHERE i.id = ?
     `).get(nextId);
 
-    return NextResponse.json({ success: true, issue: newIssue }, { status: 201 });
+    return NextResponse.json({ success: true, issue: newIssue }, { status: 201, headers: CORS_HEADERS });
   } catch (error) {
     console.error('Create Issue Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 500, headers: CORS_HEADERS });
   }
 }
