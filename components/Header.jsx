@@ -48,7 +48,7 @@ export default function Header({
   const profileMenuRef = useRef(null);
   const appSwitcherRef = useRef(null);
 
-  // Close dropdowns on outside click
+  // Close dropdowns on outside click or Escape key
   useEffect(() => {
     function handleClickOutside(event) {
       if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
@@ -58,8 +58,18 @@ export default function Header({
         setIsAppSwitcherOpen(false);
       }
     }
+    function handleEscape(event) {
+      if (event.key === 'Escape') {
+        setIsProfileOpen(false);
+        setIsAppSwitcherOpen(false);
+      }
+    }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   const handleSwitchUser = (user) => {
@@ -90,7 +100,7 @@ export default function Header({
             onClick={onToggleSidebar}
             type="button"
             aria-label="Open project navigation"
-            className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+            className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -101,6 +111,7 @@ export default function Header({
               type="button"
               onClick={() => setIsAppSwitcherOpen((v) => !v)}
               aria-label="Switch application"
+              aria-expanded={isAppSwitcherOpen}
               title="Switch between Jira and Confluence"
               className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors cursor-pointer shrink-0 ${
                 isAppSwitcherOpen
@@ -374,8 +385,10 @@ export default function Header({
       {/* Bottom Mobile Navigation Bar */}
       <nav aria-label="Mobile navigation" className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 items-center select-none shadow-lg">
         <button
+          type="button"
           onClick={() => setActiveTab('board')}
-          className={`flex flex-col items-center justify-center gap-1 py-1 cursor-pointer ${
+          aria-current={activeTab === 'board' ? 'page' : undefined}
+          className={`h-full flex flex-col items-center justify-center gap-1 cursor-pointer ${
             activeTab === 'board' ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
@@ -384,8 +397,10 @@ export default function Header({
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('backlog')}
-          className={`flex flex-col items-center justify-center gap-1 py-1 cursor-pointer ${
+          aria-current={activeTab === 'backlog' ? 'page' : undefined}
+          className={`h-full flex flex-col items-center justify-center gap-1 cursor-pointer ${
             activeTab === 'backlog' ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
@@ -394,8 +409,10 @@ export default function Header({
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('issues')}
-          className={`flex flex-col items-center justify-center gap-1 py-1 cursor-pointer ${
+          aria-current={activeTab === 'issues' ? 'page' : undefined}
+          className={`h-full flex flex-col items-center justify-center gap-1 cursor-pointer ${
             activeTab === 'issues' ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
@@ -404,8 +421,10 @@ export default function Header({
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('summary')}
-          className={`flex flex-col items-center justify-center gap-1 py-1 cursor-pointer ${
+          aria-current={activeTab === 'summary' ? 'page' : undefined}
+          className={`h-full flex flex-col items-center justify-center gap-1 cursor-pointer ${
             activeTab === 'summary' ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
@@ -414,8 +433,10 @@ export default function Header({
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('confluence')}
-          className={`flex flex-col items-center justify-center gap-1 py-1 cursor-pointer ${
+          aria-current={activeTab === 'confluence' ? 'page' : undefined}
+          className={`h-full flex flex-col items-center justify-center gap-1 cursor-pointer ${
             activeTab === 'confluence' ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
