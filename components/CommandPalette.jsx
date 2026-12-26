@@ -14,9 +14,11 @@ export default function CommandPalette({
   const [pages, setPages] = useState([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef(null);
+  const lastFocusedRef = useRef(null);
 
   useEffect(() => {
     if (isOpen) {
+      lastFocusedRef.current = document.activeElement;
       setQuery('');
       setSelectedIndex(0);
       setTimeout(() => inputRef.current?.focus(), 40);
@@ -26,6 +28,9 @@ export default function CommandPalette({
           if (d.success && d.pages) setPages(d.pages);
         })
         .catch(() => {});
+    } else if (lastFocusedRef.current && typeof lastFocusedRef.current.focus === 'function') {
+      lastFocusedRef.current.focus();
+      lastFocusedRef.current = null;
     }
   }, [isOpen]);
 
@@ -88,6 +93,9 @@ export default function CommandPalette({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command palette"
       className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-start justify-center pt-24 p-4"
       onClick={onClose}
     >
@@ -98,10 +106,11 @@ export default function CommandPalette({
       >
         {/* Search Input Bar */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
-          <Search className="w-4 h-4 text-slate-400 shrink-0" />
+          <Search className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
-            type="text"
+            type="search"
+            aria-label="Search issues and pages"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -116,7 +125,7 @@ export default function CommandPalette({
         </div>
 
         {/* Results List */}
-        <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/70 p-1.5">
+        <div role="listbox" aria-label="Search results" className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/70 p-1.5">
           {results.length === 0 ? (
             <div className="p-6 text-center text-xs text-slate-500">
               No matching issues or pages for &quot;{query}&quot;
@@ -130,6 +139,8 @@ export default function CommandPalette({
                   <button
                     key={`iss-${issue.id}`}
                     type="button"
+                    role="option"
+                    aria-selected={isSelected}
                     onClick={() => activateResult(entry)}
                     onMouseEnter={() => setSelectedIndex(idx)}
                     className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left cursor-pointer transition-colors ${
@@ -161,6 +172,8 @@ export default function CommandPalette({
                 <button
                   key={`pg-${page.id}`}
                   type="button"
+                  role="option"
+                  aria-selected={isSelected}
                   onClick={() => activateResult(entry)}
                   onMouseEnter={() => setSelectedIndex(idx)}
                   className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left cursor-pointer transition-colors ${
