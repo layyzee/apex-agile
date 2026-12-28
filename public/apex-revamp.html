@@ -44,6 +44,8 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 select,input[type=text],input[type=search],input[type=number],input[type=email],input[type=url],textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:38px}
 textarea{width:100%;resize:vertical}
 .demo-note{font-size:11px;color:var(--muted);padding:8px;line-height:1.5}
+.sync-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:5px}
+.link-btn{background:none;border:0;padding:0;min-height:0;color:var(--accent);font-weight:600;cursor:pointer}.link-btn:hover{text-decoration:underline}
 /* Main */
 .main{min-width:0;display:flex;flex-direction:column}
 .topbar{position:sticky;top:0;z-index:30;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:9px 18px}
@@ -517,8 +519,8 @@ svg text{font-size:11px;font-variant-numeric:tabular-nums}
 <div id="toastRoot" aria-live="polite"></div>
 <script>
 "use strict";
-/* Apex Agile — demo workspace. Profiles are local and data stays
-   in this browser until accounts ship. GitHub is not connected. */
+/* Apex Agile — signed-in users sync board issues to their Neon workspace;
+   otherwise a local demo workspace in this browser. GitHub is not connected. */
 var LS_KEY="apex-agile-revamp-v2";
 var STATUSES=["To Do","In Progress","In Review","Done"];
 var STATUS_COLOR={"To Do":"#94a3b8","In Progress":"var(--blue)","In Review":"var(--purple)","Done":"var(--green)"};
@@ -651,7 +653,85 @@ try{var saved=localStorage.getItem(LS_KEY);S=saved?migrate(JSON.parse(saved)):se
 STATUSES=S.statuses.slice();
 STATUSES.forEach(function(st){if(!STATUS_COLOR[st])STATUS_COLOR[st]="var(--amber)";if(S.wip[st]===undefined)S.wip[st]=99});
 S.requests.forEach(function(r){if(!r.createdAt)r.createdAt=Date.now()-(r.createdHrs||0)*36e5});
-function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){}}
+/* ---------- Phase 3: real workspace sync (Neon) with demo fallback ---------- */
+var SYNC={mode:"demo",workspace:null,user:null,demoIssues:null};
+var STATUS_API={"To Do":"todo","In Progress":"in_progress","In Review":"in_review","Done":"done"};
+var API_STATUS={todo:"To Do",in_progress:"In Progress",in_review:"In Review",done:"Done"};
+function isSynced(){return SYNC.mode==="synced"&&!!SYNC.workspace}
+function syncLabel(){return isSynced()?SYNC.workspace.name:"Demo workspace"}
+function syncNoteHTML(){
+  if(isSynced())return '<p class="demo-note"><span class="sync-dot" aria-hidden="true"></span>'+esc(SYNC.workspace.name)+' · Synced to Neon<br><button type="button" class="link-btn" data-action="sign-out">Sign out</button></p>';
+  return '<p class="demo-note">Demo workspace — data stays in this browser until accounts ship. <a href="/login">Sign in</a></p>';
+}
+function apiFetch(path,opts){
+  opts=opts||{};opts.credentials="same-origin";
+  opts.headers=Object.assign({Accept:"application/json"},opts.body?{"Content-Type":"application/json"}:{},opts.headers||{});
+  return fetch(path,opts).then(function(r){
+    if(!r.ok)throw new Error("API "+r.status);
+    return r.json().catch(function(){return{}});
+  });
+}
+function normType(t){t=String(t||"task").toLowerCase();return{story:"Story",task:"Task",bug:"Bug",spike:"Spike"}[t]||"Task"}
+function normPrio(p){p=String(p||"medium").toLowerCase();return{highest:"Highest",high:"High",medium:"Medium",low:"Low"}[p]||"Medium"}
+function remoteToLocal(r,idx){
+  var act=activeSprint();
+  return {key:r.key||("WS-"+(r.id||idx)),remoteId:r.id,title:r.title||"Untitled",desc:r.description||r.desc||"",
+    type:normType(r.type),status:API_STATUS[r.status]||"To Do",priority:normPrio(r.priority),
+    points:typeof r.points==="number"?r.points:0,assignee:S.currentUserId,epic:"General",
+    sprint:act?act.id:null,labels:Array.isArray(r.labels)?r.labels:[],blocked:!!r.blocked,
+    project:S.currentProject,subtasks:[],comments:[],links:[],created:todayISO(),
+    doneAt:r.status==="done"?todayISO():null,component:"General",fixVersion:null,order:idx,
+    history:[{at:todayISO(),by:S.currentUserId,text:"Loaded from workspace"}]};
+}
+function initSync(){
+  if(!window.fetch)return;
+  apiFetch("/api/workspace").then(function(data){
+    var ws=data&&data.workspaces&&data.workspaces[0];
+    if(!ws)throw new Error("no workspace");
+    return apiFetch("/api/ws/seed",{method:"POST",body:JSON.stringify({workspace_id:ws.id})})
+      .catch(function(){return{}})
+      .then(function(){return apiFetch("/api/ws/issues?workspace_id="+encodeURIComponent(ws.id))})
+      .then(function(idata){
+        SYNC.workspace=ws;SYNC.user=data.user||null;SYNC.demoIssues=S.issues;SYNC.mode="synced";
+        S.issues=((idata&&idata.issues)||[]).map(remoteToLocal);
+        render();
+        toast("Synced to Neon — "+ws.name);
+      });
+  }).catch(function(){/* 401 / offline / sandbox: stay in demo mode exactly as before */});
+}
+function syncPatch(issue,patch,rollback){
+  if(!isSynced()||!issue||!issue.remoteId)return;
+  apiFetch("/api/ws/issues/"+encodeURIComponent(issue.remoteId),{method:"PATCH",body:JSON.stringify(patch)})
+    .catch(function(){if(rollback)rollback();render();toast("Could not save "+issue.key+" to your workspace — change reverted")});
+}
+function syncCreate(issue,desiredStatus){
+  if(!isSynced())return;
+  var keep={desc:issue.desc,epic:issue.epic,assignee:issue.assignee,sprint:issue.sprint,labels:issue.labels,component:issue.component};
+  apiFetch("/api/ws/issues",{method:"POST",body:JSON.stringify({workspace_id:SYNC.workspace.id,title:issue.title,
+      type:issue.type.toLowerCase(),priority:issue.priority.toLowerCase(),points:issue.points})})
+    .then(function(data){
+      var r=(data&&data.issue)||data;
+      if(r&&r.id){Object.assign(issue,remoteToLocal(r,issue.order||0),keep)}
+      render();
+      toast(issue.key+" created in "+SYNC.workspace.name);
+      if(desiredStatus&&desiredStatus!=="To Do"&&issue.remoteId){
+        var prev=issue.status;issue.status=desiredStatus;issue.doneAt=desiredStatus==="Done"?todayISO():null;render();
+        syncPatch(issue,{status:STATUS_API[desiredStatus]},function(){issue.status=prev;issue.doneAt=null});
+      }
+    })
+    .catch(function(){
+      S.issues=S.issues.filter(function(x){return x!==issue});render();
+      toast("Could not create issue in your workspace — removed");
+    });
+}
+function syncDelete(issue,restore){
+  if(!isSynced()||!issue||!issue.remoteId)return;
+  apiFetch("/api/ws/issues/"+encodeURIComponent(issue.remoteId),{method:"DELETE"})
+    .catch(function(){if(restore)restore();render();toast("Could not delete "+issue.key+" from your workspace — restored")});
+}
+function save(){try{var out=S;
+  if(isSynced()&&SYNC.demoIssues)out=Object.assign({},S,{issues:SYNC.demoIssues});
+  localStorage.setItem(LS_KEY,JSON.stringify(out))}catch(e){}}
 function me(){return S.people.filter(function(p){return p.id===S.currentUserId})[0]||S.people[0]}
 function person(id){return S.people.filter(function(p){return p.id===id})[0]}
 function personName(id){var p=person(id);return p?p.name:"Unassigned"}
@@ -756,7 +836,7 @@ function navCount(route){
 }
 function renderShell(route){
   var p=curProject(),m=me();
-  var html='<div class="brand">'+logoMark("brand-mark")+'<span>Apex Agile<small>Demo workspace</small></span></div>';
+  var html='<div class="brand">'+logoMark("brand-mark")+'<span>Apex Agile<small>'+esc(syncLabel())+(isSynced()?" · Synced to Neon":"")+'</small></span></div>';
   html+='<div class="proj-switch"><span class="grow"><b>'+esc(p.name)+'</b><span>'+esc(p.key)+(p.archived?" · Archived":"")+" · "+projIssues().length+' issues</span></span>'+icon("chev")+"</div>";
   NAV.forEach(function(sec){
     html+='<div class="nav-label">'+sec.g+'</div><nav class="nav" aria-label="'+sec.g+'">';
@@ -772,7 +852,7 @@ function renderShell(route){
   html+='<label class="small muted" for="profileSwitch" style="display:block;margin-top:8px">Switch local profile</label><select id="profileSwitch" aria-label="Switch local profile">';
   S.people.filter(function(pp){return pp.active!==false}).forEach(function(pp){html+='<option value="'+pp.id+'"'+(pp.id===S.currentUserId?" selected":"")+">"+esc(pp.name)+" ("+esc(pp.role)+")</option>"});
   html+='</select><button class="btn ghost small" style="width:100%;margin-top:8px" data-action="new-profile">+ New local profile</button>';
-  html+='<p class="demo-note">Demo workspace — data stays in this browser until accounts ship.</p></div>';
+  html+=syncNoteHTML()+'</div>';
   document.getElementById("sidebar").innerHTML=html;
   var titles={summary:"Summary",timeline:"Timeline",backlog:"Backlog",board:"Board",issues:"Issues",jql:"Search", "your-work":"Your work",standup:"Standup",code:"Code & deployments",releases:"Releases",reports:"Reports",pages:"Pages",service:"Service Desk",projects:"Projects",notifications:"Notifications",admin:"Admin & roles",settings:"Project settings"};
   var dark=document.documentElement.getAttribute("data-theme")==="dark";
@@ -954,7 +1034,7 @@ function boardColumns(list){
 }
 function vBoard(){
   var act=activeSprint();
-  var html=head(act?act.name+" board":"Board",act?esc(act.goal)+" · "+fmtDate(act.start)+" → "+fmtDate(act.end)+". Drag cards, or use the ‹ › buttons (keyboard friendly).":"No active sprint — start one from the backlog.",
+  var html=head(act?act.name+" board":"Board",act?esc(act.goal)+" · "+fmtDate(act.start)+" → "+fmtDate(act.end)+". Drag cards, or use the ‹ › buttons (keyboard friendly)."+(isSynced()?" Showing "+esc(SYNC.workspace.name)+" — moves save to Neon.":""):"No active sprint — start one from the backlog.",
     '<a class="btn ghost" href="#/standup" style="display:inline-flex;align-items:center">Standup mode</a><button class="btn" data-action="create-issue">+ Create issue</button>');
   html+='<div class="toolbar"><input type="search" id="boardQ" placeholder="Search this board…" value="'+esc(boardState.q)+'" aria-label="Search board" style="min-width:200px">'
     +'<select id="boardAssignee" aria-label="Filter by assignee"><option value="">All assignees</option>'
@@ -994,12 +1074,14 @@ function bindBoard(){
     var title=f.querySelector("input").value.trim();if(!title)return;
     var act=activeSprint();var nums=projIssues().map(function(i){return parseInt(i.key.split("-")[1],10)||100});
     var key=curProject().key+"-"+(Math.max.apply(null,nums.concat([100]))+1);
-    S.issues.push({key:key,title:title,desc:"",type:"Task",priority:"Medium",status:f.getAttribute("data-quickadd"),
+    var qa={key:key,title:title,desc:"",type:"Task",priority:"Medium",status:f.getAttribute("data-quickadd"),
       assignee:S.currentUserId,points:3,sprint:act?act.id:null,epic:EPICS[0],labels:[],blocked:false,project:curProject().key,
       subtasks:[],comments:[],links:[],created:todayISO(),doneAt:f.getAttribute("data-quickadd")==="Done"?todayISO():null,
-      component:EPICS[0],fixVersion:null,order:Date.now()%100000,history:[{at:todayISO(),by:me().id,text:"Quick-added to board"}]});
+      component:EPICS[0],fixVersion:null,order:Date.now()%100000,history:[{at:todayISO(),by:me().id,text:"Quick-added to board"}]};
+    S.issues.push(qa);
     audit("Created "+key+" ("+f.getAttribute("data-quickadd")+")",{kind:"New issue",route:"issues/"+key});
-    save();render();toast(key+" added to "+f.getAttribute("data-quickadd"))}});
+    save();render();toast(key+" added to "+f.getAttribute("data-quickadd"));
+    if(isSynced())syncCreate(qa,f.getAttribute("data-quickadd"))}});
   document.querySelectorAll("[data-wip]").forEach(function(inp){inp.onchange=function(){var v=parseInt(inp.value,10);S.wip[inp.getAttribute("data-wip")]=isNaN(v)?99:Math.max(1,v);save();renderViewOnly();toast("WIP limit updated for "+inp.getAttribute("data-wip"))}});
   document.querySelectorAll("[data-drag]").forEach(function(card){
     card.addEventListener("dragstart",function(e){e.dataTransfer.setData("text/plain",card.getAttribute("data-drag"));e.dataTransfer.effectAllowed="move";card.classList.add("dragging")});
@@ -1028,7 +1110,9 @@ function setStatus(key,st){
   var old=i.status;i.status=st;i.doneAt=st==="Done"?todayISO():null;
   i.history.unshift({at:todayISO(),by:me().id,text:"Moved from "+old+" to "+st});
   audit("Moved "+key+" from "+old+" to "+st);save();render();
-  toast(key+" → "+st,function(){i.status=old;i.doneAt=old==="Done"?todayISO():null;save();render()});
+  syncPatch(i,{status:STATUS_API[st]},function(){i.status=old;i.doneAt=old==="Done"?todayISO():null;save()});
+  toast(key+" → "+st,function(){i.status=old;i.doneAt=old==="Done"?todayISO():null;save();render();
+    syncPatch(i,{status:STATUS_API[old]},function(){i.status=st;i.doneAt=st==="Done"?todayISO():null;save()})});
 }
 
 /* ---------- Issues table ---------- */
@@ -1278,7 +1362,7 @@ function openDrawer(key){
   var form=document.getElementById("issueForm");
   function saveIssue(quiet){
     var oldStatus=i.status,oldAssignee=i.assignee;
-    var oldStatus=i.status;
+    var prevSync={title:i.title,status:i.status,blocked:i.blocked};
     i.title=document.getElementById("fTitle").value.trim()||i.title;
     i.desc=document.getElementById("fDesc").value;
     i.status=document.getElementById("fStatus").value;
@@ -1295,6 +1379,15 @@ function openDrawer(key){
       i.history.unshift({at:todayISO(),by:me().id,text:"Edited issue"+(oldStatus!==i.status?" · status "+oldStatus+" → "+i.status:"")+(oldAssignee!==i.assignee?" · assigned to "+personName(i.assignee):"")});
     audit("Edited "+key, i.assignee===S.currentUserId&&oldAssignee!==i.assignee?{kind:"Assigned to you",route:"issues/"+key}:null);
     save();
+    if(isSynced()&&i.remoteId){
+      var patch={};
+      if(i.title!==prevSync.title)patch.title=i.title;
+      if(i.status!==prevSync.status)patch.status=STATUS_API[i.status];
+      if(i.blocked!==prevSync.blocked)patch.blocked=i.blocked;
+      if(Object.keys(patch).length)syncPatch(i,patch,function(){
+        i.title=prevSync.title;i.status=prevSync.status;i.blocked=prevSync.blocked;
+        i.doneAt=prevSync.status==="Done"?todayISO():null;save()});
+    }
     var note=document.getElementById("autosaveNote");
     if(note){note.textContent="Saved ✓ "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"});note.classList.add("saved")}
     if(!quiet){closeLayer();render();toast(key+" saved")}
@@ -1361,7 +1454,9 @@ function openCreateIssue(){
       history:[{at:todayISO(),by:me().id,text:"Created issue"}]};
     S.issues.push(issue);
     if(fix){var rel=S.releases.filter(function(r){return r.version===fix})[0];if(rel&&rel.issueKeys.indexOf(key)<0)rel.issueKeys.push(key)}
-    audit("Created "+key);save();closeLayer();location.hash="#/issues/"+key;toast(key+" created");
+    audit("Created "+key);save();closeLayer();
+    if(isSynced()){render();toast("Creating issue in "+SYNC.workspace.name+"…");syncCreate(issue,"To Do")}
+    else{location.hash="#/issues/"+key;toast(key+" created")}
   };
 }
 function openConfirm(title,body,confirmLabel,onConfirm){
@@ -2034,19 +2129,21 @@ document.addEventListener("click",function(e){
     document.querySelectorAll("[data-ctx-status]").forEach(function(b){b.onclick=function(){
       document.querySelectorAll("[data-ctx-status]").forEach(function(x){x.removeAttribute("style")});
       b.style.borderColor="var(--accent)";b.style.color="var(--accent)";b.setAttribute("data-chosen","1")}});
-    document.getElementById("ctxBlock").onclick=function(){mi.blocked=!mi.blocked;
+    document.getElementById("ctxBlock").onclick=function(){var wasBlocked=mi.blocked;mi.blocked=!mi.blocked;
       mi.history.unshift({at:todayISO(),by:me().id,text:mi.blocked?"Flagged as blocked":"Blocker cleared"});
       audit((mi.blocked?"Flagged blocker on ":"Cleared blocker on ")+key,mi.blocked?{kind:"Blocker",route:"issues/"+key}:null);
-      save();closeLayer();render();toast(key+(mi.blocked?" flagged blocked":" blocker cleared"))};
+      save();closeLayer();render();toast(key+(mi.blocked?" flagged blocked":" blocker cleared"));
+      syncPatch(mi,{blocked:mi.blocked},function(){mi.blocked=wasBlocked;save()})};
     document.getElementById("ctxSave").onclick=function(){
-      var chosen=document.querySelector("[data-ctx-status][data-chosen]");
+      var chosen=document.querySelector("[data-ctx-status][data-chosen]");var prevStatus=mi.status;
       mi.assignee=document.getElementById("ctxAssignee").value;
       mi.priority=document.getElementById("ctxPriority").value;
       mi.points=Math.max(0,parseInt(document.getElementById("ctxPoints").value,10)||0);
       if(chosen){mi.status=chosen.getAttribute("data-ctx-status");mi.doneAt=mi.status==="Done"?todayISO():null}
       mi.history.unshift({at:todayISO(),by:me().id,text:"Updated via card menu · "+personName(mi.assignee)+", "+mi.priority+", "+mi.points+" pts, "+mi.status});
       audit("Updated "+key+" via card menu",mi.assignee===S.currentUserId?{kind:"Assigned to you",route:"issues/"+key}:null);
-      save();closeLayer();render();toast(key+" updated")};
+      save();closeLayer();render();toast(key+" updated");
+      if(mi.status!==prevStatus)syncPatch(mi,{status:STATUS_API[mi.status]},function(){mi.status=prevStatus;mi.doneAt=prevStatus==="Done"?todayISO():null;save()})};
   }
   else if(a==="tl-zoom"){timelineState.zoom=el.getAttribute("data-z");renderViewOnly()}
   else if(a==="page-mode"){pageState.mode=el.getAttribute("data-m");renderViewOnly()}
@@ -2105,12 +2202,15 @@ document.addEventListener("click",function(e){
   }
   else if(a==="delete-issue"){
     if(!isAdmin()){toast("Only Admin profiles can delete issues");return}
-    openConfirm("Delete "+key+"?","This removes the issue from this browser workspace. You can undo from the toast right after.","Delete issue",function(){
+    openConfirm("Delete "+key+"?",isSynced()?"This removes the issue from "+esc(SYNC.workspace.name)+".":"This removes the issue from this browser workspace. You can undo from the toast right after.","Delete issue",function(){
       var removed=issueByKey(key),idx=S.issues.indexOf(removed),wasStarred=S.starred.indexOf(key)>-1;
       S.issues=S.issues.filter(function(x){return x.key!==key});
       S.starred=S.starred.filter(function(k){return k!==key});
       audit("Deleted "+key);save();location.hash="#/issues";render();
-      toast(key+" deleted",function(){if(removed)S.issues.splice(Math.min(idx,S.issues.length),0,removed);if(wasStarred)S.starred.push(key);save();render()})});
+      if(isSynced()&&removed&&removed.remoteId){
+        toast(key+" deleted");
+        syncDelete(removed,function(){S.issues.splice(Math.min(idx,S.issues.length),0,removed);if(wasStarred)S.starred.push(key);save()});
+      }else toast(key+" deleted",function(){if(removed)S.issues.splice(Math.min(idx,S.issues.length),0,removed);if(wasStarred)S.starred.push(key);save();render()})});
   }
   else if(a==="jql-preset"){jqlState.query=el.getAttribute("data-q");
     try{jqlState.result=runJQL(jqlState.query);jqlState.error=null}catch(err){jqlState.error=err.message;jqlState.result=null}
@@ -2237,7 +2337,13 @@ document.addEventListener("click",function(e){
   }
   else if(a==="switch-project"){S.currentProject=key;save();location.hash="#/summary";render();toast("Switched to "+curProject().name)}
   else if(a==="toggle-archive"){var p=curProject();p.archived=!p.archived;audit((p.archived?"Archived ":"Unarchived ")+p.name);save();render();toast(p.name+(p.archived?" archived":" unarchived"))}
+  else if(a==="sign-out"){
+    apiFetch("/api/auth/sign-out",{method:"POST",body:JSON.stringify({})})
+      .then(function(){location.reload()})
+      .catch(function(){toast("Sign out failed — try again from /login")});
+  }
   else if(a==="reset-demo"){
+    if(isSynced()){toast("You are signed in — sign out before resetting demo data");return}
     openConfirm("Reset demo data?","All local changes — issues, pages, profiles, requests — return to the original seed.","Reset everything",function(){
       try{localStorage.removeItem(LS_KEY)}catch(err){}
       S=seed();save();standup={idx:0,seconds:0,timer:null,started:false};
@@ -2246,9 +2352,10 @@ document.addEventListener("click",function(e){
   else if(a==="mark-read"){if(S.readNotifs.indexOf(id)<0)S.readNotifs.push(id);save();render()}
   else if(a==="notif-open"){if(S.readNotifs.indexOf(id)<0){S.readNotifs.push(id);save()}}
   else if(a==="mark-all-read"){notifications().forEach(function(n){if(S.readNotifs.indexOf(n.id)<0)S.readNotifs.push(n.id)});save();render();toast("All notifications marked read")}
-  else if(a==="flag-blocker"){var bi=issueByKey(key);if(bi){bi.blocked=!bi.blocked;
+  else if(a==="flag-blocker"){var bi=issueByKey(key);if(bi){var wasB=bi.blocked;bi.blocked=!bi.blocked;
     bi.history.unshift({at:todayISO(),by:me().id,text:bi.blocked?"Flagged as blocked in standup":"Blocker cleared in standup"});
-    audit((bi.blocked?"Flagged blocker on ":"Cleared blocker on ")+key,bi.blocked?{kind:"Blocker",route:"issues/"+key}:null);save();render();toast(key+(bi.blocked?" flagged blocked":" blocker cleared"))}}
+    audit((bi.blocked?"Flagged blocker on ":"Cleared blocker on ")+key,bi.blocked?{kind:"Blocker",route:"issues/"+key}:null);save();render();toast(key+(bi.blocked?" flagged blocked":" blocker cleared"));
+    syncPatch(bi,{blocked:bi.blocked},function(){bi.blocked=wasB;save()})}}
   else if(a==="standup-toggle"){standup.started=!standup.started;renderViewOnly()}
   else if(a==="standup-reset"){standup.seconds=0;standup.idx=0;standup.started=false;renderViewOnly()}
   else if(a==="standup-next"){
@@ -2258,13 +2365,13 @@ document.addEventListener("click",function(e){
   else if(a==="standup-goto"){standup.idx=parseInt(el.getAttribute("data-idx"),10);renderViewOnly()}
   else if(a==="open-more"){
     var route=currentRoute();
-    var links='<div class="more-brand">'+logoMark()+'<span>Apex Agile<small>Demo workspace</small></span></div>';
+    var links='<div class="more-brand">'+logoMark()+'<span>Apex Agile<small>'+esc(syncLabel())+(isSynced()?" · Synced to Neon":"")+'</small></span></div>';
     NAV.forEach(function(sec){links+='<div class="nav-label">'+sec.g+'</div><nav class="nav">'+sec.items.map(function(it){return'<a href="#/'+it[0]+'" class="'+(route===it[0]?"on":"")+'" data-action="close-layer">'+icon(it[2])+it[1]+"</a>"}).join("")+"</nav>"});
     links+='<div class="nav-label">Admin</div><nav class="nav">'+(isAdmin()?'<a href="#/admin" data-action="close-layer">'+icon("admin")+'Admin &amp; roles</a>':"")+'<a href="#/settings" data-action="close-layer">'+icon("settings")+'Project settings</a></nav>';
     links+='<div class="profile" style="margin-top:14px">'+avatar(me().id)+"<span><b>"+esc(me().name)+"</b><span>"+esc(me().role)+" · local profile</span></span></div>"
       +'<label class="small muted" for="mobileProfile" style="display:block;margin-top:10px">Switch local profile</label><select id="mobileProfile" style="width:100%">'
       +S.people.map(function(p){return'<option value="'+p.id+'"'+(p.id===S.currentUserId?" selected":"")+">"+esc(p.name)+" ("+esc(p.role)+")</option>"}).join("")+"</select>"
-      +'<p class="demo-note">Demo workspace — data stays in this browser until accounts ship.</p>';
+      +syncNoteHTML();
     document.getElementById("layer").innerHTML='<div class="more-drawer"><div class="drawer-bg" data-action="close-layer"></div><div class="more-panel" role="dialog" aria-label="All sections">'+links+"</div></div>";
     var mp=document.getElementById("mobileProfile");
     if(mp)mp.onchange=function(){S.currentUserId=mp.value;save();closeLayer();render();toast("Viewing as "+me().name)};
@@ -2287,6 +2394,7 @@ document.addEventListener("keydown",function(e){
 applyTheme();
 if(!location.hash)location.hash="#/board";
 render();
+initSync();
 </script>
 </body>
 </html>
