@@ -1,0 +1,2005 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Apex Agile — Platform Core</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f8f7;--panel:#fff;--panel2:#eef1ef;--ink:#17201d;--muted:#64706b;--line:#dde3e0;--accent:#0f766e;--accent-ink:#fff;--accent-soft:#e0f2f0;--amber:#b45309;--amber-soft:#fef3c7;--red:#b91c1c;--red-soft:#fee2e2;--blue:#1d4ed8;--blue-soft:#dbeafe;--green:#15803d;--green-soft:#dcfce7;--purple:#6d28d9;--purple-soft:#ede9fe;--shadow:0 12px 32px rgba(15,40,35,.14);--radius:10px}
+[data-theme="dark"]{--bg:#0e1513;--panel:#16201d;--panel2:#1d2a26;--ink:#e8efec;--muted:#9db0a8;--line:#2a3a35;--accent:#2dd4bf;--accent-ink:#06231f;--accent-soft:#123b36;--amber:#fbbf24;--amber-soft:#3a2c07;--red:#f87171;--red-soft:#3d1414;--blue:#93c5fd;--blue-soft:#172c4d;--green:#4ade80;--green-soft:#12351f;--purple:#c4b5fd;--purple-soft:#2c1e52;--shadow:0 12px 32px rgba(0,0,0,.5)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:36px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.shell{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+/* Sidebar */
+.side{background:var(--panel);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:9px;padding:4px 8px 12px;font-weight:800;font-size:16px;letter-spacing:-.02em}
+.brand-mark{width:28px;height:28px;border-radius:8px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:15px;font-weight:800;flex:none}
+.brand small{display:block;font-size:10.5px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+.proj-switch{margin:0 2px 10px;padding:9px 10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel2)}
+.proj-switch b{font-size:13px}.proj-switch span{display:block;color:var(--muted);font-size:11.5px}
+.nav-label{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:12px 10px 4px}
+.nav a{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:8px;color:var(--ink);font-weight:500;min-height:36px}
+.nav a:hover{background:var(--panel2);text-decoration:none}
+.nav a.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.nav .ic{width:18px;text-align:center;flex:none;font-size:14px}
+.nav .count{margin-left:auto;font-size:11px;background:var(--panel2);border:1px solid var(--line);padding:0 7px;border-radius:99px;color:var(--muted);font-weight:700}
+.nav a.on .count{background:var(--panel)}
+.side-foot{margin-top:auto;border-top:1px solid var(--line);padding-top:10px}
+.profile{display:flex;gap:9px;align-items:center;padding:4px 8px}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+.avatar.alt{background:var(--purple-soft);color:var(--purple)}
+.profile b{font-size:13px;display:block;line-height:1.2}.profile span{font-size:11.5px;color:var(--muted)}
+.side select{width:100%;margin-top:8px}
+select,input[type=text],input[type=search],input[type=number],input[type=email],input[type=url],textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:38px}
+textarea{width:100%;resize:vertical}
+.demo-note{font-size:11px;color:var(--muted);padding:8px;line-height:1.5}
+/* Main */
+.main{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:30;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:9px 18px}
+.topbar h1{font-size:16px;margin:0;letter-spacing:-.01em;white-space:nowrap}
+.crumbs{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search-btn{flex:1;max-width:420px;margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:0 12px;color:var(--muted);min-height:38px;text-align:left}
+kbd{font-family:"JetBrains Mono",monospace;font-size:10.5px;background:var(--panel);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--muted)}
+.icon-btn{overflow:visible;width:40px;height:38px;border:1px solid var(--line);background:var(--panel);border-radius:8px;display:grid;place-items:center;position:relative;flex:none;font-size:15px}
+.badge-dot{position:absolute;top:-5px;right:-5px;background:var(--red);color:#fff;font-size:10px;font-weight:800;border-radius:99px;padding:1px 5px}
+.btn{background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);border-radius:8px;padding:8px 14px;font-weight:700;min-height:38px}
+.btn:hover{filter:brightness(1.07)}
+.btn.ghost{background:var(--panel);color:var(--ink);border-color:var(--line);font-weight:600}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn.small{padding:5px 10px;min-height:36px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.view{padding:20px 22px 90px;max-width:1380px;width:100%;margin:0 auto}
+.view-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:16px}
+.view-head h2{font-size:22px;margin:0;letter-spacing:-.02em}
+.view-head p{margin:3px 0 0;color:var(--muted);max-width:680px}
+.view-head .spacer{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{margin:0 0 10px;font-size:14px}
+.grid{display:grid;gap:14px}.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+.kpi b{font-size:28px;letter-spacing:-.03em;display:block;line-height:1.1}
+.kpi span{color:var(--muted);font-size:12.5px;font-weight:600}
+.kpi .sub{font-size:12px;color:var(--muted);margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap}
+.chip.teal{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.chip.amber{background:var(--amber-soft);color:var(--amber);border-color:transparent}
+.chip.red{background:var(--red-soft);color:var(--red);border-color:transparent}
+.chip.blue{background:var(--blue-soft);color:var(--blue);border-color:transparent}
+.chip.green{background:var(--green-soft);color:var(--green);border-color:transparent}
+.chip.purple{background:var(--purple-soft);color:var(--purple);border-color:transparent}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.progress{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.muted{color:var(--muted)}.small{font-size:12.5px}.mono{font-family:"JetBrains Mono",monospace;font-size:12px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--panel2)}
+.rowlink{cursor:pointer}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.toolbar .spacer{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label.check{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;min-height:38px;font-weight:600;font-size:13px}
+label.check input{width:17px;height:17px;accent-color:var(--accent)}
+.empty{padding:34px 20px;text-align:center;color:var(--muted)}
+.empty b{color:var(--ink);display:block;font-size:15px;margin-bottom:4px}
+.issue-key{font-family:"JetBrains Mono",monospace;font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.issue-title{font-weight:600;color:var(--ink)}
+.star{background:none;border:none;font-size:16px;color:var(--muted);width:36px;height:36px;padding:0}
+.star.on{color:var(--amber)}
+/* Board */
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start}
+.col{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;min-height:180px}
+.col.over{outline:2px dashed var(--accent);outline-offset:-4px}
+.col-head{display:flex;align-items:center;gap:7px;font-weight:700;font-size:12.5px;padding:2px 4px 10px;text-transform:uppercase;letter-spacing:.05em}
+.col-head .wip{margin-left:auto;display:flex;align-items:center;gap:4px;text-transform:none;letter-spacing:0}
+.col-head .wip input{width:48px;min-height:32px;padding:3px 6px;text-align:center}
+.wip-over{color:var(--red)}
+.icard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:9px;cursor:grab;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.icard:hover{border-color:var(--accent)}
+.icard.blocked{border-left:3px solid var(--red)}
+.icard .t{font-weight:600;margin:5px 0 8px;line-height:1.35}
+.icard .meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.icard .foot{display:flex;align-items:center;gap:6px;margin-top:9px}
+.icard .foot .avatar{width:24px;height:24px;font-size:9.5px}
+.move-btns{margin-left:auto;display:flex;gap:2px}
+.move-btns button{width:36px;height:36px;border:1px solid var(--line);background:var(--panel);border-radius:7px;font-size:14px}
+.group-head{font-weight:800;margin:18px 0 10px;font-size:14px;display:flex;gap:8px;align-items:center}
+/* Backlog / lists */
+.sprint-block{margin-bottom:16px}
+.sprint-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
+.sprint-head h3{margin:0;font-size:15px}
+.issue-row{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:7px;flex-wrap:wrap}
+.issue-row .grow{flex:1;min-width:180px}
+.issue-row select{min-height:36px;padding:5px 8px}
+/* Drawer / modal / palette */
+.overlay{position:fixed;inset:0;background:rgba(8,18,15,.5);z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto}
+.modal{background:var(--panel);border-radius:14px;box-shadow:var(--shadow);width:min(640px,100%);padding:20px;border:1px solid var(--line)}
+.modal h3{margin:0 0 4px;font-size:17px}
+.drawer-wrap{position:fixed;inset:0;z-index:60}
+.drawer-bg{position:absolute;inset:0;background:rgba(8,18,15,.45)}
+.drawer{position:absolute;right:0;top:0;height:100%;width:min(560px,100%);background:var(--panel);box-shadow:var(--shadow);overflow:auto;padding:20px;border-left:1px solid var(--line)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field.full{grid-column:1/-1}
+.field label{font-size:12px;font-weight:700;color:var(--muted)}
+.field input,.field select,.field textarea{width:100%}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.palette{width:min(600px,100%);background:var(--panel);border-radius:14px;box-shadow:var(--shadow);border:1px solid var(--line);overflow:hidden}
+.palette input{width:100%;border:none;border-bottom:1px solid var(--line);border-radius:0;padding:16px;font-size:16px;min-height:54px;background:var(--panel)}
+.palette-list{max-height:52vh;overflow:auto;padding:6px}
+.palette-item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:none;padding:10px;border-radius:8px;min-height:44px}
+.palette-item:hover,.palette-item.sel{background:var(--accent-soft)}
+.palette-item .kind{margin-left:auto;font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.toast{position:fixed;bottom:calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;z-index:90;font-weight:600;box-shadow:var(--shadow);max-width:92vw;text-align:center}
+.section-title{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:20px 0 8px}
+.comment{display:flex;gap:9px;padding:9px 0;border-bottom:1px solid var(--line)}
+.comment:last-child{border-bottom:none}
+.hist{font-size:12.5px;color:var(--muted);padding:5px 0;border-bottom:1px dashed var(--line)}
+.hist:last-child{border-bottom:none}
+.subtask{display:flex;gap:9px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.subtask label{flex:1;display:flex;gap:9px;align-items:center;cursor:pointer;min-height:36px}
+.subtask input{width:18px;height:18px;accent-color:var(--accent)}
+.done-text{text-decoration:line-through;color:var(--muted)}
+/* Timeline */
+.tl-row{display:grid;grid-template-columns:170px 1fr 130px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.tl-track{position:relative;height:22px;background:var(--panel2);border-radius:6px}
+.tl-bar{position:absolute;top:3px;height:16px;border-radius:5px;background:var(--accent);min-width:8px}
+.tl-bar.planned{background:transparent;border:1.5px dashed var(--accent)}
+.tl-bar.donebar{background:var(--muted)}
+.tl-today{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--red);z-index:2}
+.tl-today::after{content:"Today";position:absolute;top:-16px;left:-14px;font-size:10px;font-weight:800;color:var(--red)}
+/* JQL */
+.jql-bar{display:flex;gap:8px;flex-wrap:wrap}
+.jql-bar input{flex:1;min-width:240px;font-family:"JetBrains Mono",monospace;font-size:13px}
+.error-box{background:var(--red-soft);color:var(--red);border-radius:10px;padding:11px 14px;font-weight:600;margin:12px 0}
+.ok-box{background:var(--green-soft);color:var(--green);border-radius:10px;padding:11px 14px;font-weight:600;margin:12px 0}
+.notice{background:var(--amber-soft);color:var(--amber);border-radius:10px;padding:11px 14px;font-weight:600;margin:12px 0}
+.preset-row{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+.preset{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:7px 13px;font-weight:600;min-height:36px}
+.preset:hover{border-color:var(--accent);color:var(--accent)}
+/* Standup */
+.standup-hero{text-align:center;padding:26px 16px}
+.timer{font-family:"JetBrains Mono",monospace;font-size:52px;font-weight:600;letter-spacing:-.02em}
+.roster{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0}
+.roster .person{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px 13px;font-weight:600;min-height:44px}
+.roster .person.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.roster .person.donep{opacity:.55}
+/* Retro */
+.retro{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.retro-col{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px}
+.retro-card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px;margin-bottom:8px}
+.markdown h1{font-size:20px}.markdown h2{font-size:16px;margin:16px 0 6px}.markdown h3{font-size:14px}
+.markdown ul{padding-left:20px}.markdown code{font-family:"JetBrains Mono",monospace;background:var(--panel2);padding:1px 5px;border-radius:5px;font-size:12.5px}
+.chart-wrap{overflow-x:auto}
+svg text{fill:var(--muted);font-size:11px;font-family:Inter,sans-serif}
+.bottom-nav{display:none}
+.more-drawer{display:none}
+@media(max-width:1080px){.g4{grid-template-columns:repeat(2,1fr)}.board{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:1fr 1fr}}
+@media(max-width:820px){
+.shell{grid-template-columns:1fr}
+.side{display:none}
+.view{padding:16px 14px 110px}
+.g4,.g3,.g2,.board,.retro,.form-grid{grid-template-columns:1fr}
+.tl-row{grid-template-columns:1fr;gap:5px}
+.topbar{padding:8px 12px}.crumbs{display:none}.search-btn span{display:none}.search-btn{flex:none}
+.topbar .btn{padding:8px 10px}
+table.responsive thead{display:none}
+table.responsive tr{display:block;border:1px solid var(--line);border-radius:10px;margin-bottom:9px;padding:8px 4px;background:var(--panel)}
+table.responsive td{display:flex;justify-content:space-between;gap:14px;border-bottom:none;padding:6px 10px}
+table.responsive td::before{content:attr(data-label);font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;padding-top:2px}
+.bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:1px solid var(--line);padding:6px 4px calc(6px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.bottom-nav a,.bottom-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10.5px;font-weight:700;color:var(--muted);background:none;border:none;padding:6px 2px;min-height:48px;border-radius:8px}
+.bottom-nav a.on{color:var(--accent);background:var(--accent-soft)}
+.bottom-nav .ic{font-size:17px}
+.more-drawer{display:block;position:fixed;inset:0;z-index:55}
+.more-panel{position:absolute;left:0;right:0;bottom:0;background:var(--panel);border-radius:16px 16px 0 0;padding:16px 16px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));box-shadow:var(--shadow);max-height:82vh;overflow:auto}
+.more-panel .nav a{font-size:15px;padding:11px 10px}
+.drawer{width:100%}
+.timer{font-size:42px}
+}
+
+/* --- Deep polish: hierarchy, states, motion --- */
+:root{--shadow-sm:0 1px 2px rgba(15,40,35,.06),0 4px 14px rgba(15,40,35,.05)}
+[data-theme="dark"]{--shadow-sm:0 1px 2px rgba(0,0,0,.35)}
+body{letter-spacing:-.003em}
+.card{box-shadow:var(--shadow-sm)}
+button,.btn,.preset,.nav a,.palette-item,.icard,.issue-row,.retro-card{transition:background .14s ease,border-color .14s ease,color .14s ease,box-shadow .14s ease,transform .1s ease}
+button:active,.btn:active{transform:translateY(1px)}
+.btn:hover{box-shadow:0 4px 14px rgba(15,118,110,.25)}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent);box-shadow:none}
+.nav a{position:relative}
+.nav a.on::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--accent)}
+.icard:hover{box-shadow:0 6px 18px rgba(15,40,35,.12);transform:translateY(-1px)}
+.icard.dragging{opacity:.45}
+.issue-row:hover{border-color:var(--accent)}
+.kpi{position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;inset:auto 0 0 0;height:3px;background:linear-gradient(90deg,var(--accent),transparent)}
+a.kpi-link{text-decoration:none;color:inherit;display:block}
+a.kpi-link:hover{border-color:var(--accent);text-decoration:none}
+.avatar.av0{background:#0f766e;color:#fff}.avatar.av1{background:#6d28d9;color:#fff}.avatar.av2{background:#b45309;color:#fff}
+.avatar.av3{background:#1d4ed8;color:#fff}.avatar.av4{background:#be185d;color:#fff}.avatar.av5{background:#15803d;color:#fff}
+.chip .ic2{font-size:10px;line-height:1}
+th.sortable{cursor:pointer;user-select:none;white-space:nowrap}
+th.sortable:hover{color:var(--accent)}
+.bulkbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--accent-soft);border:1px solid var(--accent);border-radius:10px;padding:9px 12px;margin-bottom:12px}
+.quickadd{display:flex;gap:6px;margin-top:4px}
+.quickadd input{flex:1;min-width:0;min-height:36px;padding:6px 9px}
+.ctx-menu{display:flex;flex-direction:column;gap:10px}
+.ctx-menu .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctx-menu .row label{font-size:12px;font-weight:700;color:var(--muted);min-width:74px}
+.toast{display:flex;gap:14px;align-items:center;justify-content:center}
+.toast button{background:none;border:1px solid currentColor;color:inherit;border-radius:7px;padding:4px 12px;font-weight:800;min-height:34px}
+.drawer{animation:slideIn .18s ease}
+.modal,.palette{animation:popIn .15s ease}
+@keyframes slideIn{from{transform:translateX(26px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes popIn{from{transform:translateY(8px) scale(.99);opacity:.5}to{transform:none;opacity:1}}
+tr.breach td{background:var(--red-soft)}
+.seg{cursor:pointer}.seg:hover{filter:brightness(1.12)}
+svg rect.bar{cursor:pointer}svg rect.bar:hover{filter:brightness(1.15)}
+.tl-row.clickable{cursor:pointer;border-radius:8px;padding-left:8px;padding-right:8px}
+.tl-row.clickable:hover{background:var(--panel2)}
+.status-row{display:flex;gap:10px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);width:100%;background:none;border-top:none;border-left:none;border-right:none;text-align:left;border-radius:6px}
+.status-row:hover{background:var(--panel2)}
+.saved-chip{display:inline-flex;gap:2px;align-items:center}
+.label-chip button{background:none;border:none;padding:0 2px;min-height:24px;font-weight:800;color:inherit}
+.autosave-note{font-size:12px;color:var(--muted);font-weight:600}
+.autosave-note.saved{color:var(--green)}
+.vote-btn{min-width:44px}
+input[type=checkbox].bulk{width:18px;height:18px;accent-color:var(--accent)}
+.sprint-block.drop-over,.col.drop-over{outline:2px dashed var(--accent);outline-offset:-4px}
+@media(max-width:820px){.quickadd input{font-size:16px}}
+
+.board{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
+.col{min-width:0}
+.icard{min-width:0;overflow-wrap:anywhere}
+.col-head{flex-wrap:wrap}
+.view{padding-bottom:120px}
+@media(max-width:820px){.view{padding-bottom:150px}.board{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side" id="sidebar" aria-label="Workspace navigation"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="view" id="view" tabindex="-1"></main>
+  </div>
+</div>
+<nav class="bottom-nav" id="bottomNav" aria-label="Mobile navigation"></nav>
+<div id="layer"></div>
+<div id="toastRoot" aria-live="polite"></div>
+<script>
+"use strict";
+/* ============ Apex Agile — full-suite demo workspace ============
+   Honest scope: this is a client-side demo. Profiles are local,
+   data is stored in this browser, GitHub is not connected.
+   Every count on screen is derived from the single data model. */
+var LS_KEY="apex-agile-revamp-v1";
+var STATUSES=["To Do","In Progress","In Review","Done"];
+var STATUS_COLOR={"To Do":"#94a3b8","In Progress":"var(--blue)","In Review":"var(--purple)","Done":"var(--green)"};
+var PRIORITIES=["Highest","High","Medium","Low"];
+var TYPES=["Story","Task","Bug","Spike"];
+var EPICS=["Auth","Telemetry","Infra","Design System"];
+function dOff(n){var d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+function fmtDate(iso){if(!iso)return"—";var d=new Date(iso+"T12:00:00");return d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}
+function fmtShort(iso){if(!iso)return"—";var d=new Date(iso+"T12:00:00");return d.toLocaleDateString(undefined,{day:"numeric",month:"short"})}
+function todayISO(){return dOff(0)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function uid(p){return p+"-"+Math.random().toString(36).slice(2,8)}
+
+function seed(){
+  var people=[
+    {id:"balaji",name:"Balaji Palani",role:"Admin",title:"Scrum Master",email:"balaji@apex.example"},
+    {id:"elena",name:"Elena Rostova",role:"Developer",title:"Senior Engineer",email:"elena@apex.example"},
+    {id:"marcus",name:"Marcus Vale",role:"Developer",title:"Engineer",email:"marcus@apex.example"},
+    {id:"priya",name:"Priya Nair",role:"Developer",title:"QA Engineer",email:"priya@apex.example"},
+    {id:"kenji",name:"Kenji Sato",role:"Designer",title:"Product Designer",email:"kenji@apex.example"}
+  ];
+  var sprints=[
+    {id:"s39",name:"Sprint 39",goal:"Stabilise auth sessions",start:dOff(-46),end:dOff(-33),state:"completed",committed:34,completed:31},
+    {id:"s40",name:"Sprint 40",goal:"Telemetry pipeline v2",start:dOff(-32),end:dOff(-19),state:"completed",committed:38,completed:38},
+    {id:"s41",name:"Sprint 41",goal:"Design tokens rollout",start:dOff(-18),end:dOff(-5),state:"completed",committed:36,completed:29},
+    {id:"s42",name:"Sprint 42",goal:"Passwordless login + alerting you can trust",start:dOff(-4),end:dOff(9),state:"active"},
+    {id:"s43",name:"Sprint 43",goal:"Infra hardening and audit exports",start:dOff(10),end:dOff(23),state:"planned"}
+  ];
+  // key,title,type,status,priority,points,assignee,epic,sprint,labels,blocked
+  var raw=[
+    ["PLAT-401","Passwordless email sign-in link","Story","In Progress","Highest",8,"elena","Auth","s42",["auth","security"],false],
+    ["PLAT-402","Session refresh silently fails on Safari","Bug","In Progress","High",5,"marcus","Auth","s42",["auth","bug"],true],
+    ["PLAT-403","Sprint board keyboard move menu","Story","Done","Medium",3,"balaji","Design System","s42",["a11y","board"],false],
+    ["PLAT-404","Alert deduplication for noisy monitors","Story","In Review","High",5,"priya","Telemetry","s42",["alerts"],false],
+    ["PLAT-405","Standup walk order and blocker flags","Story","Done","Medium",5,"balaji","Telemetry","s42",["standup"],false],
+    ["PLAT-406","Token colour contrast audit","Task","In Progress","Medium",3,"kenji","Design System","s42",["design","a11y"],false],
+    ["PLAT-407","Rate-limit login attempts per account","Story","To Do","High",5,"elena","Auth","s42",["auth","security"],false],
+    ["PLAT-408","Burndown chart from real status history","Story","In Review","Medium",5,"balaji","Telemetry","s42",["reports"],false],
+    ["PLAT-409","Flaky checkout test in CI pipeline","Bug","To Do","High",3,"priya","Infra","s42",["ci","flaky"],true],
+    ["PLAT-410","Empty states for new projects","Task","Done","Low",2,"kenji","Design System","s42",["design"],false],
+    ["PLAT-411","Audit log export to CSV","Story","To Do","Medium",5,"marcus","Infra","s43",["audit","export"],false],
+    ["PLAT-412","Two-factor authentication (TOTP)","Story","To Do","Highest",13,"elena","Auth","s43",["auth","security"],false],
+    ["PLAT-413","Service desk SLA breach warnings","Story","To Do","High",5,"balaji","Telemetry","s43",["sla","service-desk"],false],
+    ["PLAT-414","Database backup restore drill","Task","To Do","High",3,"marcus","Infra","s43",["infra","dr"],false],
+    ["PLAT-415","Component library: data table","Story","In Progress","Medium",8,"kenji","Design System","s43",["design","components"],false],
+    ["PLAT-416","Investigate p95 latency on search","Spike","To Do","Medium",3,"priya","Infra",null,["performance"],false],
+    ["PLAT-417","SSO via SAML for enterprise orgs","Story","To Do","High",13,"elena","Auth",null,["auth","sso"],false],
+    ["PLAT-418","Retro board card voting","Story","To Do","Low",3,"balaji","Design System",null,["retro"],false],
+    ["PLAT-419","Webhook retries with backoff","Task","To Do","Medium",5,"marcus","Infra",null,["webhooks"],false],
+    ["PLAT-420","On-call handover notes template","Task","To Do","Low",2,"priya","Telemetry",null,["on-call"],false],
+    ["PLAT-421","Dark mode polish for charts","Task","To Do","Low",3,"kenji","Design System",null,["design","dark-mode"],false],
+    ["PLAT-422","Release notes generator from issues","Story","To Do","Medium",5,"balaji","Telemetry",null,["releases"],false],
+    ["PLAT-423","Password policy settings per workspace","Story","To Do","Medium",5,"elena","Auth",null,["auth","settings"],false],
+    ["PLAT-424","Load test: 500 concurrent boards","Spike","To Do","High",5,"priya","Infra",null,["performance","load"],false]
+  ];
+  var issues=raw.map(function(r,i){
+    return {key:r[0],title:r[1],type:r[2],status:r[3],priority:r[4],points:r[5],assignee:r[6],epic:r[7],sprint:r[8],labels:r[9],blocked:r[10],
+      project:"PLAT",desc:"",subtasks:[],comments:[],links:[],history:[{at:dOff(-6+i%5),by:"balaji",text:"Created issue"}],created:dOff(-6+i%5),
+      doneAt:r[3]==="Done"?dOff(-1-(i%3)):null,component:r[7],fixVersion:null,order:i};
+  });
+  function iss(k){return issues.filter(function(x){return x.key===k})[0]}
+  iss("PLAT-401").desc="As a returning user, I can sign in from a one-time email link so I never need a password.\n\nAcceptance:\n- Link expires in 15 minutes and works once\n- Expired link shows a clear resend action\n- Sign-in is recorded in the audit log";
+  iss("PLAT-401").subtasks=[{id:uid("st"),text:"Token generation + expiry",done:true},{id:uid("st"),text:"Email template",done:true},{id:uid("st"),text:"Rate limit resend",done:false}];
+  iss("PLAT-401").comments=[{id:uid("c"),by:"balaji",at:dOff(-2),text:"@Elena Rostova — security review is booked, can you share the token flow before standup?"}];
+  iss("PLAT-402").desc="Safari users are logged out mid-session. Refresh token rotation appears to race with parallel tab requests.";
+  iss("PLAT-402").links=[{type:"blocked by",key:"PLAT-401"}];
+  iss("PLAT-402").comments=[{id:uid("c"),by:"marcus",at:dOff(-1),text:"Blocked until the new session token format in PLAT-401 lands."}];
+  iss("PLAT-409").desc="Checkout spec fails roughly 1 in 8 runs on the shared runner. Suspect test-data collision.";
+  iss("PLAT-408").comments=[{id:uid("c"),by:"priya",at:dOff(-1),text:"Verified against Sprint 41 history — remaining points now match the board."}];
+  iss("PLAT-412").fixVersion="v2.5";iss("PLAT-401").fixVersion="v2.4";iss("PLAT-404").fixVersion="v2.4";iss("PLAT-408").fixVersion="v2.4";iss("PLAT-403").fixVersion="v2.4";iss("PLAT-405").fixVersion="v2.4";iss("PLAT-410").fixVersion="v2.4";
+  return {
+    version:2,theme:null,currentUserId:"balaji",currentProject:"PLAT",statuses:STATUSES.slice(),events:[],recent:[],savedViews:[],
+    people:people,
+    projects:[{key:"PLAT",name:"Platform Core",desc:"Core platform, auth, telemetry and design system.",archived:false,lead:"balaji"}],
+    sprints:sprints,issues:issues,
+    pages:[
+      {id:uid("pg"),title:"Sprint 42 planning notes",updated:dOff(-4),by:"balaji",body:"# Sprint 42 planning\n\nGoal: **passwordless login** plus alerting the team can trust.\n\n## Decisions\n- Email links expire in 15 minutes\n- Alert dedupe ships behind a flag\n- Capacity: 41 points after leave\n\n## Risks\n- Safari session bug may pull Elena in"},
+      {id:uid("pg"),title:"Definition of Ready & Done",updated:dOff(-12),by:"balaji",body:"# Definition of Ready\n\n- Clear user outcome\n- Acceptance criteria written\n- Dependencies named\n\n# Definition of Done\n\n- Reviewed and merged\n- Tests passing\n- Release notes updated"},
+      {id:uid("pg"),title:"Incident runbook: auth outage",updated:dOff(-20),by:"elena",body:"# Auth outage runbook\n\n1. Check token service health\n2. Fail over to read-only sessions\n3. Post status update every 30 minutes\n\nEscalate to **Elena** for token signing issues."}
+    ],
+    retro:{went:[{id:uid("r"),text:"Standup walk kept blockers visible",votes:2}],improve:[{id:uid("r"),text:"Flaky CI ate half a day",votes:1}],actions:[{id:uid("r"),text:"Priya to quarantine flaky checkout spec",votes:0}]},
+    requests:[
+      {id:"REQ-101",title:"Cannot reset password for finance team",requester:"Finance ops",status:"Open",priority:"High",assignee:"elena",createdHrs:30,slaHrs:24,desc:"Three finance users locked out after policy change."},
+      {id:"REQ-102",title:"New starter laptop + accounts",requester:"People team",status:"In Progress",priority:"Medium",assignee:"marcus",createdHrs:10,slaHrs:48,desc:"Starter joining Monday, needs workspace access."},
+      {id:"REQ-103",title:"Export audit log for compliance",requester:"Compliance",status:"Open",priority:"High",assignee:"balaji",createdHrs:5,slaHrs:24,desc:"Quarterly audit export requested."},
+      {id:"REQ-104",title:"Board loads slowly for large projects",requester:"Support",status:"In Progress",priority:"Medium",assignee:"priya",createdHrs:50,slaHrs:72,desc:"Customer with 2,000 issues reports slow board."},
+      {id:"REQ-105",title:"Password policy question",requester:"HR",status:"Resolved",priority:"Low",assignee:"balaji",createdHrs:96,slaHrs:48,desc:"Answered and closed."}
+    ],
+    releases:[
+      {id:uid("rel"),name:"v2.4 — Passwordless & reporting",version:"v2.4",date:dOff(9),status:"Unreleased",issueKeys:["PLAT-401","PLAT-403","PLAT-404","PLAT-405","PLAT-408","PLAT-410"]},
+      {id:uid("rel"),name:"v2.5 — Security hardening",version:"v2.5",date:dOff(23),status:"Unreleased",issueKeys:["PLAT-412","PLAT-407"]},
+      {id:uid("rel"),name:"v2.3 — Design tokens",version:"v2.3",date:dOff(-5),status:"Released",issueKeys:["PLAT-403","PLAT-410"]}
+    ],
+    manualPRs:[],starred:["PLAT-401","PLAT-408"],savedFilters:[{name:"My open work",jql:'assignee = currentUser() AND status != Done'}],
+    readNotifs:[],wip:{"To Do":8,"In Progress":5,"In Review":4,"Done":99},
+    audit:[
+      {at:dOff(-1),by:"balaji",text:"Moved PLAT-408 to In Review"},
+      {at:dOff(-1),by:"priya",text:"Commented on PLAT-408"},
+      {at:dOff(-2),by:"elena",text:"Created PLAT-401 subtasks"},
+      {at:dOff(-4),by:"balaji",text:"Started Sprint 42 with 10 issues"}
+    ],
+    settings:{boardName:"Platform Core board"}
+  };
+}
+var S;
+function migrate(data){
+  if(!data||typeof data!=="object"||!data.issues||!data.people)return seed();
+  var base=seed();
+  ["theme","currentUserId","currentProject","people","projects","sprints","issues","pages","retro","requests","releases","manualPRs","starred","savedFilters","readNotifs","wip","audit","settings"].forEach(function(k){if(data[k]===undefined)data[k]=base[k]});
+  data.statuses=(data.statuses&&data.statuses.length)?data.statuses:STATUSES.slice();
+  data.events=data.events||[];data.recent=data.recent||[];data.savedViews=data.savedViews||[];
+  data.people.forEach(function(p){if(p.active===undefined)p.active=true});
+  data.projects.forEach(function(p){if(!p.lead)p.lead=data.currentUserId});
+  data.issues.forEach(function(i,idx){if(i.order===undefined)i.order=idx;i.subtasks=i.subtasks||[];i.comments=i.comments||[];i.links=i.links||[];i.labels=i.labels||[];i.history=i.history||[]});
+  data.requests.forEach(function(r){if(!r.createdAt)r.createdAt=Date.now()-(r.createdHrs||0)*36e5});
+  ["went","improve","actions"].forEach(function(c){(data.retro[c]||[]).forEach(function(card){if(card.votes===undefined)card.votes=0})});
+  data.version=2;
+  return data;
+}
+try{var saved=localStorage.getItem(LS_KEY);S=saved?migrate(JSON.parse(saved)):seed();}catch(e){S=seed()}
+STATUSES=S.statuses.slice();
+STATUSES.forEach(function(st){if(!STATUS_COLOR[st])STATUS_COLOR[st]="var(--amber)";if(S.wip[st]===undefined)S.wip[st]=99});
+S.requests.forEach(function(r){if(!r.createdAt)r.createdAt=Date.now()-(r.createdHrs||0)*36e5});
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){}}
+function me(){return S.people.filter(function(p){return p.id===S.currentUserId})[0]||S.people[0]}
+function person(id){return S.people.filter(function(p){return p.id===id})[0]}
+function personName(id){var p=person(id);return p?p.name:"Unassigned"}
+function reqAgeHrs(r){return r.createdAt?Math.max(0,(Date.now()-r.createdAt)/36e5):(r.createdHrs||0)}
+function fmtAgeHrs(h){if(h<1)return Math.max(1,Math.round(h*60))+"m";if(h<48)return (Math.round(h*10)/10)+"h";return Math.round(h/24*10)/10+"d"}
+function initials(name){return name.split(" ").map(function(w){return w[0]}).join("").slice(0,2).toUpperCase()}
+function projIssues(){return S.issues.filter(function(i){return i.project===S.currentProject})}
+function curProject(){return S.projects.filter(function(p){return p.key===S.currentProject})[0]||S.projects[0]}
+function activeSprint(){return S.sprints.filter(function(s){return s.state==="active"})[0]}
+function sprintName(id){if(!id)return"Backlog";var s=S.sprints.filter(function(x){return x.id===id})[0];return s?s.name:"Backlog"}
+function issueByKey(k){return S.issues.filter(function(i){return i.key===k})[0]}
+function isAdmin(){return me().role==="Admin"}
+function canEdit(){return me().role!=="Viewer"}
+function audit(text,notif){
+  S.audit.unshift({at:todayISO(),by:me().id,text:text});S.audit=S.audit.slice(0,120);
+  if(notif){S.events.unshift({id:uid("ev"),kind:notif.kind||"Update",text:text,route:notif.route||"notifications",at:todayISO()});S.events=S.events.slice(0,60)}
+}
+function pushRecent(label,route){
+  S.recent=S.recent.filter(function(r){return r.route!==route});
+  S.recent.unshift({label:label,route:route});S.recent=S.recent.slice(0,8);save();
+}
+var _undoFn=null,_toastTimer=null;
+function toast(msg,undoFn){
+  var r=document.getElementById("toastRoot");_undoFn=undoFn||null;
+  r.innerHTML='<div class="toast" role="status"><span>'+esc(msg)+"</span>"+(undoFn?'<button data-action="undo" type="button">Undo</button>':"")+"</div>";
+  clearTimeout(_toastTimer);_toastTimer=setTimeout(function(){r.innerHTML="";_undoFn=null},undoFn?6500:3200);
+}
+function avatar(id,cls){var p=person(id);if(!p)return'<span class="avatar alt '+(cls||"")+'">?</span>';
+  var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))%6;
+  return'<span class="avatar av'+h+" "+(cls||"")+'" title="'+esc(p.name)+(p.active===false?" (deactivated)":"")+'">'+initials(p.name)+"</span>"}
+function statusChip(st){return'<span class="chip"><span class="dot" style="background:'+STATUS_COLOR[st]+'"></span>'+esc(st)+"</span>"}
+function prioChip(p){var c=p==="Highest"?"red":p==="High"?"amber":p==="Medium"?"blue":"";
+  var ic=p==="Highest"?"▲▲":p==="High"?"▲":p==="Medium"?"●":"▼";
+  return'<span class="chip '+c+'" title="Priority: '+esc(p)+'"><span class="ic2" aria-hidden="true">'+ic+"</span>"+esc(p)+"</span>"}
+function typeChip(t){var c=t==="Bug"?"red":t==="Story"?"green":t==="Spike"?"purple":"blue";
+  var ic=t==="Bug"?"⬤":t==="Story"?"◆":t==="Spike"?"?":"✓";
+  return'<span class="chip '+c+'" title="Type: '+esc(t)+'"><span class="ic2" aria-hidden="true">'+ic+"</span>"+esc(t)+"</span>"}
+function applyTheme(){var t=S.theme||(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t)}
+
+/* ---------- Shell ---------- */
+var NAV=[
+ {g:"Plan",items:[["summary","Summary","◈"],["timeline","Timeline","▦"],["backlog","Backlog","☰"],["board","Board","▥"]]},
+ {g:"Track",items:[["issues","Issues","◎"],["jql","Search (JQL)","⌕"],["your-work","Your work","★"],["standup","Standup","◷"]]},
+ {g:"Ship",items:[["code","Code & deployments","⌘"],["releases","Releases","⬢"],["reports","Reports","↗"]]},
+ {g:"Workspace",items:[["pages","Pages","▤"],["service","Service Desk","✉"],["projects","Projects","▣"],["notifications","Notifications","♪"]]}
+];
+function notifications(){
+  var out=[];
+  projIssues().forEach(function(i){
+    if(i.blocked&&i.status!=="Done")out.push({id:"blocked-"+i.key,kind:"Blocker",text:i.key+" is blocked: "+i.title,route:"issues/"+i.key});
+    i.comments.forEach(function(c){if(c.text.indexOf("@"+me().name.split(" ")[0])>-1)out.push({id:"mention-"+c.id,kind:"Mention",text:personName(c.by)+" mentioned you on "+i.key,route:"issues/"+i.key})});
+    if(i.assignee===S.currentUserId&&i.priority==="Highest"&&i.status!=="Done")out.push({id:"prio-"+i.key,kind:"Highest priority",text:i.key+" assigned to you: "+i.title,route:"issues/"+i.key});
+  });
+  S.requests.forEach(function(r){if(r.status!=="Resolved"&&reqAgeHrs(r)>r.slaHrs)out.push({id:"sla-"+r.id,kind:"SLA breached",text:r.id+" breached its "+r.slaHrs+"h SLA: "+r.title,route:"service"})});
+  (S.events||[]).forEach(function(ev){out.push({id:ev.id,kind:ev.kind,text:ev.text,route:ev.route})});
+  return out;
+}
+function unreadCount(){return notifications().filter(function(n){return S.readNotifs.indexOf(n.id)<0}).length}
+function navCount(route){
+  if(route==="your-work")return projIssues().filter(function(i){return i.assignee===S.currentUserId&&i.status!=="Done"}).length;
+  if(route==="notifications")return unreadCount();
+  if(route==="service")return S.requests.filter(function(r){return r.status!=="Resolved"}).length;
+  if(route==="issues")return projIssues().length;
+  return null;
+}
+function renderShell(route){
+  var p=curProject(),m=me();
+  var html='<div class="brand"><span class="brand-mark">A</span><span>Apex Agile<small>Demo workspace</small></span></div>';
+  html+='<div class="proj-switch"><b>'+esc(p.name)+'</b><span>'+esc(p.key)+(p.archived?" · Archived":"")+" · "+projIssues().length+' issues</span></div>';
+  NAV.forEach(function(sec){
+    html+='<div class="nav-label">'+sec.g+'</div><nav class="nav" aria-label="'+sec.g+'">';
+    sec.items.forEach(function(it){
+      var c=navCount(it[0]);
+      html+='<a href="#/'+it[0]+'" class="'+(route===it[0]?"on":"")+'"><span class="ic" aria-hidden="true">'+it[2]+'</span>'+it[1]+(c!==null&&c>0?'<span class="count">'+c+"</span>":"")+"</a>";
+    });
+    html+="</nav>";
+  });
+  if(isAdmin())html+='<div class="nav-label">Admin</div><nav class="nav"><a href="#/admin" class="'+(route==="admin"?"on":"")+'"><span class="ic">⚙</span>Admin &amp; roles</a><a href="#/settings" class="'+(route==="settings"?"on":"")+'"><span class="ic">▣</span>Project settings</a></nav>';
+  else html+='<div class="nav-label">Admin</div><nav class="nav"><a href="#/settings" class="'+(route==="settings"?"on":"")+'"><span class="ic">▣</span>Project settings</a></nav>';
+  html+='<div class="side-foot"><div class="profile">'+avatar(m.id)+'<span><b>'+esc(m.name)+'</b><span>'+esc(m.title)+" · "+esc(m.role)+'</span></span></div>';
+  html+='<label class="small muted" for="profileSwitch" style="display:block;margin-top:8px">Switch local profile</label><select id="profileSwitch" aria-label="Switch local profile">';
+  S.people.filter(function(pp){return pp.active!==false}).forEach(function(pp){html+='<option value="'+pp.id+'"'+(pp.id===S.currentUserId?" selected":"")+">"+esc(pp.name)+" ("+esc(pp.role)+")</option>"});
+  html+='</select><button class="btn ghost small" style="width:100%;margin-top:8px" data-action="new-profile">+ New local profile</button>';
+  html+='<p class="demo-note">Demo workspace — profiles are local, no account or password. Data is stored in your browser. Real multi-org use needs real authentication.</p></div>';
+  document.getElementById("sidebar").innerHTML=html;
+  var titles={summary:"Summary",timeline:"Timeline",backlog:"Backlog",board:"Board",issues:"Issues",jql:"Search", "your-work":"Your work",standup:"Standup",code:"Code & deployments",releases:"Releases",reports:"Reports",pages:"Pages",service:"Service Desk",projects:"Projects",notifications:"Notifications",admin:"Admin & roles",settings:"Project settings"};
+  var dark=document.documentElement.getAttribute("data-theme")==="dark";
+  document.getElementById("topbar").innerHTML='<h1>'+esc(titles[route]||"Apex Agile")+'</h1><span class="crumbs">'+esc(p.name)+(activeSprint()?" · "+esc(activeSprint().name):"")+'</span>'
+    +'<button class="search-btn" data-action="open-palette" aria-label="Open command palette"><span>Search issues, pages, actions…</span><kbd>Ctrl K</kbd></button>'
+    +'<button class="icon-btn" data-action="goto" data-route="notifications" aria-label="Notifications, '+unreadCount()+' unread">♪'+(unreadCount()?'<span class="badge-dot">'+unreadCount()+"</span>":"")+"</button>"
+    +'<button class="icon-btn" data-action="toggle-theme" aria-label="Toggle dark mode">'+(dark?"☀":"☾")+"</button>"
+    +'<button class="btn" data-action="create-issue">+ Create</button>';
+  var bn=[["board","Board","▥"],["backlog","Backlog","☰"],["issues","Issues","◎"],["your-work","My work","★"]];
+  document.getElementById("bottomNav").innerHTML=bn.map(function(it){return'<a href="#/'+it[0]+'" class="'+(route===it[0]?"on":"")+'"><span class="ic">'+it[2]+"</span>"+it[1]+"</a>"}).join("")
+    +'<button data-action="open-more" aria-label="More sections"><span class="ic">•••</span>More</button>';
+  var ps=document.getElementById("profileSwitch");
+  if(ps)ps.onchange=function(){S.currentUserId=ps.value;save();audit("Switched local profile to "+me().name);save();render();toast("Now viewing as "+me().name+" ("+me().role+") — local profile only")};
+}
+function head(title,sub,actions){return'<div class="view-head"><div><h2>'+esc(title)+"</h2>"+(sub?"<p>"+sub+"</p>":"")+'</div><div class="spacer">'+(actions||"")+"</div></div>"}
+function issueRowHTML(i,extra){
+  var starred=S.starred.indexOf(i.key)>-1;
+  return'<div class="issue-row" draggable="true" data-drag-row="'+i.key+'"><button class="star'+(starred?" on":"")+'" data-action="star" data-key="'+i.key+'" aria-label="'+(starred?"Unstar ":"Star ")+i.key+'">'+(starred?"★":"☆")+'</button>'
+   +typeChip(i.type)+'<span class="issue-key">'+i.key+'</span><span class="grow"><a href="#/issues/'+i.key+'" class="issue-title">'+esc(i.title)+'</a>'
+   +(i.blocked&&i.status!=="Done"?' <span class="chip red">Blocked</span>':"")
+   +'<div class="small muted">'+esc(i.epic)+" · "+esc(sprintName(i.sprint))+"</div></span>"
+   +statusChip(i.status)+prioChip(i.priority)+'<span class="chip" title="Story points">'+i.points+" pts</span>"
+   +avatar(i.assignee)+(extra||"")+"</div>";
+}
+
+/* ---------- Summary ---------- */
+function vSummary(){
+  var iss=projIssues(),act=activeSprint();
+  var sprintIss=act?iss.filter(function(i){return i.sprint===act.id}):[];
+  var done=sprintIss.filter(function(i){return i.status==="Done"});
+  var pts=function(a){return a.reduce(function(s,i){return s+i.points},0)};
+  var blocked=iss.filter(function(i){return i.blocked&&i.status!=="Done"});
+  var mine=iss.filter(function(i){return i.assignee===S.currentUserId&&i.status!=="Done"});
+  var completed=S.sprints.filter(function(s){return s.state==="completed"});
+  var avgVel=completed.length?Math.round(completed.reduce(function(s,x){return s+x.completed},0)/completed.length):0;
+  var pct=sprintIss.length?Math.round(pts(done)/Math.max(1,pts(sprintIss))*100):0;
+  var html=head(curProject().name+" — Summary","Everything below is counted live from the same issue data the board uses. No separate reporting numbers.",
+    '<a class="btn ghost" href="#/reports" style="display:inline-flex;align-items:center">Reports</a><a class="btn" href="#/board" style="display:inline-flex;align-items:center">Open board</a>');
+  html+='<div class="grid g4">'
+    +'<a class="card kpi kpi-link" href="#/board"><span>'+(act?esc(act.name):"No active sprint")+' progress →</span><b>'+pct+'%</b><div class="progress" style="margin:8px 0"><i style="width:'+pct+'%"></i></div><div class="sub">'+pts(done)+" of "+pts(sprintIss)+" points done · "+done.length+"/"+sprintIss.length+" issues"+(act?" · ends "+fmtDate(act.end):"")+"</div></a>"
+    +'<a class="card kpi kpi-link" href="#/your-work"><span>Assigned to you →</span><b>'+mine.length+'</b><div class="sub">'+esc(me().name)+" · "+pts(mine)+' open points</div></a>'
+    +'<button class="card kpi kpi-link" data-action="filter-issues" data-blocked="1" style="text-align:left;font:inherit"><span>Blocked →</span><b>'+blocked.length+'</b><div class="sub">'+(blocked.length?blocked.map(function(i){return i.key}).join(", "):"Nothing blocked right now")+'</div></button>'
+    +'<a class="card kpi kpi-link" href="#/reports"><span>Velocity (completed sprints)</span><b>'+avgVel+' pts</b><div class="sub">Average completed across '+completed.length+" finished sprints ("+completed.map(function(s){return s.name.replace("Sprint ","S")}).join(", ")+")</div></a></div>";
+  html+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Needs attention</h3>';
+  var attn=blocked.concat(iss.filter(function(i){return i.priority==="Highest"&&i.status!=="Done"&&!i.blocked}));
+  html+=attn.length?attn.map(function(i){return issueRowHTML(i)}).join(""):'<div class="empty"><b>All clear</b>No blockers or highest-priority open issues.</div>';
+  html+='</div><div class="card"><h3>Status snapshot</h3>';
+  STATUSES.forEach(function(st){var n=iss.filter(function(i){return i.status===st}).length;var pc=iss.length?Math.round(n/iss.length*100):0;
+    html+='<button class="status-row" data-action="filter-issues" data-status="'+esc(st)+'" title="Show '+esc(st)+' issues"><span class="dot" style="background:'+STATUS_COLOR[st]+'"></span><span style="flex:1;font-weight:600">'+st+'</span><span class="muted">'+n+" issues</span><b>"+pc+"%</b><span aria-hidden=\"true\">›</span></button>"});
+  html+='<h3 style="margin-top:18px">Recent activity</h3>'+S.audit.slice(0,6).map(function(a){return'<div class="hist"><b style="color:var(--ink)">'+esc(personName(a.by))+"</b> "+esc(a.text)+' <span class="muted">· '+fmtShort(a.at)+"</span></div>"}).join("");
+  html+="</div></div>";
+  if(act)html+='<div class="card" style="margin-top:14px"><h3>'+esc(act.name)+' goal</h3><p style="margin:0;font-size:15px">'+esc(act.goal)+'</p><p class="muted small" style="margin:6px 0 0">'+fmtDate(act.start)+" → "+fmtDate(act.end)+" · Today is "+fmtDate(todayISO())+"</p></div>";
+  return html;
+}
+
+/* ---------- Timeline ---------- */
+var timelineState={zoom:"all",epic:""};
+function vTimeline(){
+  var iss=projIssues();
+  var all=S.sprints.slice().sort(function(a,b){return a.start<b.start?-1:1});
+  var min=all[0].start,max=all[all.length-1].end;
+  if(timelineState.zoom==="month"){min=dOff(-15);max=dOff(15)}
+  else if(timelineState.zoom==="quarter"){min=dOff(-45);max=dOff(45)}
+  var span=(new Date(max)-new Date(min))/864e5||1;
+  function pos(iso){return Math.max(0,Math.min(100,(new Date(iso)-new Date(min))/864e5/span*100))}
+  var html=head("Timeline","Epics and sprints on one axis. The red line is today, "+fmtDate(todayISO())+" — computed, never hardcoded. Click an epic to see its issues.");
+  html+='<div class="toolbar" role="group" aria-label="Timeline zoom">'+[["month","Month"],["quarter","Quarter"],["all","All sprints"]].map(function(z){return'<button class="preset" data-action="tl-zoom" data-z="'+z[0]+'"'+(timelineState.zoom===z[0]?' style="border-color:var(--accent);color:var(--accent)"':"")+">"+z[1]+"</button>"}).join("")
+    +'<span class="spacer"><label class="small muted">Epic <select id="tlEpic" aria-label="Filter timeline by epic"><option value="">All epics</option>'+EPICS.map(function(ep){return'<option'+(timelineState.epic===ep?" selected":"")+">"+ep+"</option>"}).join("")+"</select></label></span></div>";
+  html+='<div class="card" style="padding-top:26px"><h3>Sprints</h3>';
+  all.forEach(function(s){
+    var n=iss.filter(function(i){return i.sprint===s.id}).length;
+    var label=s.state==="completed"?s.completed+"/"+s.committed+" pts":n+" issues";
+    html+='<div class="tl-row"><div><b>'+esc(s.name)+'</b><div class="small muted">'+esc(s.goal)+'</div></div>'
+      +'<div class="tl-track"><div class="tl-today" style="left:'+pos(todayISO())+'%"></div><div class="tl-bar '+(s.state==="planned"?"planned":s.state==="completed"?"donebar":"")+'" style="left:'+pos(s.start)+"%;width:"+Math.max(2,pos(s.end)-pos(s.start))+'%"></div></div>'
+      +'<div class="small muted">'+fmtShort(s.start)+" → "+fmtShort(s.end)+"<br>"+esc(s.state)+" · "+label+"</div></div>";
+  });
+  html+='</div><div class="card" style="margin-top:14px"><h3>Epics (scope = all '+iss.length+' issues in '+esc(curProject().key)+")</h3>";
+  EPICS.filter(function(ep){return !timelineState.epic||ep===timelineState.epic}).forEach(function(ep){
+    var list=iss.filter(function(i){return i.epic===ep});var dn=list.filter(function(i){return i.status==="Done"}).length;
+    var pc=list.length?Math.round(dn/list.length*100):0;
+    var leads={};list.forEach(function(i){leads[i.assignee]=(leads[i.assignee]||0)+1});
+    var lead=Object.keys(leads).sort(function(a,b){return leads[b]-leads[a]})[0];
+    html+='<div class="tl-row clickable" data-action="filter-issues" data-epic="'+esc(ep)+'" role="button" tabindex="0" title="Show '+esc(ep)+' issues"><div><b>'+esc(ep)+' ›</b><div class="small muted">Lead: '+esc(personName(lead))+"</div></div>"
+      +'<div><div class="progress"><i style="width:'+pc+'%"></i></div></div>'
+      +'<div class="small muted">'+dn+"/"+list.length+" done · "+pc+"%</div></div>";
+  });
+  html+="</div>";
+  return html;
+}
+
+/* ---------- Backlog ---------- */
+function sprintOptions(sel,includeBacklog){
+  var h=includeBacklog?'<option value=""'+(!sel?" selected":"")+">Backlog</option>":"";
+  S.sprints.filter(function(s){return s.state!=="completed"}).forEach(function(s){h+='<option value="'+s.id+'"'+(sel===s.id?" selected":"")+">"+esc(s.name)+" ("+s.state+")</option>"});
+  return h;
+}
+function vBacklog(){
+  var iss=projIssues();
+  var html=head("Backlog","Move issues between sprints with the menu on each row. Completing a sprint rolls unfinished work forward — nothing disappears.",
+    '<button class="btn ghost" data-action="create-sprint">+ New sprint</button><button class="btn" data-action="create-issue">+ Create issue</button>');
+  var ordered=S.sprints.filter(function(s){return s.state!=="completed"}).sort(function(a,b){return a.start<b.start?-1:1});
+  ordered.forEach(function(s){
+    var list=iss.filter(function(i){return i.sprint===s.id});
+    var pts=list.reduce(function(x,i){return x+i.points},0);
+    html+='<section class="sprint-block card" data-drop-sprint="'+s.id+'"><div class="sprint-head"><h3>'+esc(s.name)+'</h3>'
+      +'<span class="chip '+(s.state==="active"?"teal":"amber")+'">'+esc(s.state)+'</span><span class="muted small">'+fmtDate(s.start)+" → "+fmtDate(s.end)+" · "+list.length+" issues · "+pts+' pts</span>'
+      +'<span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">'
+      +(s.state==="planned"?'<button class="btn small" data-action="start-sprint" data-id="'+s.id+'">Start sprint</button>':"")
+      +(s.state==="active"?'<button class="btn small" data-action="complete-sprint" data-id="'+s.id+'">Complete sprint</button>':"")
+      +'</span></div><form data-goal-form="'+s.id+'" style="display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap"><label class="small muted" for="goal-'+s.id+'">Goal</label><input type="text" id="goal-'+s.id+'" value="'+esc(s.goal)+'" style="flex:1;min-width:200px" aria-label="Goal for '+esc(s.name)+'"><button class="btn ghost small" type="submit">Save goal</button></form>';
+    html+=list.length?list.map(function(i){return issueRowHTML(i,'<label class="small muted">Pts <input type="number" min="0" max="40" value="'+i.points+'" data-points-for="'+i.key+'" aria-label="Points for '+i.key+'" style="width:58px;min-height:36px;padding:5px 7px"></label><label class="small muted">Move to <select data-move-issue="'+i.key+'" aria-label="Move '+i.key+' to sprint">'+sprintOptions(i.sprint,true)+"</select></label>")}).join("")
+      :'<div class="empty"><b>No issues here yet</b>Move issues in from the backlog below.</div>';
+    html+="</section>";
+  });
+  var backlog=iss.filter(function(i){return !i.sprint});
+  html+='<section class="sprint-block card" data-drop-sprint=""><div class="sprint-head"><h3>Backlog</h3><span class="muted small">'+backlog.length+" issues · "+backlog.reduce(function(x,i){return x+i.points},0)+" pts</span></div>";
+  html+=backlog.length?backlog.map(function(i){return issueRowHTML(i,'<label class="small muted">Pts <input type="number" min="0" max="40" value="'+i.points+'" data-points-for="'+i.key+'" aria-label="Points for '+i.key+'" style="width:58px;min-height:36px;padding:5px 7px"></label><label class="small muted">Move to <select data-move-issue="'+i.key+'" aria-label="Move '+i.key+' to sprint">'+sprintOptions(i.sprint,true)+"</select></label>")}).join("")
+    :'<div class="empty"><b>Backlog is empty</b>Everything is planned into a sprint.</div>';
+  html+="</section>";
+  var completed=S.sprints.filter(function(s){return s.state==="completed"});
+  html+='<p class="small muted">Tip: drag any issue row onto a sprint block, edit points inline, or use the Move menu.</p><div class="card"><h3>Completed sprints</h3>'+completed.map(function(s){return'<div class="hist"><b style="color:var(--ink)">'+esc(s.name)+"</b> · "+esc(s.goal)+" · "+s.completed+"/"+s.committed+" pts · "+fmtShort(s.start)+" → "+fmtShort(s.end)+"</div>"}).join("")+"</div>";
+  return html;
+}
+
+function bindBacklog(){
+  document.querySelectorAll("[data-goal-form]").forEach(function(f){f.onsubmit=function(e){e.preventDefault();
+    var sp=S.sprints.filter(function(x){return x.id===f.getAttribute("data-goal-form")})[0];
+    if(sp){sp.goal=f.querySelector("input").value.trim()||sp.goal;audit("Updated "+sp.name+" goal");save();render();toast(sp.name+" goal saved")}}});
+  document.querySelectorAll("[data-points-for]").forEach(function(inp){inp.onchange=function(){
+    var i=issueByKey(inp.getAttribute("data-points-for"));if(!i)return;
+    if(!canEdit()){toast("Your local role cannot edit points");render();return}
+    i.points=Math.max(0,parseInt(inp.value,10)||0);
+    i.history.unshift({at:todayISO(),by:me().id,text:"Points set to "+i.points});
+    audit("Set "+i.key+" to "+i.points+" pts");save();render();toast(i.key+" = "+i.points+" pts")}});
+  document.querySelectorAll("[data-drag-row]").forEach(function(row){
+    row.addEventListener("dragstart",function(e){e.dataTransfer.setData("text/plain",row.getAttribute("data-drag-row"));e.dataTransfer.effectAllowed="move"})});
+  document.querySelectorAll("[data-drop-sprint]").forEach(function(block){
+    block.addEventListener("dragover",function(e){e.preventDefault();block.classList.add("drop-over")});
+    block.addEventListener("dragleave",function(){block.classList.remove("drop-over")});
+    block.addEventListener("drop",function(e){e.preventDefault();block.classList.remove("drop-over");
+      var key=e.dataTransfer.getData("text/plain"),i=issueByKey(key);if(!i)return;
+      if(!canEdit()){toast("Your local role cannot move issues");return}
+      var dest=block.getAttribute("data-drop-sprint")||null,prev=i.sprint;
+      if(prev===dest)return;
+      i.sprint=dest;i.history.unshift({at:todayISO(),by:me().id,text:"Moved to "+sprintName(dest)});
+      audit("Moved "+key+" to "+sprintName(dest));save();render();
+      toast(key+" → "+sprintName(dest),function(){i.sprint=prev;save();render()})})});
+}
+/* ---------- Board ---------- */
+var boardState={q:"",assignee:"",mine:false,group:"none",blockedOnly:false,priority:""};
+function boardCard(i){
+  var idx=STATUSES.indexOf(i.status);
+  var starred=S.starred.indexOf(i.key)>-1;
+  return'<article class="icard'+(i.blocked&&i.status!=="Done"?" blocked":"")+'" draggable="true" data-drag="'+i.key+'" tabindex="0" aria-label="'+i.key+" "+esc(i.title)+'">'
+    +'<div style="display:flex;align-items:center;gap:6px">'+typeChip(i.type)+'<a class="issue-key" href="#/issues/'+i.key+'">'+i.key+'</a>'
+    +'<span style="margin-left:auto;display:flex;gap:2px"><button class="star'+(starred?" on":"")+'" data-action="star" data-key="'+i.key+'" aria-label="Star '+i.key+'">'+(starred?"★":"☆")+'</button><button class="star" data-action="card-menu" data-key="'+i.key+'" aria-label="Actions for '+i.key+'" title="Assign, priority, points, block, delete">⋯</button></span></div>'
+    +'<div class="t"><a href="#/issues/'+i.key+'" style="color:var(--ink)">'+esc(i.title)+"</a></div>"
+    +'<div class="meta"><span class="chip purple">'+esc(i.epic)+"</span>"+prioChip(i.priority)
+    +(i.blocked&&i.status!=="Done"?'<span class="chip red">Blocked</span>':"")
+    +i.labels.map(function(l){return'<span class="chip">'+esc(l)+"</span>"}).join("")+"</div>"
+    +'<div class="foot">'+avatar(i.assignee)+'<span class="small muted">'+esc(personName(i.assignee).split(" ")[0])+'</span><span class="chip">'+i.points+" pts</span>"
+    +'<span class="move-btns">'+(idx>0?'<button data-action="move-status" data-key="'+i.key+'" data-dir="-1" aria-label="Move '+i.key+' to previous status">‹</button>':'<span style="width:36px"></span>')
+    +(idx<STATUSES.length-1?'<button data-action="move-status" data-key="'+i.key+'" data-dir="1" aria-label="Move '+i.key+' to next status">›</button>':'<span style="width:36px"></span>')+"</span></div></article>";
+}
+function boardColumns(list){
+  return'<div class="board">'+STATUSES.map(function(st){
+    var col=list.filter(function(i){return i.status===st}).sort(function(a,b){return (a.order||0)-(b.order||0)});
+    var wip=S.wip[st]||99;var over=col.length>wip;
+    return'<section class="col" data-col="'+esc(st)+'" aria-label="'+esc(st)+' column"><div class="col-head"><span class="dot" style="background:'+STATUS_COLOR[st]+'"></span>'+esc(st)
+      +' <span class="'+(over?"wip-over":"muted")+'">'+col.length+(wip<99?" / "+wip:"")+"</span>"
+      +'<span class="wip"><label class="small muted">WIP <input type="number" min="1" max="99" value="'+(wip>=99?"":wip)+'" placeholder="—" data-wip="'+esc(st)+'" aria-label="WIP limit for '+esc(st)+'"></label></span></div>'
+      +(over?'<div class="error-box" style="margin:0 0 10px">Over WIP limit — finish work before starting more.</div>':"")
+      +(col.length?col.map(boardCard).join(""):'<div class="empty" style="padding:18px 8px">No issues</div>')
+      +'<form class="quickadd" data-quickadd="'+esc(st)+'"><input type="text" placeholder="+ Add to '+esc(st)+'…" aria-label="Quick add issue to '+esc(st)+'" required><button class="btn ghost small" type="submit">Add</button></form>'
+      +"</section>";
+  }).join("")+"</div>";
+}
+function vBoard(){
+  var act=activeSprint();
+  var html=head(act?act.name+" board":"Board",act?esc(act.goal)+" · "+fmtDate(act.start)+" → "+fmtDate(act.end)+". Drag cards, or use the ‹ › buttons (keyboard friendly).":"No active sprint — start one from the backlog.",
+    '<a class="btn ghost" href="#/standup" style="display:inline-flex;align-items:center">Standup mode</a><button class="btn" data-action="create-issue">+ Create issue</button>');
+  html+='<div class="toolbar"><input type="search" id="boardQ" placeholder="Search this board…" value="'+esc(boardState.q)+'" aria-label="Search board" style="min-width:200px">'
+    +'<select id="boardAssignee" aria-label="Filter by assignee"><option value="">All assignees</option>'
+    +S.people.map(function(p){return'<option value="'+p.id+'"'+(boardState.assignee===p.id?" selected":"")+">"+esc(p.name)+"</option>"}).join("")+"</select>"
+    +'<label class="check"><input type="checkbox" id="boardMine"'+(boardState.mine?" checked":"")+'> Only my issues ('+esc(me().name.split(" ")[0])+")</label>"
+    +'<label class="check"><input type="checkbox" id="boardBlocked"'+(boardState.blockedOnly?" checked":"")+'> Blocked only</label>'
+    +'<select id="boardPriority" aria-label="Filter by priority"><option value="">All priorities</option>'+PRIORITIES.map(function(pr){return'<option'+(boardState.priority===pr?" selected":"")+">"+pr+"</option>"}).join("")+"</select>"
+    +'<span class="spacer"><label class="small muted">Group by <select id="boardGroup" aria-label="Group board by">'
+    +[["none","None"],["epic","Epic"],["assignee","Assignee"]].map(function(o){return'<option value="'+o[0]+'"'+(boardState.group===o[0]?" selected":"")+">"+o[1]+"</option>"}).join("")
+    +"</select></label></span></div>";
+  var list=act?projIssues().filter(function(i){return i.sprint===act.id}):[];
+  if(boardState.q){var q=boardState.q.toLowerCase();list=list.filter(function(i){return (i.key+" "+i.title+" "+i.labels.join(" ")).toLowerCase().indexOf(q)>-1})}
+  if(boardState.assignee)list=list.filter(function(i){return i.assignee===boardState.assignee});
+  if(boardState.mine)list=list.filter(function(i){return i.assignee===S.currentUserId});
+  if(boardState.blockedOnly)list=list.filter(function(i){return i.blocked&&i.status!=="Done"});
+  if(boardState.priority)list=list.filter(function(i){return i.priority===boardState.priority});
+  html+='<p class="small muted" aria-live="polite">Showing '+list.length+" issue"+(list.length===1?"":"s")+(boardState.mine?" assigned to "+esc(me().name):"")+"</p>";
+  if(!list.length)html+='<div class="card empty"><b>No issues match</b>Clear the search or filters, or create an issue for this sprint.</div>';
+  else if(boardState.group==="none")html+=boardColumns(list);
+  else{
+    var groups={};
+    list.forEach(function(i){var g=boardState.group==="epic"?i.epic:personName(i.assignee);(groups[g]=groups[g]||[]).push(i)});
+    Object.keys(groups).sort().forEach(function(g){html+='<div class="group-head">'+esc(g)+' <span class="chip">'+groups[g].length+"</span></div>"+boardColumns(groups[g])});
+  }
+  return html;
+}
+function bindBoard(){
+  var q=document.getElementById("boardQ");
+  if(q)q.oninput=function(){boardState.q=q.value;var v=q.value;renderViewOnly();var nq=document.getElementById("boardQ");nq.focus();nq.setSelectionRange(v.length,v.length)};
+  var a=document.getElementById("boardAssignee");if(a)a.onchange=function(){boardState.assignee=a.value;renderViewOnly()};
+  var m=document.getElementById("boardMine");if(m)m.onchange=function(){boardState.mine=m.checked;renderViewOnly()};
+  var g=document.getElementById("boardGroup");if(g)g.onchange=function(){boardState.group=g.value;renderViewOnly()};
+  var bb=document.getElementById("boardBlocked");if(bb)bb.onchange=function(){boardState.blockedOnly=bb.checked;renderViewOnly()};
+  var bp=document.getElementById("boardPriority");if(bp)bp.onchange=function(){boardState.priority=bp.value;renderViewOnly()};
+  document.querySelectorAll("[data-quickadd]").forEach(function(f){f.onsubmit=function(e){e.preventDefault();
+    if(!canEdit()){toast("Your local role cannot create issues");return}
+    var title=f.querySelector("input").value.trim();if(!title)return;
+    var act=activeSprint();var nums=projIssues().map(function(i){return parseInt(i.key.split("-")[1],10)||100});
+    var key=curProject().key+"-"+(Math.max.apply(null,nums.concat([100]))+1);
+    S.issues.push({key:key,title:title,desc:"",type:"Task",priority:"Medium",status:f.getAttribute("data-quickadd"),
+      assignee:S.currentUserId,points:3,sprint:act?act.id:null,epic:EPICS[0],labels:[],blocked:false,project:curProject().key,
+      subtasks:[],comments:[],links:[],created:todayISO(),doneAt:f.getAttribute("data-quickadd")==="Done"?todayISO():null,
+      component:EPICS[0],fixVersion:null,order:Date.now()%100000,history:[{at:todayISO(),by:me().id,text:"Quick-added to board"}]});
+    audit("Created "+key+" ("+f.getAttribute("data-quickadd")+")",{kind:"New issue",route:"issues/"+key});
+    save();render();toast(key+" added to "+f.getAttribute("data-quickadd"))}});
+  document.querySelectorAll("[data-wip]").forEach(function(inp){inp.onchange=function(){var v=parseInt(inp.value,10);S.wip[inp.getAttribute("data-wip")]=isNaN(v)?99:Math.max(1,v);save();renderViewOnly();toast("WIP limit updated for "+inp.getAttribute("data-wip"))}});
+  document.querySelectorAll("[data-drag]").forEach(function(card){
+    card.addEventListener("dragstart",function(e){e.dataTransfer.setData("text/plain",card.getAttribute("data-drag"));e.dataTransfer.effectAllowed="move";card.classList.add("dragging")});
+    card.addEventListener("dragend",function(){card.classList.remove("dragging")});
+    card.addEventListener("dragover",function(e){e.preventDefault();e.stopPropagation()});
+    card.addEventListener("drop",function(e){e.preventDefault();e.stopPropagation();
+      var key=e.dataTransfer.getData("text/plain"),target=issueByKey(card.getAttribute("data-drag")),moving=issueByKey(key);
+      if(!moving||!target||key===target.key)return;
+      var rect=card.getBoundingClientRect(),after=(e.clientY-rect.top)>rect.height/2;
+      moving.order=(target.order||0)+(after?0.5:-0.5);
+      // normalise orders in target column
+      projIssues().filter(function(x){return x.status===target.status}).sort(function(a,b){return (a.order||0)-(b.order||0)}).forEach(function(x,idx){x.order=idx});
+      if(moving.status!==target.status){setStatus(key,target.status);return}
+      audit("Reordered "+key+" on the board");save();render();toast(key+" reordered")});
+  });
+  document.querySelectorAll("[data-col]").forEach(function(col){
+    col.addEventListener("dragover",function(e){e.preventDefault();col.classList.add("over")});
+    col.addEventListener("dragleave",function(){col.classList.remove("over")});
+    col.addEventListener("drop",function(e){e.preventDefault();col.classList.remove("over");var key=e.dataTransfer.getData("text/plain");setStatus(key,col.getAttribute("data-col"))});
+  });
+}
+function setStatus(key,st){
+  var i=issueByKey(key);if(!i||i.status===st)return;
+  if(!canEdit()){toast("Your local role ("+me().role+") cannot edit issues");return}
+  var old=i.status;i.status=st;i.doneAt=st==="Done"?todayISO():null;
+  i.history.unshift({at:todayISO(),by:me().id,text:"Moved from "+old+" to "+st});
+  audit("Moved "+key+" from "+old+" to "+st);save();render();
+  toast(key+" → "+st,function(){i.status=old;i.doneAt=old==="Done"?todayISO():null;save();render()});
+}
+
+/* ---------- Issues table ---------- */
+var issueFilter={q:"",status:"",assignee:"",type:"",epic:"",blockedOnly:false,sort:"key",dir:1};
+var bulkSel={};
+function sortIssues(list){
+  var k=issueFilter.sort,d=issueFilter.dir;
+  return list.slice().sort(function(a,b){
+    var va,vb;
+    if(k==="points"){va=a.points;vb=b.points}
+    else if(k==="priority"){va=PRIORITIES.indexOf(a.priority);vb=PRIORITIES.indexOf(b.priority)}
+    else if(k==="status"){va=STATUSES.indexOf(a.status);vb=STATUSES.indexOf(b.status)}
+    else if(k==="assignee"){va=personName(a.assignee);vb=personName(b.assignee)}
+    else if(k==="title"){va=a.title.toLowerCase();vb=b.title.toLowerCase()}
+    else{va=a.key;vb=b.key}
+    return (va<vb?-1:va>vb?1:0)*d;
+  });
+}
+function sortTh(label,key){
+  var on=issueFilter.sort===key;
+  return'<th class="sortable" data-sort="'+key+'" tabindex="0" role="button" aria-label="Sort by '+label+'">'+label+(on?(issueFilter.dir===1?" ↑":" ↓"):"")+"</th>";
+}
+function issuesTable(list,opts){
+  opts=opts||{};
+  if(!list.length)return'<div class="card empty"><b>No issues match</b>Try clearing filters — or check the JQL explanation if you searched.</div>';
+  var headRow=opts.sort?sortTh("Key","key")+sortTh("Summary","title")+sortTh("Status","status")+sortTh("Priority","priority")+sortTh("Assignee","assignee")+"<th>Sprint</th>"+sortTh("Pts","points")+"<th></th>"
+    :"<th>Key</th><th>Summary</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Sprint</th><th>Pts</th><th></th>";
+  return'<div class="card" style="padding:6px 10px;overflow-x:auto"><table class="responsive"><thead><tr>'+(opts.bulk?'<th><input type="checkbox" class="bulk" id="bulkAll" aria-label="Select all shown issues"></th>':"")+headRow+'</tr></thead><tbody>'
+   +list.map(function(i){var starred=S.starred.indexOf(i.key)>-1;
+     return'<tr>'+(opts.bulk?'<td data-label="Select"><input type="checkbox" class="bulk" data-bulk="'+i.key+'" aria-label="Select '+i.key+'"'+(bulkSel[i.key]?" checked":"")+"></td>":"")+'<td data-label="Key"><span class="issue-key">'+i.key+'</span></td>'
+     +'<td data-label="Summary">'+typeChip(i.type)+' <a href="#/issues/'+i.key+'" class="issue-title">'+esc(i.title)+"</a>"+(i.blocked&&i.status!=="Done"?' <span class="chip red">Blocked</span>':"")+'<div class="small muted">'+esc(i.epic)+" · "+i.labels.map(esc).join(", ")+"</div></td>"
+     +'<td data-label="Status">'+statusChip(i.status)+'</td><td data-label="Priority">'+prioChip(i.priority)+"</td>"
+     +'<td data-label="Assignee"><span style="display:inline-flex;gap:7px;align-items:center">'+avatar(i.assignee)+esc(personName(i.assignee))+"</span></td>"
+     +'<td data-label="Sprint">'+esc(sprintName(i.sprint))+'</td><td data-label="Points">'+i.points+"</td>"
+     +'<td><button class="star'+(starred?" on":"")+'" data-action="star" data-key="'+i.key+'" aria-label="Star '+i.key+'">'+(starred?"★":"☆")+"</button></td></tr>"}).join("")
+   +"</tbody></table></div>";
+}
+function vIssues(){
+  var list=projIssues();
+  if(issueFilter.q){var q=issueFilter.q.toLowerCase();list=list.filter(function(i){return (i.key+" "+i.title+" "+i.epic+" "+i.labels.join(" ")).toLowerCase().indexOf(q)>-1})}
+  if(issueFilter.status)list=list.filter(function(i){return i.status===issueFilter.status});
+  if(issueFilter.assignee)list=list.filter(function(i){return i.assignee===issueFilter.assignee});
+  if(issueFilter.type)list=list.filter(function(i){return i.type===issueFilter.type});
+  if(issueFilter.epic)list=list.filter(function(i){return i.epic===issueFilter.epic});
+  if(issueFilter.blockedOnly)list=list.filter(function(i){return i.blocked&&i.status!=="Done"});
+  list=sortIssues(list);
+  var html=head("Issues",projIssues().length+" issues in "+esc(curProject().name)+". Click any summary to open it — the URL deep-links straight to that issue.",
+    '<a class="btn ghost" href="#/jql" style="display:inline-flex;align-items:center">JQL search</a><button class="btn" data-action="create-issue">+ Create issue</button>');
+  html+='<div class="toolbar"><input type="search" id="issQ" placeholder="Search key, title, label…" value="'+esc(issueFilter.q)+'" aria-label="Search issues" style="min-width:210px">'
+    +'<select id="issStatus" aria-label="Filter by status"><option value="">All statuses</option>'+STATUSES.map(function(s){return'<option'+(issueFilter.status===s?" selected":"")+">"+s+"</option>"}).join("")+"</select>"
+    +'<select id="issAssignee" aria-label="Filter by assignee"><option value="">All assignees</option>'+S.people.map(function(p){return'<option value="'+p.id+'"'+(issueFilter.assignee===p.id?" selected":"")+">"+esc(p.name)+"</option>"}).join("")+"</select>"
+    +'<select id="issType" aria-label="Filter by type"><option value="">All types</option>'+TYPES.map(function(t){return'<option'+(issueFilter.type===t?" selected":"")+">"+t+"</option>"}).join("")+"</select>"
+    +'<select id="issEpic" aria-label="Filter by epic"><option value="">All epics</option>'+EPICS.map(function(ep){return'<option'+(issueFilter.epic===ep?" selected":"")+">"+ep+"</option>"}).join("")+"</select>"
+    +'<label class="check"><input type="checkbox" id="issBlocked"'+(issueFilter.blockedOnly?" checked":"")+'> Blocked only</label>'
+    +'<button class="btn ghost small" data-action="clear-issue-filters">Clear filters</button>'
+    +'<button class="btn ghost small" data-action="save-view">Save view</button>'
+    +'<span class="muted small">'+list.length+" shown · click a column to sort</span></div>";
+  if(S.savedViews.length)html+='<div class="preset-row"><span class="small muted" style="align-self:center">Saved views:</span>'+S.savedViews.map(function(v,vi){return'<span class="saved-chip"><button class="preset" data-action="apply-view" data-idx="'+vi+'">'+esc(v.name)+'</button><button class="preset" data-action="delete-view" data-idx="'+vi+'" aria-label="Delete view '+esc(v.name)+'">✕</button></span>'}).join("")+"</div>";
+  var selKeys=Object.keys(bulkSel).filter(function(k){return bulkSel[k]});
+  if(selKeys.length)html+='<div class="bulkbar" role="region" aria-label="Bulk actions"><b>'+selKeys.length+' selected</b>'
+    +'<label class="small">Status <select id="bulkStatus"><option value="">—</option>'+STATUSES.map(function(st){return"<option>"+st+"</option>"}).join("")+"</select></label>"
+    +'<label class="small">Assignee <select id="bulkAssignee"><option value="">—</option>'+S.people.filter(function(pp){return pp.active!==false}).map(function(pp){return'<option value="'+pp.id+'">'+esc(pp.name)+"</option>"}).join("")+"</select></label>"
+    +'<label class="small">Priority <select id="bulkPriority"><option value="">—</option>'+PRIORITIES.map(function(pr){return"<option>"+pr+"</option>"}).join("")+"</select></label>"
+    +'<button class="btn small" data-action="bulk-apply">Apply to selected</button>'
+    +'<button class="btn ghost small" data-action="bulk-clear">Clear selection</button></div>';
+  html+=issuesTable(list,{bulk:true,sort:true});
+  return html;
+}
+function bindIssues(){
+  function keep(id,fn){var el=document.getElementById(id);if(el)el.oninput=el.onchange=function(){fn(el);var v=el.value;renderViewOnly();var n=document.getElementById(id);if(n&&el.type==="search"){n.focus();n.setSelectionRange(v.length,v.length)}}}
+  keep("issQ",function(el){issueFilter.q=el.value});
+  keep("issStatus",function(el){issueFilter.status=el.value});
+  keep("issAssignee",function(el){issueFilter.assignee=el.value});
+  keep("issType",function(el){issueFilter.type=el.value});
+  keep("issEpic",function(el){issueFilter.epic=el.value});
+  var ib=document.getElementById("issBlocked");if(ib)ib.onchange=function(){issueFilter.blockedOnly=ib.checked;renderViewOnly()};
+  document.querySelectorAll("[data-sort]").forEach(function(th){
+    function go(){var k=th.getAttribute("data-sort");
+      if(issueFilter.sort===k)issueFilter.dir*=-1;else{issueFilter.sort=k;issueFilter.dir=1}
+      renderViewOnly()}
+    th.onclick=go;th.onkeydown=function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}}});
+  document.querySelectorAll("[data-bulk]").forEach(function(cb){cb.onchange=function(){
+    bulkSel[cb.getAttribute("data-bulk")]=cb.checked;renderViewOnly()}});
+  var ba=document.getElementById("bulkAll");
+  if(ba)ba.onchange=function(){document.querySelectorAll("[data-bulk]").forEach(function(cb){bulkSel[cb.getAttribute("data-bulk")]=ba.checked});renderViewOnly()};
+}
+
+/* ---------- JQL ---------- */
+var jqlState={query:'status != Done AND priority IN (Highest, High)',result:null,error:null,ran:false};
+function jqlFieldValue(i,field){
+  switch(field){
+    case "project":return i.project;
+    case "status":return i.status;
+    case "assignee":return personName(i.assignee);
+    case "priority":return i.priority;
+    case "type":return i.type;
+    case "epic":return i.epic;
+    case "sprint":return sprintName(i.sprint);
+    case "label":return i.labels;
+    case "points":return i.points;
+    case "summary":case "text":return i.key+" "+i.title;
+    case "blocked":return i.blocked&&i.status!=="Done"?"true":"false";
+    default:throw new Error('Unknown field "'+field+'". Known fields: project, status, assignee, priority, type, epic, sprint, label, points, summary, blocked.');
+  }
+}
+function jqlCondition(i,cond){
+  var m=cond.trim().match(/^([a-zA-Z]+)\s*(=|!=|>=|<=|>|<|~|IN|NOT IN)\s*(.+)$/i);
+  if(!m)throw new Error('Could not parse "'+cond.trim()+'". Expected: field operator value — e.g. status = "In Progress".');
+  var field=m[1].toLowerCase(),op=m[2].toUpperCase(),raw=m[3].trim();
+  var actual=jqlFieldValue(i,field);
+  function clean(v){return v.trim().replace(/^["']|["']$/g,"")}
+  function norm(v){return String(v).toLowerCase()}
+  function oneMatch(want){
+    want=clean(want);
+    if(want==="currentUser()"){return field==="assignee"&&i.assignee===S.currentUserId}
+    if(field==="assignee"){var p=person(i.assignee);return norm(personName(i.assignee))===norm(want)||norm(personName(i.assignee).split(" ")[0])===norm(want)||(p&&p.id===norm(want))}
+    if(field==="sprint"){return norm(sprintName(i.sprint))===norm(want)||norm(sprintName(i.sprint))===norm("Sprint "+want)}
+    if(Array.isArray(actual))return actual.some(function(a){return norm(a)===norm(want)});
+    if(op==="~")return norm(actual).indexOf(norm(want))>-1;
+    if([">=","<=",">","<"].indexOf(op)>-1){var a=Number(actual),b=Number(want);if(isNaN(b))throw new Error("Points comparison needs a number, got \""+want+"\".");return op===">="?a>=b:op==="<="?a<=b:op===">"?a>b:a<b}
+    return norm(actual)===norm(want);
+  }
+  if(op==="IN"||op==="NOT IN"){
+    var inner=raw.replace(/^\(|\)$/g,"");
+    if(!inner)throw new Error("IN needs a list, e.g. priority IN (High, Highest).");
+    var hit=inner.split(",").some(oneMatch);
+    return op==="IN"?hit:!hit;
+  }
+  var hit2=oneMatch(raw);
+  return op==="!="?!hit2:hit2;
+}
+function runJQL(q){
+  if(!q.trim())throw new Error("Type a query first — or pick a preset below.");
+  // validate once against a probe so syntax errors surface even with 0 issues
+  var probe=projIssues()[0]||{key:"X-1",title:"probe",project:S.currentProject,status:"To Do",assignee:S.currentUserId,priority:"Medium",type:"Task",epic:"Auth",sprint:null,labels:[],points:1,blocked:false};
+  function evalFor(i){
+    return q.split(/\s+OR\s+/i).some(function(orPart){
+      return orPart.split(/\s+AND\s+/i).every(function(cond){return jqlCondition(i,cond)});
+    });
+  }
+  evalFor(probe);
+  return projIssues().filter(evalFor);
+}
+var JQL_PRESETS=[
+ ["My open work",'assignee = currentUser() AND status != Done'],
+ ["Blocked now","blocked = true"],
+ ["High priority open","priority IN (Highest, High) AND status != Done"],
+ ["Active sprint","sprint = "+'"Sprint 42"'],
+ ["Auth epic",'epic = Auth AND status != Done'],
+ ["Bugs","type = Bug"],
+ ["Large stories","points >= 8"]
+];
+function vJQL(){
+  var html=head("Search with JQL","A small, honest query language over this project's issues. Syntax errors are explained, and zero results say why that can happen.");
+  html+='<div class="card"><form id="jqlForm"><div class="jql-bar"><input type="text" id="jqlInput" value="'+esc(jqlState.query)+'" aria-label="JQL query" spellcheck="false" placeholder=\'status = "In Progress" AND assignee = currentUser()\'><button class="btn" type="submit">Search</button>'
+    +'<button class="btn ghost" type="button" data-action="save-filter">Save filter</button></div></form>';
+  html+='<div class="preset-row">'+JQL_PRESETS.map(function(p){return'<button class="preset" data-action="jql-preset" data-q="'+esc(p[1])+'">'+esc(p[0])+"</button>"}).join("")+"</div>";
+  if(S.savedFilters.length)html+='<div class="small muted">Saved filters (stored locally): '+S.savedFilters.map(function(f){return'<button class="preset" data-action="jql-preset" data-q="'+esc(f.jql)+'">'+esc(f.name)+"</button>"}).join(" ")+"</div>";
+  html+='<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center">Syntax help</summary><div class="small" style="margin-top:8px">'
+    +'<p>Fields: <code class="mono">project, status, assignee, priority, type, epic, sprint, label, points, summary, blocked</code></p>'
+    +'<p>Operators: <code class="mono">= != &gt;= &lt;= &gt; &lt; ~ IN (…) NOT IN (…)</code> · Combine with <code class="mono">AND</code> / <code class="mono">OR</code></p>'
+    +'<p>Examples: <code class="mono">assignee = currentUser() AND status != Done</code> · <code class="mono">summary ~ login</code> · <code class="mono">sprint = Backlog</code> · <code class="mono">label = security</code></p></div></details></div>';
+  if(jqlState.error)html+='<div class="error-box" role="alert">Query error: '+esc(jqlState.error)+"</div>";
+  else if(jqlState.ran){
+    html+='<div class="ok-box" aria-live="polite">'+jqlState.result.length+" issue"+(jqlState.result.length===1?"":"s")+" match: <span class=\"mono\">"+esc(jqlState.query)+"</span></div>";
+    if(!jqlState.result.length)html+='<div class="notice">Zero results is a valid answer — no issue in '+esc(curProject().name)+" satisfies every condition. Loosen a condition (for example remove a status filter) and search again.</div>";
+    html+=issuesTable(jqlState.result);
+  }
+  return html;
+}
+function bindJQL(){
+  var form=document.getElementById("jqlForm");
+  if(form)form.onsubmit=function(e){e.preventDefault();jqlState.query=document.getElementById("jqlInput").value;
+    try{jqlState.result=runJQL(jqlState.query);jqlState.error=null}catch(err){jqlState.error=err.message;jqlState.result=null}
+    jqlState.ran=true;renderViewOnly()};
+}
+
+/* ---------- Your work ---------- */
+function vYourWork(){
+  var iss=projIssues(),m=me();
+  var mine=iss.filter(function(i){return i.assignee===S.currentUserId&&i.status!=="Done"});
+  var blocked=mine.filter(function(i){return i.blocked});
+  var starred=iss.filter(function(i){return S.starred.indexOf(i.key)>-1});
+  var html=head("Your work","Signed in locally as "+esc(m.name)+" ("+esc(m.role)+"). “Assigned to you” means exactly that — counted from issue assignees.",
+    '<button class="btn" data-action="create-issue">+ Create issue</button>');
+  html+='<div class="grid g3"><div class="card kpi"><span>Assigned to you (open)</span><b>'+mine.length+'</b><div class="sub">'+mine.reduce(function(s,i){return s+i.points},0)+' points</div></div>'
+    +'<div class="card kpi"><span>Your blocked issues</span><b>'+blocked.length+'</b><div class="sub">'+(blocked.length?blocked.map(function(i){return i.key}).join(", "):"None")+'</div></div>'
+    +'<div class="card kpi"><span>Starred</span><b>'+starred.length+'</b><div class="sub">Tap ☆ on any issue to star it</div></div></div>';
+  html+='<div class="section-title">Assigned to you</div>'+(mine.length?mine.map(function(i){return issueRowHTML(i)}).join(""):'<div class="card empty"><b>Nothing assigned to you</b>Switch profile in the sidebar to see another person\'s queue.</div>');
+  html+='<div class="section-title">Starred</div>'+(starred.length?starred.map(function(i){return issueRowHTML(i)}).join(""):'<div class="card empty"><b>No starred issues</b>Star an issue from the board or issues list.</div>');
+  return html;
+}
+
+/* ---------- Issue drawer ---------- */
+function openDrawer(key){
+  var i=issueByKey(key);if(!i)return;
+  pushRecent(key+" — "+i.title,"issues/"+key);
+  var ro=!canEdit();
+  var prs=S.manualPRs.filter(function(p){return p.issue===key});
+  var html='<div class="drawer-wrap"><div class="drawer-bg" data-action="close-layer"></div><aside class="drawer" role="dialog" aria-label="Issue '+key+'">'
+   +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+typeChip(i.type)+'<span class="issue-key">'+i.key+"</span>"+statusChip(i.status)
+   +(i.blocked&&i.status!=="Done"?'<span class="chip red">Blocked</span>':"")
+   +'<span style="margin-left:auto;display:flex;gap:6px"><button class="btn ghost small" data-action="copy-link" data-key="'+key+'">Copy deep link</button>'
+   +'<button class="icon-btn" data-action="close-layer" aria-label="Close issue">✕</button></span></div>'
+   +'<form id="issueForm" style="margin-top:14px"><div class="form-grid">'
+   +'<div class="field full"><label for="fTitle">Summary</label><input type="text" id="fTitle" value="'+esc(i.title)+'" '+(ro?"disabled":"")+' required></div>'
+   +'<div class="field full"><label for="fDesc">Description</label><textarea id="fDesc" rows="5" '+(ro?"disabled":"")+' placeholder="Outcome, context, acceptance criteria…">'+esc(i.desc)+"</textarea></div>"
+   +'<div class="field"><label for="fStatus">Status</label><select id="fStatus" '+(ro?"disabled":"")+">"+STATUSES.map(function(s){return'<option'+(i.status===s?" selected":"")+">"+s+"</option>"}).join("")+"</select></div>"
+   +'<div class="field"><label for="fPriority">Priority</label><select id="fPriority" '+(ro?"disabled":"")+">"+PRIORITIES.map(function(s){return'<option'+(i.priority===s?" selected":"")+">"+s+"</option>"}).join("")+"</select></div>"
+   +'<div class="field"><label for="fAssignee">Assignee</label><select id="fAssignee" '+(ro?"disabled":"")+">"+S.people.filter(function(p){return p.active!==false||p.id===i.assignee}).map(function(p){return'<option value="'+p.id+'"'+(i.assignee===p.id?" selected":"")+">"+esc(p.name)+(p.active===false?" (deactivated)":"")+"</option>"}).join("")+"</select></div>"
+   +'<div class="field"><label for="fPoints">Story points</label><input type="number" id="fPoints" min="0" max="40" value="'+i.points+'" '+(ro?"disabled":"")+"></div>"
+   +'<div class="field"><label for="fSprint">Sprint</label><select id="fSprint" '+(ro?"disabled":"")+">"+sprintOptions(i.sprint,true)+"</select></div>"
+   +'<div class="field"><label for="fEpic">Epic</label><select id="fEpic" '+(ro?"disabled":"")+">"+EPICS.map(function(s){return'<option'+(i.epic===s?" selected":"")+">"+s+"</option>"}).join("")+"</select></div>"
+   +'<div class="field"><label for="fType">Type</label><select id="fType" '+(ro?"disabled":"")+">"+TYPES.map(function(s){return'<option'+(i.type===s?" selected":"")+">"+s+"</option>"}).join("")+"</select></div>"
+   +'<div class="field"><label for="fLabels">Labels (comma separated)</label><input type="text" id="fLabels" value="'+esc(i.labels.join(", "))+'" '+(ro?"disabled":"")+"></div>"
+   +(i.labels.length?'<div class="field full"><label>Labels</label><div style="display:flex;gap:6px;flex-wrap:wrap">'+i.labels.map(function(l){return'<span class="chip label-chip">'+esc(l)+(ro?"":'<button type="button" data-action="remove-label" data-key="'+key+'" data-label="'+esc(l)+'" aria-label="Remove label '+esc(l)+'">✕</button>')+"</span>"}).join("")+"</div></div>":"")
+   +'<div class="field full"><label class="check"><input type="checkbox" id="fBlocked"'+(i.blocked?" checked":"")+" "+(ro?"disabled":"")+'> Blocked — needs help or a dependency</label></div>'
+   +"</div>"
+   +(ro?'<div class="notice">Your local role is '+esc(me().role)+" — viewing only. Switch to an Admin or Developer profile to edit.</div>"
+        :'<div class="modal-actions" style="justify-content:space-between"><button type="button" class="btn danger" data-action="delete-issue" data-key="'+key+'" '+(isAdmin()?"":"disabled title=\"Only Admin profiles can delete\"")+">Delete issue</button>"
+         +'<span style="display:flex;gap:8px;align-items:center"><span class="autosave-note" id="autosaveNote">Autosaves as you edit</span><button type="button" class="btn ghost" data-action="close-layer">Close</button><button type="submit" class="btn">Save &amp; close</button></span></div>'
+         +(!isAdmin()?'<p class="small muted">Delete is Admin-only in this workspace — your '+esc(me().role)+" profile can edit but not delete. (Local permission demo; real auth required for multi-org.)</p>":""))
+   +"</form>";
+  // subtasks
+  html+='<div class="section-title">Subtasks ('+i.subtasks.filter(function(s){return s.done}).length+"/"+i.subtasks.length+")</div>";
+  html+=i.subtasks.length?i.subtasks.map(function(s){return'<div class="subtask"><label><input type="checkbox" data-subtask="'+s.id+'" data-key="'+key+'"'+(s.done?" checked":"")+" "+(ro?"disabled":"")+'><span class="'+(s.done?"done-text":"")+'">'+esc(s.text)+'</span></label></div>'}).join(""):'<p class="muted small">No subtasks yet.</p>';
+  if(!ro)html+='<form id="subtaskForm" style="display:flex;gap:8px;margin-top:8px"><input type="text" id="subtaskText" placeholder="Add a subtask…" aria-label="New subtask" style="flex:1" required><button class="btn ghost" type="submit">Add</button></form>';
+  // links
+  html+='<div class="section-title">Linked issues</div>';
+  html+=i.links.length?i.links.map(function(l){var t=issueByKey(l.key);return'<div class="hist"><span class="chip amber">'+esc(l.type)+'</span> <a href="#/issues/'+l.key+'">'+l.key+"</a> "+esc(t?t.title:"")+" "+(t?statusChip(t.status):"")+"</div>"}).join(""):'<p class="muted small">No links. Link a blocker so standup sees it.</p>';
+  if(!ro)html+='<form id="linkForm" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><select id="linkType" aria-label="Link type"><option>blocked by</option><option>blocks</option><option>relates to</option></select>'
+    +'<select id="linkKey" aria-label="Linked issue" style="flex:1;min-width:160px">'+projIssues().filter(function(x){return x.key!==key}).map(function(x){return'<option value="'+x.key+'">'+x.key+" — "+esc(x.title.slice(0,42))+"</option>"}).join("")+'</select><button class="btn ghost" type="submit">Link</button></form>';
+  // development
+  html+='<div class="section-title">Development</div>';
+  html+=prs.length?prs.map(function(p){return'<div class="hist">↗ <a href="'+esc(p.url)+'" target="_blank" rel="noopener">'+esc(p.title)+"</a> <span class=\"muted\">(linked manually)</span></div>"}).join("")
+    :'<p class="muted small">GitHub is not connected, so no pull requests are shown automatically. Link one manually below.</p>';
+  if(!ro)html+='<form id="drawerPrForm" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input type="text" id="dPrTitle" placeholder="PR title" aria-label="Pull request title" required style="flex:1;min-width:140px"><input type="url" id="dPrUrl" placeholder="https://github.com/…" aria-label="Pull request URL" required style="flex:1;min-width:160px"><button class="btn ghost" type="submit">Link PR</button></form>';
+  // comments
+  html+='<div class="section-title">Comments</div>';
+  html+=i.comments.length?i.comments.map(function(c){return'<div class="comment">'+avatar(c.by)+'<div style="flex:1"><b>'+esc(personName(c.by))+'</b> <span class="muted small">'+fmtShort(c.at)+"</span><div>"+esc(c.text)+"</div></div>"
+    +(c.by===S.currentUserId?'<button class="btn ghost small" data-action="delete-comment" data-key="'+key+'" data-id="'+c.id+'">Delete</button>':"")+"</div>"}).join(""):'<p class="muted small">No comments yet.</p>';
+  html+='<form id="commentForm" style="margin-top:10px"><label class="small muted" for="commentText">Comment as '+esc(me().name)+' — mention with @Firstname</label><textarea id="commentText" rows="3" required placeholder="Update, question, or decision…"></textarea><div class="modal-actions"><button class="btn" type="submit">Add comment</button></div></form>';
+  // history
+  html+='<div class="section-title">History</div>'+i.history.map(function(h){return'<div class="hist"><b style="color:var(--ink)">'+esc(personName(h.by))+"</b> "+esc(h.text)+' <span class="muted">· '+fmtShort(h.at)+"</span></div>"}).join("");
+  html+="</aside></div>";
+  document.getElementById("layer").innerHTML=html;
+  var form=document.getElementById("issueForm");
+  function saveIssue(quiet){
+    var oldStatus=i.status,oldAssignee=i.assignee;
+    var oldStatus=i.status;
+    i.title=document.getElementById("fTitle").value.trim()||i.title;
+    i.desc=document.getElementById("fDesc").value;
+    i.status=document.getElementById("fStatus").value;
+    i.priority=document.getElementById("fPriority").value;
+    i.assignee=document.getElementById("fAssignee").value;
+    i.points=Math.max(0,parseInt(document.getElementById("fPoints").value,10)||0);
+    i.sprint=document.getElementById("fSprint").value||null;
+    i.epic=document.getElementById("fEpic").value;
+    i.type=document.getElementById("fType").value;
+    i.labels=document.getElementById("fLabels").value.split(",").map(function(x){return x.trim()}).filter(Boolean);
+    i.blocked=document.getElementById("fBlocked").checked;
+    i.doneAt=i.status==="Done"?(i.doneAt||todayISO()):null;
+    if(oldStatus!==i.status||oldAssignee!==i.assignee)
+      i.history.unshift({at:todayISO(),by:me().id,text:"Edited issue"+(oldStatus!==i.status?" · status "+oldStatus+" → "+i.status:"")+(oldAssignee!==i.assignee?" · assigned to "+personName(i.assignee):"")});
+    audit("Edited "+key, i.assignee===S.currentUserId&&oldAssignee!==i.assignee?{kind:"Assigned to you",route:"issues/"+key}:null);
+    save();
+    var note=document.getElementById("autosaveNote");
+    if(note){note.textContent="Saved ✓ "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"});note.classList.add("saved")}
+    if(!quiet){closeLayer();render();toast(key+" saved")}
+    else renderShell(currentRoute());
+  }
+  if(form&&!ro){
+    form.onsubmit=function(e){e.preventDefault();saveIssue(false)};
+    var deb=null;
+    form.querySelectorAll("input,select,textarea").forEach(function(el){
+      el.addEventListener("change",function(){saveIssue(true)});
+      el.addEventListener("input",function(){var note=document.getElementById("autosaveNote");if(note){note.textContent="Saving…";note.classList.remove("saved")}clearTimeout(deb);deb=setTimeout(function(){saveIssue(true)},700)});
+    });
+  }
+  var dpf=document.getElementById("drawerPrForm");
+  if(dpf)dpf.onsubmit=function(e){e.preventDefault();
+    S.manualPRs.unshift({id:uid("pr"),issue:key,title:document.getElementById("dPrTitle").value.trim(),url:document.getElementById("dPrUrl").value.trim(),at:todayISO()});
+    audit("Manually linked a PR to "+key);save();openDrawer(key);toast("Pull request linked to "+key)};
+  document.querySelectorAll("[data-subtask]").forEach(function(cb){cb.onchange=function(){
+    var s=i.subtasks.filter(function(x){return x.id===cb.getAttribute("data-subtask")})[0];
+    if(s){s.done=cb.checked;i.history.unshift({at:todayISO(),by:me().id,text:(cb.checked?"Completed":"Reopened")+' subtask "'+s.text+'"'});save();openDrawer(key)}
+  }});
+  var sf=document.getElementById("subtaskForm");
+  if(sf)sf.onsubmit=function(e){e.preventDefault();var t=document.getElementById("subtaskText").value.trim();if(!t)return;i.subtasks.push({id:uid("st"),text:t,done:false});save();openDrawer(key)};
+  var lf=document.getElementById("linkForm");
+  if(lf)lf.onsubmit=function(e){e.preventDefault();var type=document.getElementById("linkType").value,lk=document.getElementById("linkKey").value;
+    i.links.push({type:type,key:lk});if(type==="blocked by")i.blocked=true;
+    i.history.unshift({at:todayISO(),by:me().id,text:"Linked "+type+" "+lk});audit("Linked "+key+" "+type+" "+lk);save();openDrawer(key);toast("Linked "+key+" "+type+" "+lk)};
+  var cf=document.getElementById("commentForm");
+  if(cf)cf.onsubmit=function(e){e.preventDefault();var t=document.getElementById("commentText").value.trim();if(!t)return;
+    i.comments.push({id:uid("c"),by:me().id,at:todayISO(),text:t});audit("Commented on "+key);save();openDrawer(key);renderShell(currentRoute())};
+}
+function closeLayer(){document.getElementById("layer").innerHTML=""}
+
+/* ---------- Create issue / confirm / profile modals ---------- */
+function modalWrap(inner){document.getElementById("layer").innerHTML='<div class="overlay" data-overlay><div class="modal" role="dialog">'+inner+"</div></div>";
+  var ov=document.querySelector("[data-overlay]");ov.addEventListener("mousedown",function(e){if(e.target===ov)closeLayer()})}
+function openCreateIssue(){
+  if(!canEdit()){toast("Your local role ("+me().role+") cannot create issues");return}
+  var act=activeSprint();
+  modalWrap('<h3>Create issue</h3><p class="muted small">In '+esc(curProject().name)+" ("+esc(curProject().key)+"). Assignee, component and fix version come from real workspace data.</p>"
+   +'<form id="createForm" style="margin-top:12px"><div class="form-grid">'
+   +'<div class="field full"><label for="cTitle">Summary</label><input type="text" id="cTitle" required placeholder="What outcome is needed?" autofocus></div>'
+   +'<div class="field full"><label for="cDesc">Description</label><textarea id="cDesc" rows="3" placeholder="Context and acceptance criteria…"></textarea></div>'
+   +'<div class="field"><label for="cType">Type</label><select id="cType">'+TYPES.map(function(t){return"<option>"+t+"</option>"}).join("")+"</select></div>"
+   +'<div class="field"><label for="cPriority">Priority</label><select id="cPriority">'+PRIORITIES.map(function(t){return"<option"+(t==="Medium"?" selected":"")+">"+t+"</option>"}).join("")+"</select></div>"
+   +'<div class="field"><label for="cAssignee">Assignee</label><select id="cAssignee">'+S.people.map(function(p){return'<option value="'+p.id+'"'+(p.id===S.currentUserId?" selected":"")+">"+esc(p.name)+"</option>"}).join("")+"</select></div>"
+   +'<div class="field"><label for="cPoints">Story points</label><input type="number" id="cPoints" value="3" min="0" max="40"></div>'
+   +'<div class="field"><label for="cSprint">Sprint</label><select id="cSprint">'+sprintOptions(act?act.id:null,true)+"</select></div>"
+   +'<div class="field"><label for="cEpic">Epic / component</label><select id="cEpic">'+EPICS.map(function(t){return"<option>"+t+"</option>"}).join("")+"</select></div>"
+   +'<div class="field"><label for="cFix">Fix version</label><select id="cFix"><option value="">None</option>'+S.releases.map(function(r){return'<option value="'+esc(r.version)+'">'+esc(r.name)+"</option>"}).join("")+"</select></div>"
+   +'<div class="field"><label for="cLabels">Labels</label><input type="text" id="cLabels" placeholder="comma, separated"></div>'
+   +'</div><div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Create issue</button></div></form>');
+  document.getElementById("createForm").onsubmit=function(e){e.preventDefault();
+    var nums=projIssues().map(function(i){return parseInt(i.key.split("-")[1],10)||100});
+    var key=curProject().key+"-"+(Math.max.apply(null,nums.concat([100]))+1);
+    var fix=document.getElementById("cFix").value||null;
+    var issue={key:key,title:document.getElementById("cTitle").value.trim(),desc:document.getElementById("cDesc").value,
+      type:document.getElementById("cType").value,priority:document.getElementById("cPriority").value,status:"To Do",
+      assignee:document.getElementById("cAssignee").value,points:Math.max(0,parseInt(document.getElementById("cPoints").value,10)||0),
+      sprint:document.getElementById("cSprint").value||null,epic:document.getElementById("cEpic").value,
+      labels:document.getElementById("cLabels").value.split(",").map(function(x){return x.trim()}).filter(Boolean),
+      blocked:false,project:curProject().key,subtasks:[],comments:[],links:[],created:todayISO(),doneAt:null,
+      component:document.getElementById("cEpic").value,fixVersion:fix,
+      history:[{at:todayISO(),by:me().id,text:"Created issue"}]};
+    S.issues.push(issue);
+    if(fix){var rel=S.releases.filter(function(r){return r.version===fix})[0];if(rel&&rel.issueKeys.indexOf(key)<0)rel.issueKeys.push(key)}
+    audit("Created "+key);save();closeLayer();location.hash="#/issues/"+key;toast(key+" created");
+  };
+}
+function openConfirm(title,body,confirmLabel,onConfirm){
+  modalWrap("<h3>"+esc(title)+'</h3><p class="muted">'+body+'</p><div class="modal-actions"><button class="btn ghost" data-action="close-layer">Cancel</button><button class="btn danger" id="confirmBtn">'+esc(confirmLabel)+"</button></div>");
+  document.getElementById("confirmBtn").onclick=function(){closeLayer();onConfirm()};
+}
+function openNewProfile(){
+  modalWrap('<h3>New local profile</h3><p class="muted small">Profiles live only in this browser — no account, email verification or password. Roles change what the UI allows locally.</p>'
+   +'<form id="profileForm" style="margin-top:12px"><div class="form-grid">'
+   +'<div class="field full"><label for="pName">Name</label><input type="text" id="pName" required placeholder="Full name"></div>'
+   +'<div class="field"><label for="pTitle">Title</label><input type="text" id="pTitle" placeholder="Engineer"></div>'
+   +'<div class="field"><label for="pRole">Role</label><select id="pRole"><option>Developer</option><option>Designer</option><option>Scrum Master</option><option>Viewer</option><option>Admin</option></select></div>'
+   +'</div><div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Create &amp; switch</button></div></form>');
+  document.getElementById("profileForm").onsubmit=function(e){e.preventDefault();
+    var name=document.getElementById("pName").value.trim();if(!name)return;
+    var id=name.toLowerCase().replace(/[^a-z]+/g,"-")+"-"+Math.random().toString(36).slice(2,5);
+    S.people.push({id:id,name:name,title:document.getElementById("pTitle").value.trim()||"Team member",role:document.getElementById("pRole").value,email:""});
+    S.currentUserId=id;audit("Created local profile "+name);save();closeLayer();render();toast("Viewing as "+name)};
+}
+
+/* ---------- Command palette ---------- */
+function paletteItems(){
+  var items=[];
+  NAV.forEach(function(sec){sec.items.forEach(function(it){items.push({label:it[1],kind:"Page",route:it[0]})})});
+  items.push({label:"Admin & roles",kind:"Page",route:"admin"},{label:"Project settings",kind:"Page",route:"settings"});
+  items.push({label:"Create issue",kind:"Action",action:"create-issue"});
+  items.push({label:"Start standup",kind:"Action",route:"standup"});
+  items.push({label:"Toggle dark mode",kind:"Action",action:"toggle-theme"});
+  items.push({label:"New page",kind:"Action",action:"create-page",route:"pages"});
+  items.push({label:"New service request",kind:"Action",action:"create-request",route:"service"});
+  items.push({label:"New release",kind:"Action",action:"create-release",route:"releases"});
+  items.push({label:"New project",kind:"Action",action:"create-project",route:"projects"});
+  items.push({label:"Export issues CSV",kind:"Action",action:"export-csv",route:"reports"});
+  items.push({label:"Keyboard shortcuts",kind:"Action",action:"shortcuts"});
+  S.projects.forEach(function(pr){if(pr.key!==S.currentProject)items.push({label:"Switch to "+pr.name+" ("+pr.key+")",kind:"Project",action:"switch-project",key:pr.key})});
+  S.people.filter(function(pp){return pp.active!==false&&pp.id!==S.currentUserId}).forEach(function(pp){items.push({label:"View as "+pp.name+" ("+pp.role+")",kind:"Profile",action:"switch-profile",key:pp.id})});
+  (S.recent||[]).forEach(function(r){items.push({label:r.label,kind:"Recent",route:r.route,recent:true})});
+  projIssues().forEach(function(i){items.push({label:i.key+" — "+i.title,kind:"Issue",route:"issues/"+i.key})});
+  S.pages.forEach(function(p){items.push({label:p.title,kind:"Doc",route:"pages"})});
+  return items;
+}
+function fuzzy(q,text){q=q.toLowerCase();text=text.toLowerCase();var ti=0;for(var i=0;i<q.length;i++){ti=text.indexOf(q[i],ti);if(ti<0)return false;ti++}return true}
+function openPalette(){
+  document.getElementById("layer").innerHTML='<div class="overlay" data-overlay><div class="palette" role="dialog" aria-label="Command palette">'
+   +'<input type="text" id="paletteInput" placeholder="Search issues, pages, actions…" aria-label="Command palette search" autocomplete="off">'
+   +'<div class="palette-list" id="paletteList"></div>'
+   +'<div class="small muted" style="padding:9px 14px;border-top:1px solid var(--line)"><kbd>↑↓</kbd> navigate · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close</div></div></div>';
+  var input=document.getElementById("paletteInput"),list=document.getElementById("paletteList"),sel=0,current=[];
+  function draw(){
+    var q=input.value.trim();
+    var all=paletteItems();
+    current=q?all.filter(function(it){return fuzzy(q,it.label)}).slice(0,14)
+      :all.filter(function(it){return it.recent}).concat(all.filter(function(it){return !it.recent})).slice(0,14);
+    if(sel>=current.length)sel=Math.max(0,current.length-1);
+    list.innerHTML=current.length?current.map(function(it,idx){return'<button class="palette-item'+(idx===sel?" sel":"")+'" data-pal="'+idx+'"><span>'+esc(it.label)+'</span><span class="kind">'+esc(it.kind)+"</span></button>"}).join("")
+      :'<div class="empty"><b>No matches</b>Try an issue key like PLAT-401.</div>';
+    list.querySelectorAll("[data-pal]").forEach(function(b){b.onclick=function(){choose(current[parseInt(b.getAttribute("data-pal"),10)])}});
+  }
+  function choose(it){if(!it)return;closeLayer();
+    if(it.action==="create-issue")openCreateIssue();
+    else if(it.action==="toggle-theme")toggleTheme();
+    else if(it.action==="shortcuts")openShortcuts();
+    else if(it.action==="switch-project"){S.currentProject=it.key;save();location.hash="#/summary";render();toast("Switched to "+curProject().name)}
+    else if(it.action==="switch-profile"){S.currentUserId=it.key;save();render();toast("Viewing as "+me().name+" ("+me().role+")")}
+    else if(it.action){if(it.route)location.hash="#/"+it.route;
+      setTimeout(function(){var btn=document.querySelector('[data-action="'+it.action+'"]');if(btn)btn.click()},60)}
+    else if(it.route)location.hash="#/"+it.route}
+  input.oninput=function(){sel=0;draw()};
+  input.onkeydown=function(e){
+    if(e.key==="ArrowDown"){e.preventDefault();sel=Math.min(current.length-1,sel+1);draw()}
+    else if(e.key==="ArrowUp"){e.preventDefault();sel=Math.max(0,sel-1);draw()}
+    else if(e.key==="Enter"){e.preventDefault();choose(current[sel])}
+    else if(e.key==="Escape"){e.preventDefault();closeLayer()}
+  };
+  document.querySelector("[data-overlay]").addEventListener("mousedown",function(e){if(e.target.classList.contains("overlay"))closeLayer()});
+  draw();input.focus();
+}
+function openShortcuts(){
+  modalWrap('<h3>Keyboard shortcuts</h3><div style="margin-top:12px;display:grid;gap:9px">'
+    +[["Ctrl/⌘ + K","Command palette — issues, pages, actions, recent"],["C","Create issue"],["B","Board"],["L","Backlog"],["I","Issues"],["S","Standup"],["?","This list"],["Esc","Close dialog / drawer"]].map(function(r){return'<div style="display:flex;gap:12px;align-items:center"><kbd>'+r[0]+'</kbd><span>'+r[1]+"</span></div>"}).join("")
+    +'</div><div class="modal-actions"><button class="btn" data-action="close-layer">Done</button></div>');
+}
+function toggleTheme(){
+  var cur=document.documentElement.getAttribute("data-theme");
+  S.theme=cur==="dark"?"light":"dark";save();applyTheme();render();
+}
+
+/* ---------- Code & deployments (honest) ---------- */
+function vCode(){
+  var html=head("Code & deployments","No fake integrations. When GitHub is connected in a real deployment, pull requests, CI and environments would appear here from that connection.");
+  html+='<div class="card empty" style="padding:40px 20px"><b>GitHub not connected</b>This demo workspace has no GitHub connection, so Apex shows no pull requests, builds or environments rather than inventing them.<br><br>'
+    +'<span class="small">To connect in production: install the Apex GitHub App on your org, pick repositories, and map branches to issues by key (for example <span class="mono">feature/PLAT-401-login</span>).</span></div>';
+  html+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Link a pull request manually</h3><p class="muted small">Manual links are stored locally and labelled as manual on the issue.</p>'
+    +'<form id="prForm"><div class="form-grid"><div class="field full"><label for="prIssue">Issue</label><select id="prIssue">'+projIssues().map(function(i){return'<option value="'+i.key+'">'+i.key+" — "+esc(i.title.slice(0,44))+"</option>"}).join("")+"</select></div>"
+    +'<div class="field full"><label for="prTitle">Pull request title</label><input type="text" id="prTitle" required placeholder="PR #123 — short title"></div>'
+    +'<div class="field full"><label for="prUrl">URL</label><input type="url" id="prUrl" required placeholder="https://github.com/org/repo/pull/123"></div></div>'
+    +'<div class="modal-actions"><button class="btn" type="submit">Link PR</button></div></form></div>';
+  html+='<div class="card"><h3>Manually linked pull requests ('+S.manualPRs.length+")</h3>";
+  html+=S.manualPRs.length?S.manualPRs.map(function(p){return'<div class="issue-row"><span class="issue-key">'+p.issue+'</span><span class="grow"><a href="'+esc(p.url)+'" target="_blank" rel="noopener">'+esc(p.title)+'</a><div class="small muted">Linked manually · '+fmtShort(p.at)+'</div></span><button class="btn ghost small" data-action="unlink-pr" data-id="'+p.id+'">Remove</button></div>'}).join("")
+    :'<div class="empty"><b>None linked yet</b>Use the form to attach a real PR to an issue.</div>';
+  html+="</div></div>";
+  return html;
+}
+function bindCode(){
+  var f=document.getElementById("prForm");
+  if(f)f.onsubmit=function(e){e.preventDefault();
+    S.manualPRs.unshift({id:uid("pr"),issue:document.getElementById("prIssue").value,title:document.getElementById("prTitle").value.trim(),url:document.getElementById("prUrl").value.trim(),at:todayISO()});
+    audit("Manually linked a PR to "+document.getElementById("prIssue").value);save();renderViewOnly();toast("Pull request linked")};
+}
+
+/* ---------- Releases ---------- */
+function releaseProgress(r){
+  var list=r.issueKeys.map(issueByKey).filter(Boolean);
+  var done=list.filter(function(i){return i.status==="Done"});
+  return{list:list,done:done,pct:list.length?Math.round(done.length/list.length*100):0};
+}
+function cabNotes(r){
+  var p=releaseProgress(r);
+  return "# Change notes — "+r.name+"\n\n"
+   +"Template generated from linked issue data. Replace every [fill] before submitting to CAB.\n\n"
+   +"## Summary\nRelease "+r.version+" targeting "+fmtDate(r.date)+". "+p.done.length+" of "+p.list.length+" linked issues are Done.\n\n"
+   +"## Included changes\n"+(p.list.map(function(i){return "- "+i.key+" "+i.title+" ("+i.status+", "+personName(i.assignee)+")"}).join("\n")||"- [fill: no issues linked yet]")
+   +"\n\n## Risk & impact\n- User impact: [fill]\n- Downtime expected: [fill: none / window]\n- Data migration: [fill]\n\n"
+   +"## Rollback plan\n- Rollback trigger: [fill]\n- Rollback steps: [fill — Apex does not invent these]\n- Decision owner: [fill]\n\n"
+   +"## Verification\n- Smoke tests: [fill]\n- Monitoring dashboards: [fill]\n";
+}
+function vReleases(){
+  var html=head("Releases","Progress is counted from linked issues only — a release can never claim more done work than its issues contain.",
+    '<button class="btn" data-action="create-release">+ New release</button>');
+  S.releases.forEach(function(r){
+    var p=releaseProgress(r);
+    html+='<section class="card" style="margin-bottom:14px"><div class="sprint-head"><h3>'+esc(r.name)+'</h3>'
+      +'<span class="chip '+(r.status==="Released"?"green":"amber")+'">'+esc(r.status)+'</span><span class="muted small">Target '+fmtDate(r.date)+" · "+p.done.length+"/"+p.list.length+" issues done</span>"
+      +'<span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" data-action="copy-cab" data-id="'+r.id+'">Copy CAB notes</button>'
+      +'<button class="btn ghost small" data-action="download-cab" data-id="'+r.id+'">Download .md</button>'
+      +(r.status!=="Released"?'<button class="btn small" data-action="ship-release" data-id="'+r.id+'">Mark released</button>':"")+"</span></div>"
+      +'<div class="progress" style="margin:8px 0 12px"><i style="width:'+p.pct+'%"></i></div>';
+    html+=p.list.length?p.list.map(function(i){return issueRowHTML(i,'<button class="btn ghost small" data-action="unlink-release" data-id="'+r.id+'" data-key="'+i.key+'">Unlink</button>')}).join(""):'<div class="empty"><b>No issues linked</b>Link one below, or create an issue with this fix version.</div>';
+    var unlinked=projIssues().filter(function(i){return r.issueKeys.indexOf(i.key)<0});
+    html+='<form data-link-release="'+r.id+'" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><select aria-label="Issue to link to '+esc(r.version)+'" style="flex:1;min-width:200px">'
+      +unlinked.map(function(i){return'<option value="'+i.key+'">'+i.key+" — "+esc(i.title.slice(0,46))+"</option>"}).join("")
+      +'</select><button class="btn ghost" type="submit" '+(unlinked.length?"":"disabled")+'>Link issue</button>'
+      +'<label class="small muted">Target <input type="date" value="'+r.date+'" data-release-date="'+r.id+'" aria-label="Target date for '+esc(r.version)+'"></label>'
+      +'<button class="btn danger small" type="button" data-action="delete-release" data-id="'+r.id+'">Delete release</button></form>';
+    html+='<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center">CAB change notes (template)</summary>'
+      +'<textarea rows="14" readonly aria-label="CAB notes template for '+esc(r.version)+'" style="margin-top:8px;font-family:JetBrains Mono,monospace;font-size:12px">'+esc(cabNotes(r))+"</textarea></details></section>";
+  });
+  return html;
+}
+
+/* ---------- Reports ---------- */
+function download(name,content,type){
+  var blob=new Blob([content],{type:type||"text/plain"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},400);
+}
+var reportState={sprintId:null,detail:""};
+function vReports(){
+  var iss=projIssues();
+  var act=S.sprints.filter(function(x){return x.id===reportState.sprintId})[0]||activeSprint();
+  var completed=S.sprints.filter(function(s){return s.state==="completed"});
+  var maxV=Math.max.apply(null,completed.map(function(s){return Math.max(s.committed,s.completed)}).concat([10]));
+  var html=head("Reports","Derived from sprint history and live issue status. Every chart has a data table — no chart-only numbers.",
+    '<label class="small muted">Burndown sprint <select id="reportSprint" aria-label="Burndown sprint">'
+    +S.sprints.filter(function(x){return x.state!=="completed"}).map(function(x){return'<option value="'+x.id+'"'+(act&&act.id===x.id?" selected":"")+">"+esc(x.name)+" ("+x.state+")</option>"}).join("")
+    +'</select></label><button class="btn ghost" data-action="export-csv">Export issues CSV</button>');
+  if(reportState.detail)html+='<div class="ok-box" aria-live="polite">'+esc(reportState.detail)+"</div>";
+  // Velocity
+  html+='<div class="grid g2"><div class="card"><h3>Velocity — completed sprints only</h3><div class="chart-wrap"><svg width="100%" height="190" viewBox="0 0 460 190" role="img" aria-label="Velocity bar chart">';
+  completed.forEach(function(s,idx){
+    var x=50+idx*130,bw=34,hc=s.committed/maxV*120,hd=s.completed/maxV*120;
+    html+='<rect class="bar" data-vel="'+esc(s.name)+'" x="'+x+'" y="'+(150-hc)+'" width="'+bw+'" height="'+hc+'" rx="4" fill="var(--line)"><title>'+esc(s.name)+" committed "+s.committed+' pts — click for detail</title></rect>'
+      +'<rect class="bar" data-vel="'+esc(s.name)+'" x="'+(x+bw+6)+'" y="'+(150-hd)+'" width="'+bw+'" height="'+hd+'" rx="4" fill="var(--accent)"><title>'+esc(s.name)+" completed "+s.completed+' pts — click for detail</title></rect>'
+      +'<text x="'+(x+bw/2)+'" y="'+(142-hc)+'" text-anchor="middle">'+s.committed+'</text>'
+      +'<text x="'+(x+bw+6+bw/2)+'" y="'+(142-hd)+'" text-anchor="middle">'+s.completed+'</text>'
+      +'<text x="'+(x+bw+3)+'" y="170" text-anchor="middle">'+esc(s.name)+"</text>";
+  });
+  html+='</svg></div><p class="small muted"><span class="chip">Committed</span> <span class="chip teal">Completed</span> · Average completed: <b>'+(completed.length?Math.round(completed.reduce(function(a,s){return a+s.completed},0)/completed.length):0)+' pts</b></p>'
+    +'<table><thead><tr><th>Sprint</th><th>Committed</th><th>Completed</th></tr></thead><tbody>'
+    +completed.map(function(s){return"<tr><td>"+esc(s.name)+"</td><td>"+s.committed+"</td><td>"+s.completed+"</td></tr>"}).join("")+"</tbody></table></div>";
+  // Burndown
+  html+='<div class="card"><h3>Burndown — '+(act?esc(act.name)+" ("+act.state+")":"no sprint selected")+"</h3>";
+  if(act){
+    var list=iss.filter(function(i){return i.sprint===act.id});
+    var total=list.reduce(function(a,i){return a+i.points},0);
+    var days=Math.max(1,Math.round((new Date(act.end)-new Date(act.start))/864e5));
+    var elapsed=Math.max(0,Math.min(days,Math.round((new Date(todayISO())-new Date(act.start))/864e5)));
+    var donePts=list.filter(function(i){return i.status==="Done"}).reduce(function(a,i){return a+i.points},0);
+    var remaining=total-donePts;
+    var ptsIdeal=[],ptsActual=[];
+    for(var d=0;d<=days;d++){ptsIdeal.push((40+d/days*380)+","+(20+(d/days)*120))}
+    for(var d2=0;d2<=elapsed;d2++){
+      var doneByThen=list.filter(function(i){return i.doneAt&&Math.round((new Date(i.doneAt)-new Date(act.start))/864e5)<=d2}).reduce(function(a,i){return a+i.points},0);
+      var rem=total-doneByThen;
+      ptsActual.push((40+d2/days*380)+","+(20+(total? (1-rem/total):0)*120));
+    }
+    html+='<div class="chart-wrap"><svg width="100%" height="190" viewBox="0 0 460 190" role="img" aria-label="Burndown chart">'
+      +'<polyline points="'+ptsIdeal.join(" ")+'" fill="none" stroke="var(--muted)" stroke-dasharray="5 4" stroke-width="2"></polyline>'
+      +'<polyline points="'+ptsActual.join(" ")+'" fill="none" stroke="var(--accent)" stroke-width="3"></polyline>'
+      +'<text x="40" y="14">'+total+' pts</text><text x="380" y="165">'+fmtShort(act.end)+'</text><text x="40" y="165">'+fmtShort(act.start)+"</text></svg></div>"
+      +'<p class="small muted">Day '+(elapsed+1)+" of "+(days+1)+" · <b>"+remaining+" pts remaining</b> of "+total+" · "+donePts+" pts done. Actual line uses each issue's real Done date.</p>"
+      +'<table><thead><tr><th>Scope</th><th>Points</th></tr></thead><tbody><tr><td>Total committed</td><td>'+total+'</td></tr><tr><td>Done</td><td>'+donePts+'</td></tr><tr><td>Remaining</td><td>'+remaining+"</td></tr></tbody></table>";
+  }else html+='<div class="empty"><b>No active sprint</b>Start a sprint to see its burndown.</div>';
+  html+="</div></div>";
+  // CFD snapshot
+  var counts=STATUSES.map(function(st){return iss.filter(function(i){return i.status===st}).length});
+  var tot=Math.max(1,counts.reduce(function(a,b){return a+b},0));
+  html+='<div class="card" style="margin-top:14px"><h3>Cumulative flow — status snapshot (today)</h3>'
+    +'<p class="small muted">A snapshot of where all '+iss.length+' issues sit right now. Apex does not fabricate historical flow it did not record.</p>'
+    +'<div style="display:flex;height:34px;border-radius:9px;overflow:hidden;border:1px solid var(--line)">'
+    +STATUSES.map(function(st,idx){var w=counts[idx]/tot*100;return w?'<div class="seg" data-action="filter-issues" data-status="'+esc(st)+'" role="button" tabindex="0" style="width:'+w+"%;background:"+STATUS_COLOR[st]+';display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px" title="'+st+": "+counts[idx]+' issues — click to filter">'+counts[idx]+"</div>":""}).join("")
+    +'</div><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:10px">'
+    +STATUSES.map(function(st,idx){return'<span class="small"><span class="dot" style="background:'+STATUS_COLOR[st]+'"></span> '+st+": <b>"+counts[idx]+"</b></span>"}).join("")+"</div>"
+    +'<table style="margin-top:12px"><thead><tr><th>Status</th><th>Issues</th><th>Share</th></tr></thead><tbody>'
+    +STATUSES.map(function(st,idx){return"<tr><td>"+st+"</td><td>"+counts[idx]+"</td><td>"+Math.round(counts[idx]/tot*100)+"%</td></tr>"}).join("")+"</tbody></table></div>";
+  // Workload by assignee (derived, clickable)
+  var openIss=iss.filter(function(i){return i.status!=="Done"});
+  var maxLoad=Math.max.apply(null,S.people.map(function(pp){return openIss.filter(function(i){return i.assignee===pp.id}).reduce(function(a,i){return a+i.points},0)}).concat([1]));
+  html+='<div class="card" style="margin-top:14px"><h3>Open workload by assignee</h3><p class="small muted">Open points per person, counted live. Click a person to filter their issues.</p>';
+  S.people.forEach(function(pp){
+    var mine=openIss.filter(function(i){return i.assignee===pp.id});
+    var pts=mine.reduce(function(a,i){return a+i.points},0);
+    html+='<button class="status-row" data-action="filter-issues" data-assignee="'+pp.id+'" title="Show '+esc(pp.name)+'\'s issues">'+avatar(pp.id)
+      +'<span style="flex:1;font-weight:600">'+esc(pp.name)+'</span><span style="flex:2"><span class="progress" style="display:block"><i style="width:'+Math.round(pts/maxLoad*100)+'%"></i></span></span>'
+      +'<span class="muted">'+mine.length+' open</span><b>'+pts+' pts</b><span aria-hidden="true">›</span></button>';
+  });
+  html+="</div>";
+  return html;
+}
+function bindReports(){
+  var sel=document.getElementById("reportSprint");
+  if(sel)sel.onchange=function(){reportState.sprintId=sel.value;renderViewOnly()};
+  document.querySelectorAll("[data-vel]").forEach(function(bar){bar.addEventListener("click",function(){
+    var sp=S.sprints.filter(function(x){return x.name===bar.getAttribute("data-vel")})[0];
+    if(sp){reportState.detail=sp.name+" — goal: "+sp.goal+" · committed "+sp.committed+" pts, completed "+sp.completed+" pts ("+(sp.committed?Math.round(sp.completed/sp.committed*100):0)+"% of commitment) · "+fmtDate(sp.start)+" → "+fmtDate(sp.end);renderViewOnly()}})});
+}
+
+/* ---------- Pages + retro ---------- */
+var pageState={openId:null,q:"",mode:"preview"};
+function mdLite(src){
+  var lines=esc(src).split("\n"),out="",inList=false;
+  lines.forEach(function(line){
+    line=line.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/`([^`]+)`/g,"<code>$1</code>");
+    if(/^### /.test(line)){if(inList){out+="</ul>";inList=false}out+="<h3>"+line.slice(4)+"</h3>"}
+    else if(/^## /.test(line)){if(inList){out+="</ul>";inList=false}out+="<h2>"+line.slice(3)+"</h2>"}
+    else if(/^# /.test(line)){if(inList){out+="</ul>";inList=false}out+="<h1>"+line.slice(2)+"</h1>"}
+    else if(/^- /.test(line)){if(!inList){out+="<ul>";inList=true}out+="<li>"+line.slice(2)+"</li>"}
+    else if(/^\d+\. /.test(line)){if(!inList){out+="<ul>";inList=true}out+="<li>"+line.replace(/^\d+\. /,"")+"</li>"}
+    else if(line.trim()){if(inList){out+="</ul>";inList=false}out+="<p>"+line+"</p>"}
+  });
+  if(inList)out+="</ul>";
+  return out;
+}
+function vPages(){
+  var html=head("Pages","Team docs in markdown-lite: # headings, - lists, **bold**, `code`. Edits save locally with a version timestamp.",
+    '<button class="btn" data-action="create-page">+ New page</button>');
+  html+='<div class="toolbar"><input type="search" id="pageQ" placeholder="Search pages…" value="'+esc(pageState.q)+'" aria-label="Search pages" style="min-width:220px"></div>';
+  var list=S.pages.filter(function(p){return !pageState.q||(p.title+" "+p.body).toLowerCase().indexOf(pageState.q.toLowerCase())>-1});
+  var open=S.pages.filter(function(p){return p.id===pageState.openId})[0]||list[0];
+  html+='<div class="grid" style="grid-template-columns:280px 1fr;align-items:start" id="pagesGrid"><div class="card" style="padding:8px">';
+  html+=list.length?list.map(function(p){return'<button class="palette-item'+(open&&p.id===open.id?" sel":"")+'" data-action="open-page" data-id="'+p.id+'"><span><b>'+esc(p.title)+'</b><div class="small muted">Updated '+fmtDate(p.updated)+" by "+esc(personName(p.by))+"</div></span></button>"}).join("")
+    :'<div class="empty"><b>No pages match</b>Clear the search or create a page.</div>';
+  html+="</div>";
+  if(open){
+    html+='<div class="card"><div class="toolbar" style="margin-bottom:10px">'
+      +[["preview","Preview"],["edit","Edit"],["split","Split"]].map(function(m){return'<button class="preset" data-action="page-mode" data-m="'+m[0]+'"'+(pageState.mode===m[0]?' style="border-color:var(--accent);color:var(--accent)"':"")+">"+m[1]+"</button>"}).join("")
+      +'<span class="spacer"><button class="btn ghost small" data-action="duplicate-page" data-id="'+open.id+'">Duplicate</button>'
+      +'<button class="btn danger small" data-action="delete-page" data-id="'+open.id+'">Delete page</button></span></div>';
+    if(pageState.mode!=="edit")html+='<div class="markdown" id="pagePreview">'+mdLite(open.body)+"</div>";
+    html+='<p class="small muted">Last updated '+fmtDate(open.updated)+" by "+esc(personName(open.by))+"</p>";
+    if(pageState.mode!=="preview")
+      html+='<form id="pageForm" style="margin-top:10px"><div class="field"><label for="pageTitle">Title</label><input type="text" id="pageTitle" value="'+esc(open.title)+'" required></div>'
+      +'<div class="field" style="margin-top:10px"><label for="pageBody">Content (markdown-lite) — preview updates as you type in Split</label><textarea id="pageBody" rows="12">'+esc(open.body)+"</textarea></div>"
+      +'<div class="modal-actions"><span class="autosave-note" id="pageAutosave">Autosaves on pause</span><button class="btn" type="submit">Save page</button></div></form>';
+    html+="</div>";
+  }
+  html+="</div>";
+  // Retro
+  var cols=[["went","What went well"],["improve","What to improve"],["actions","Action items"]];
+  html+='<div class="section-title">Retrospective board</div><div class="retro">';
+  cols.forEach(function(col,ci){
+    html+='<section class="retro-col"><h3 style="margin:2px 2px 10px;font-size:13px">'+col[1]+'</h3>';
+    html+=S.retro[col[0]].map(function(card){
+      return'<div class="retro-card"><div>'+esc(card.text)+'</div><div style="display:flex;gap:5px;margin-top:8px">'
+        +(ci>0?'<button class="btn ghost small" data-action="retro-move" data-col="'+col[0]+'" data-id="'+card.id+'" data-dir="-1" aria-label="Move card left">‹</button>':"")
+        +(ci<2?'<button class="btn ghost small" data-action="retro-move" data-col="'+col[0]+'" data-id="'+card.id+'" data-dir="1" aria-label="Move card right">›</button>':"")
+        +'<button class="btn ghost small vote-btn" data-action="retro-vote" data-col="'+col[0]+'" data-id="'+card.id+'" aria-label="Vote for card">▲ '+(card.votes||0)+"</button>"
+        +'<button class="btn ghost small" data-action="retro-delete" data-col="'+col[0]+'" data-id="'+card.id+'" style="margin-left:auto">Delete</button></div></div>';
+    }).join("")||'<p class="muted small">No cards yet.</p>';
+    html+='<form data-retro-form="'+col[0]+'" style="display:flex;gap:6px;margin-top:8px"><input type="text" placeholder="Add card…" aria-label="Add card to '+col[1]+'" style="flex:1;min-width:0" required><button class="btn ghost small" type="submit">Add</button></form></section>';
+  });
+  html+="</div>";
+  return html;
+}
+function bindPages(){
+  var q=document.getElementById("pageQ");
+  if(q)q.oninput=function(){pageState.q=q.value;var v=q.value;renderViewOnly();var n=document.getElementById("pageQ");n.focus();n.setSelectionRange(v.length,v.length)};
+  var open=S.pages.filter(function(p){return p.id===pageState.openId})[0]||S.pages[0];
+  var f=document.getElementById("pageForm");
+  var pb=document.getElementById("pageBody");
+  if(pb&&open){var pdeb=null;pb.oninput=function(){
+    var prev=document.getElementById("pagePreview");if(prev)prev.innerHTML=mdLite(pb.value);
+    clearTimeout(pdeb);pdeb=setTimeout(function(){
+      open.body=pb.value;open.title=document.getElementById("pageTitle").value.trim()||open.title;
+      open.updated=todayISO();open.by=me().id;save();
+      var n=document.getElementById("pageAutosave");if(n){n.textContent="Saved ✓";n.classList.add("saved")}},800)}}
+  if(f&&open)f.onsubmit=function(e){e.preventDefault();
+    open.title=document.getElementById("pageTitle").value.trim()||open.title;
+    open.body=document.getElementById("pageBody").value;open.updated=todayISO();open.by=me().id;
+    audit("Edited page \""+open.title+"\"");save();renderViewOnly();toast("Page saved · "+fmtDate(todayISO()))};
+  document.querySelectorAll("[data-retro-form]").forEach(function(form){form.onsubmit=function(e){e.preventDefault();
+    var col=form.getAttribute("data-retro-form"),input=form.querySelector("input");
+    S.retro[col].push({id:uid("r"),text:input.value.trim()});save();renderViewOnly()}});
+  if(window.innerWidth<=820){var g=document.getElementById("pagesGrid");if(g)g.style.gridTemplateColumns="1fr"}
+}
+
+/* ---------- Service Desk ---------- */
+var svcState={filter:"open",openId:null};
+function slaChip(r){
+  if(r.status==="Resolved")return'<span class="chip green">Resolved</span>';
+  var left=r.slaHrs-reqAgeHrs(r);
+  if(left<0)return'<span class="chip red" data-sla-for="'+r.id+'">SLA breached by '+fmtAgeHrs(Math.abs(left))+"</span>";
+  if(left<=8)return'<span class="chip amber" data-sla-for="'+r.id+'">'+fmtAgeHrs(left)+" left</span>";
+  return'<span class="chip teal" data-sla-for="'+r.id+'">'+fmtAgeHrs(left)+" left</span>";
+}
+function vService(){
+  var open=S.requests.filter(function(r){return r.status!=="Resolved"});
+  var list=svcState.filter==="open"?open:S.requests;
+  var html=head("Service Desk","The open queue excludes resolved requests. SLA countdowns are computed from each request's age against its target.",
+    '<button class="btn" data-action="create-request">+ New request</button>');
+  html+='<div class="grid g3"><div class="card kpi"><span>Open requests</span><b>'+open.length+'</b><div class="sub">Resolved excluded</div></div>'
+    +'<div class="card kpi"><span>SLA breached</span><b>'+open.filter(function(r){return reqAgeHrs(r)>r.slaHrs}).length+'</b><div class="sub">Needs attention first</div></div>'
+    +'<div class="card kpi"><span>Resolved (all time in demo)</span><b>'+S.requests.filter(function(r){return r.status==="Resolved"}).length+'</b><div class="sub">Shown only in “All”</div></div></div>';
+  html+='<div class="toolbar" style="margin-top:14px"><button class="preset" data-action="svc-filter" data-f="open"'+(svcState.filter==="open"?' style="border-color:var(--accent);color:var(--accent)"':"")+'>Open queue ('+open.length+')</button>'
+    +'<button class="preset" data-action="svc-filter" data-f="all"'+(svcState.filter==="all"?' style="border-color:var(--accent);color:var(--accent)"':"")+">All requests ("+S.requests.length+")</button></div>";
+  html+='<div class="card" style="padding:6px 10px;overflow-x:auto"><table class="responsive"><thead><tr><th>Request</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Age</th><th>SLA</th></tr></thead><tbody>'
+    +list.map(function(r){return'<tr class="rowlink'+(r.status!=="Resolved"&&reqAgeHrs(r)>r.slaHrs?" breach":"")+'" data-action="open-request" data-id="'+r.id+'"><td data-label="Request"><span class="issue-key">'+r.id+'</span> <b>'+esc(r.title)+'</b><div class="small muted">From '+esc(r.requester)+'</div></td>'
+      +'<td data-label="Status"><span class="chip '+(r.status==="Resolved"?"green":r.status==="In Progress"?"blue":"amber")+'">'+esc(r.status)+'</span></td>'
+      +'<td data-label="Priority">'+prioChip(r.priority)+'</td>'
+      +'<td data-label="Assignee"><span style="display:inline-flex;gap:7px;align-items:center">'+avatar(r.assignee)+esc(personName(r.assignee))+"</span></td>"
+      +'<td data-label="Age">'+fmtAgeHrs(reqAgeHrs(r))+'</td><td data-label="SLA">'+slaChip(r)+"</td></tr>"}).join("")
+    +"</tbody></table></div>";
+  var sel=S.requests.filter(function(r){return r.id===svcState.openId})[0];
+  if(sel){
+    html+='<div class="card" style="margin-top:14px"><div class="sprint-head"><h3>'+sel.id+" — "+esc(sel.title)+'</h3>'+slaChip(sel)
+      +'<span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">'
+      +["Open","In Progress","Resolved"].filter(function(s){return s!==sel.status}).map(function(s){return'<button class="btn ghost small" data-action="svc-status" data-id="'+sel.id+'" data-s="'+s+'">Move to '+s+"</button>"}).join("")
+      +"</span></div><p>"+esc(sel.desc)+'</p><p class="small muted">Requester: '+esc(sel.requester)+" · Age "+sel.createdHrs+"h · SLA target "+sel.slaHrs+"h · Assignee "+esc(personName(sel.assignee))+"</p>"
+      +'<div style="display:flex;gap:14px;flex-wrap:wrap"><label class="small muted">Reassign <select id="svcAssignee">'+S.people.map(function(p){return'<option value="'+p.id+'"'+(sel.assignee===p.id?" selected":"")+">"+esc(p.name)+"</option>"}).join("")+"</select></label>"
+      +'<label class="small muted">Priority <select id="svcPriority">'+PRIORITIES.map(function(pr){return"<option"+(sel.priority===pr?" selected":"")+">"+pr+"</option>"}).join("")+"</select></label>"
+      +'<label class="small muted">SLA target (h) <input type="number" id="svcSla" min="1" value="'+sel.slaHrs+'" style="width:76px"></label>'
+      +'<button class="btn danger small" data-action="delete-request" data-id="'+sel.id+'">Delete request</button></div></div>';
+  }
+  return html;
+}
+var svcTimer=null;
+function bindService(){
+  if(svcTimer)clearInterval(svcTimer);
+  svcTimer=setInterval(function(){
+    if(currentRoute()!=="service"){clearInterval(svcTimer);return}
+    document.querySelectorAll("[data-sla-for]").forEach(function(el){
+      var r=S.requests.filter(function(x){return x.id===el.getAttribute("data-sla-for")})[0];
+      if(r&&r.status!=="Resolved"){var left=r.slaHrs-reqAgeHrs(r);
+        el.textContent=left<0?"SLA breached by "+fmtAgeHrs(Math.abs(left)):fmtAgeHrs(left)+" left";
+        el.className="chip "+(left<0?"red":left<=8?"amber":"teal")}});
+  },30000);
+  var sp=document.getElementById("svcPriority");
+  if(sp)sp.onchange=function(){var r=S.requests.filter(function(x){return x.id===svcState.openId})[0];if(r){r.priority=sp.value;audit("Set "+r.id+" priority "+sp.value);save();render()}};
+  var ss=document.getElementById("svcSla");
+  if(ss)ss.onchange=function(){var r=S.requests.filter(function(x){return x.id===svcState.openId})[0];if(r){r.slaHrs=Math.max(1,parseInt(ss.value,10)||24);audit("Set "+r.id+" SLA "+r.slaHrs+"h");save();render()}};
+  var sel=document.getElementById("svcAssignee");
+  if(sel)sel.onchange=function(){var r=S.requests.filter(function(x){return x.id===svcState.openId})[0];if(r){r.assignee=sel.value;audit("Reassigned "+r.id+" to "+personName(sel.value));save();render()}};
+}
+
+/* ---------- Projects / Admin / Settings / Notifications ---------- */
+var projectState={q:""};
+function vProjects(){
+  var html=head("Projects","Switch projects or create a new local one. Each project keeps its own issues, counts and board scope.",
+    '<button class="btn" data-action="create-project">+ New project</button>');
+  html+='<div class="toolbar"><input type="search" id="projQ" placeholder="Search projects…" value="'+esc(projectState.q)+'" aria-label="Search projects" style="min-width:220px"></div>';
+  var shown=S.projects.filter(function(p){return !projectState.q||(p.name+" "+p.key+" "+(p.desc||"")).toLowerCase().indexOf(projectState.q.toLowerCase())>-1});
+  html+='<div class="grid g3">'+shown.map(function(p){
+    var n=S.issues.filter(function(i){return i.project===p.key}).length;
+    var openN=S.issues.filter(function(i){return i.project===p.key&&i.status!=="Done"}).length;
+    return'<div class="card"><div style="display:flex;gap:8px;align-items:center"><span class="brand-mark">'+esc(p.key[0])+'</span><div><b>'+esc(p.name)+'</b><div class="small muted">'+esc(p.key)+(p.archived?" · Archived":"")+"</div></div>"
+      +(p.key===S.currentProject?'<span class="chip teal" style="margin-left:auto">Current</span>':"")+"</div>"
+      +'<p class="muted small">'+esc(p.desc||"No description yet.")+"</p>"
+      +'<p class="small"><b>'+n+"</b> issues · <b>"+openN+"</b> open · Lead "+esc(personName(p.lead))+"</p>"
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+      +(p.key!==S.currentProject?'<button class="btn ghost" data-action="switch-project" data-key="'+p.key+'">Switch to '+esc(p.name)+"</button>":'<a class="btn ghost" href="#/board" style="display:inline-flex;align-items:center">Open board</a>')
+      +'<button class="btn ghost" data-action="toggle-archive-project" data-key="'+p.key+'">'+(p.archived?"Unarchive":"Archive")+"</button></div>"
+      +"</div>"}).join("")+"</div>";
+  if(!shown.length)html+='<div class="card empty"><b>No projects match</b>Clear the search or create a project.</div>';
+  return html;
+}
+function vAdmin(){
+  if(!isAdmin())return head("Admin & roles","")+'<div class="card empty"><b>Admin profiles only</b>Your local role is '+esc(me().role)+". Switch to Balaji (Admin) in the sidebar to manage users. This is a local permission demo — real multi-org use needs real authentication.</div>";
+  var html=head("Admin & roles","Local workspace administration. Roles genuinely change what this UI allows (try switching to a Developer and deleting an issue) — but this is not a substitute for server-side auth.");
+  html+='<div class="card"><h3>Users ('+S.people.length+" · "+S.people.filter(function(x){return x.active!==false}).length+' active)</h3><div style="overflow-x:auto"><table class="responsive"><thead><tr><th>User</th><th>Title</th><th>Role</th><th>Open issues</th><th></th></tr></thead><tbody>'
+    +S.people.map(function(p){var n=projIssues().filter(function(i){return i.assignee===p.id&&i.status!=="Done"}).length;
+      return'<tr><td data-label="User"><span style="display:inline-flex;gap:8px;align-items:center">'+avatar(p.id)+"<span><b>"+esc(p.name)+'</b><div class="small muted">'+esc(p.email||"local profile")+"</div></span></span></td>"
+      +'<td data-label="Title">'+esc(p.title)+'</td><td data-label="Role"><select data-role-for="'+p.id+'" aria-label="Role for '+esc(p.name)+'">'
+      +["Admin","Scrum Master","Developer","Designer","Viewer"].map(function(r){return'<option'+(p.role===r?" selected":"")+">"+r+"</option>"}).join("")+"</select></td>"
+      +'<td data-label="Open issues">'+n+'</td><td>'+(p.active===false?'<span class="chip red">Deactivated</span> <button class="btn ghost small" data-action="toggle-user" data-id="'+p.id+'">Reactivate</button>'
+        :'<button class="btn ghost small" data-action="toggle-user" data-id="'+p.id+'" '+(p.id===S.currentUserId?"disabled title=\"Switch profile before deactivating yourself\"":"")+">Deactivate</button>")+"</td></tr>"}).join("")+"</tbody></table></div>"
+    +'<p class="small muted">Deactivated users disappear from profile switching and assignee pickers; their existing issues keep their name. Role changes apply immediately — switch profile to feel them.</p></div>';
+  html+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Invite (local)</h3><p class="muted small">Adds a local profile to this browser workspace. No email is sent — there is no server behind this demo.</p>'
+    +'<form id="inviteForm"><div class="form-grid"><div class="field"><label for="invName">Name</label><input type="text" id="invName" required></div>'
+    +'<div class="field"><label for="invRole">Role</label><select id="invRole"><option>Developer</option><option>Designer</option><option>Scrum Master</option><option>Viewer</option><option>Admin</option></select></div></div>'
+    +'<div class="modal-actions"><button class="btn" type="submit">Add local user</button></div></form></div>';
+  html+='<div class="card"><h3>Audit log</h3><input type="search" id="auditQ" placeholder="Filter audit log…" aria-label="Filter audit log" style="width:100%;margin-bottom:8px"><div id="auditList">'
+    +S.audit.slice(0,30).map(function(a){return'<div class="hist" data-audit-row><b style="color:var(--ink)">'+esc(personName(a.by))+"</b> "+esc(a.text)+' <span class="muted">· '+fmtDate(a.at)+"</span></div>"}).join("")+"</div></div></div>";
+  return html;
+}
+function bindAdmin(){
+  var aq=document.getElementById("auditQ");
+  if(aq)aq.oninput=function(){var q=aq.value.toLowerCase();
+    document.querySelectorAll("[data-audit-row]").forEach(function(row){row.style.display=row.textContent.toLowerCase().indexOf(q)>-1?"":"none"})};
+  document.querySelectorAll("[data-role-for]").forEach(function(sel){sel.onchange=function(){
+    var p=person(sel.getAttribute("data-role-for"));if(!p)return;
+    p.role=sel.value;audit("Changed "+p.name+"'s role to "+sel.value);save();render();toast(p.name+" is now "+sel.value)}});
+  var f=document.getElementById("inviteForm");
+  if(f)f.onsubmit=function(e){e.preventDefault();var name=document.getElementById("invName").value.trim();if(!name)return;
+    S.people.push({id:name.toLowerCase().replace(/[^a-z]+/g,"-")+"-"+Math.random().toString(36).slice(2,5),name:name,title:"Team member",role:document.getElementById("invRole").value,email:"",active:true});
+    audit("Added local user "+name);save();render();toast(name+" added locally")};
+}
+function vSettings(){
+  var p=curProject();
+  var html=head("Project settings","Settings for "+esc(p.name)+". Saves apply immediately to this browser workspace.");
+  html+='<div class="card"><form id="settingsForm"><div class="form-grid">'
+    +'<div class="field"><label for="setName">Project name</label><input type="text" id="setName" value="'+esc(p.name)+'" required></div>'
+    +'<div class="field"><label for="setBoard">Board name</label><input type="text" id="setBoard" value="'+esc(S.settings.boardName)+'"></div>'
+    +'<div class="field"><label for="setKey">Project key (renames issue keys)</label><input type="text" id="setKey" value="'+esc(p.key)+'" maxlength="5" style="text-transform:uppercase" required></div>'
+    +'<div class="field"><label for="setLead">Project lead</label><select id="setLead">'+S.people.filter(function(pp){return pp.active!==false}).map(function(pp){return'<option value="'+pp.id+'"'+(p.lead===pp.id?" selected":"")+">"+esc(pp.name)+"</option>"}).join("")+"</select></div>"
+    +'<div class="field full"><label for="setDesc">Description</label><textarea id="setDesc" rows="3">'+esc(p.desc)+"</textarea></div></div>"
+    +'<div class="modal-actions"><button class="btn" type="submit">Save settings</button></div></form></div>';
+  html+='<div class="card" style="margin-top:14px"><h3>Workflow columns</h3><p class="muted small">Rename a column and every issue, WIP limit and report follows. Add a column and it appears on the board immediately. A column can only be removed when no issue sits in it.</p>'
+    +STATUSES.map(function(st,idx){var n=projIssues().filter(function(i){return i.status===st}).length;
+      return'<form data-status-form="'+idx+'" style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><span class="dot" style="background:'+STATUS_COLOR[st]+'"></span>'
+      +'<input type="text" value="'+esc(st)+'" aria-label="Column name" required style="flex:1;min-width:160px"><span class="small muted">'+n+' issues</span>'
+      +'<button class="btn ghost small" type="submit">Rename</button>'
+      +'<button class="btn ghost small" type="button" data-action="remove-status" data-idx="'+idx+'" '+(n||STATUSES.length<=2?"disabled title=\"Move its issues out first\"":"")+">Remove</button></form>"}).join("")
+    +'<form id="addStatusForm" style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="newStatus" placeholder="New column, e.g. QA" aria-label="New workflow column" required style="flex:1;min-width:180px"><button class="btn" type="submit">Add column</button></form></div>';
+  html+='<div class="card" style="margin-top:14px"><h3>Workspace data</h3><p class="muted small">Export the whole local workspace as JSON, or import one back. Import replaces current local data (with undo from the toast).</p>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-action="export-workspace">Export workspace JSON</button>'
+    +'<label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer">Import workspace JSON<input type="file" id="importFile" accept="application/json,.json" style="display:none"></label></div></div>';
+  html+='<div class="card" style="margin-top:14px"><h3>Archive</h3><p class="muted small">'+(p.archived?"This project is archived. It stays readable; unarchive to resume work.":"Archiving keeps all data readable and marks the project archived everywhere.")+"</p>"
+    +'<button class="btn ghost" data-action="toggle-archive">'+(p.archived?"Unarchive project":"Archive project")+"</button></div>";
+  html+='<div class="card" style="margin-top:14px;border-color:var(--red)"><h3 style="color:var(--red)">Danger zone</h3><p class="muted small">Reset this demo workspace to its original seed data. Everything you created locally will be removed.</p>'
+    +'<button class="btn danger" data-action="reset-demo">Reset demo data</button></div>';
+  html+='<div class="card" style="margin-top:14px"><h3>About this workspace</h3><p class="muted small" style="margin:0">Demo workspace — profiles are local with no account or password, and data is stored in your browser. GitHub is not connected. Suggestions in this demo are rule-based and labelled as such; there is no hidden AI. For multi-org production use, Apex needs server-side authentication, a real database, and an installed GitHub App.</p></div>';
+  return html;
+}
+function bindSettings(){
+  var f=document.getElementById("settingsForm");
+  if(f)f.onsubmit=function(e){e.preventDefault();var p=curProject();
+    var newKey=document.getElementById("setKey").value.trim().toUpperCase().replace(/[^A-Z]/g,"");
+    if(!newKey){toast("Project key needs letters");return}
+    if(newKey!==p.key&&S.projects.some(function(x){return x.key===newKey})){toast("Key "+newKey+" already exists");return}
+    p.name=document.getElementById("setName").value.trim()||p.name;
+    p.desc=document.getElementById("setDesc").value;
+    p.lead=document.getElementById("setLead").value;
+    S.settings.boardName=document.getElementById("setBoard").value;
+    if(newKey!==p.key){
+      var oldKey=p.key,map={};
+      S.issues.filter(function(i){return i.project===oldKey}).forEach(function(i){
+        var nk=newKey+"-"+i.key.split("-")[1];map[i.key]=nk;i.key=nk;i.project=newKey});
+      S.issues.forEach(function(i){i.links.forEach(function(l){if(map[l.key])l.key=map[l.key]})});
+      S.starred=S.starred.map(function(k){return map[k]||k});
+      S.releases.forEach(function(r){r.issueKeys=r.issueKeys.map(function(k){return map[k]||k})});
+      S.manualPRs.forEach(function(pr){if(map[pr.issue])pr.issue=map[pr.issue]});
+      p.key=newKey;S.currentProject=newKey;
+      audit("Renamed project key "+oldKey+" → "+newKey);
+    }
+    audit("Updated project settings");save();render();toast("Settings saved — "+p.name+" ("+p.key+")")};
+  document.querySelectorAll("[data-status-form]").forEach(function(form){form.onsubmit=function(e){e.preventDefault();
+    var idx=parseInt(form.getAttribute("data-status-form"),10),old=STATUSES[idx];
+    var name=form.querySelector("input").value.trim();
+    if(!name||name===old)return;
+    if(STATUSES.indexOf(name)>-1){toast("A column named "+name+" already exists");return}
+    STATUSES[idx]=name;S.statuses=STATUSES.slice();
+    STATUS_COLOR[name]=STATUS_COLOR[old];delete STATUS_COLOR[old];
+    S.wip[name]=S.wip[old];delete S.wip[old];
+    S.issues.forEach(function(i){if(i.status===old)i.status=name});
+    audit("Renamed workflow column "+old+" → "+name);save();render();toast("Column renamed to "+name)}});
+  var add=document.getElementById("addStatusForm");
+  if(add)add.onsubmit=function(e){e.preventDefault();
+    var name=document.getElementById("newStatus").value.trim();if(!name)return;
+    if(STATUSES.indexOf(name)>-1){toast("That column already exists");return}
+    var doneIdx=STATUSES.indexOf("Done");
+    if(doneIdx>-1)STATUSES.splice(doneIdx,0,name);else STATUSES.push(name);
+    S.statuses=STATUSES.slice();STATUS_COLOR[name]="var(--amber)";S.wip[name]=4;
+    audit("Added workflow column "+name);save();render();toast("Column "+name+" added to the board")};
+  var imp=document.getElementById("importFile");
+  if(imp)imp.onchange=function(){
+    var file=imp.files[0];if(!file)return;
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var data=JSON.parse(reader.result);
+        if(!data||!data.issues||!data.people)throw new Error("not an Apex workspace");
+        var prev=JSON.stringify(S);
+        S=migrate(data);STATUSES=S.statuses.slice();
+        STATUSES.forEach(function(st){if(!STATUS_COLOR[st])STATUS_COLOR[st]="var(--amber)";if(S.wip[st]===undefined)S.wip[st]=99});
+        audit("Imported workspace JSON");save();applyTheme();render();
+        toast("Workspace imported",function(){S=migrate(JSON.parse(prev));STATUSES=S.statuses.slice();save();applyTheme();render()});
+      }catch(err){toast("Import failed: "+err.message)}
+    };
+    reader.readAsText(file)};
+}
+function vNotifications(){
+  var list=notifications();
+  var html=head("Notifications","Derived from real workspace state: blockers, @mentions of you, your highest-priority work, and SLA breaches.",
+    list.length?'<button class="btn ghost" data-action="mark-all-read">Mark all read</button>':"");
+  html+=list.length?list.map(function(n){
+    var read=S.readNotifs.indexOf(n.id)>-1;
+    return'<div class="issue-row" style="'+(read?"opacity:.6":"")+'"><span class="chip '+(n.kind==="Blocker"||n.kind==="SLA breached"?"red":n.kind==="Mention"?"purple":"amber")+'">'+esc(n.kind)+'</span>'
+      +'<span class="grow"><a href="#/'+n.route+'" class="issue-title" data-action="notif-open" data-id="'+esc(n.id)+'">'+esc(n.text)+"</a></span>"
+      +(read?'<span class="small muted">Read</span>':'<button class="btn ghost small" data-action="mark-read" data-id="'+esc(n.id)+'">Mark read</button>')+"</div>"}).join("")
+    :'<div class="card empty"><b>Nothing needs you</b>No blockers, mentions, or SLA breaches right now.</div>';
+  return html;
+}
+
+/* ---------- Standup ---------- */
+var standup={idx:0,seconds:0,timer:null,started:false};
+function vStandup(){
+  var act=activeSprint();
+  var roster=S.people;
+  var personNow=roster[standup.idx%roster.length];
+  var mine=act?projIssues().filter(function(i){return i.sprint===act.id&&i.assignee===personNow.id}):[];
+  var html=head("Standup mode",(act?esc(act.name)+" · ":"")+"Walk the roster, surface blockers, keep it moving. Flagging a blocker here persists on the issue.");
+  html+='<div class="card standup-hero"><div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.08em">Elapsed</div>'
+    +'<div class="timer" id="standupTimer">'+String(Math.floor(standup.seconds/60)).padStart(2,"0")+":"+String(standup.seconds%60).padStart(2,"0")+"</div>"
+    +'<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">'
+    +'<button class="btn" data-action="standup-toggle">'+(standup.started?"Pause timer":"Start timer")+'</button>'
+    +'<button class="btn ghost" data-action="standup-reset">Reset</button></div>'
+    +'<div class="roster">'+roster.map(function(p,idx){return'<button class="person'+(idx===standup.idx?" on":idx<standup.idx?" donep":"")+'" data-action="standup-goto" data-idx="'+idx+'">'+esc(p.name)+"</button>"}).join("")+"</div>"
+    +'<p class="muted small">Speaker '+(standup.idx+1)+" of "+roster.length+" — yesterday, today, blockers.</p></div>";
+  html+='<div class="card" style="margin-top:14px"><div class="sprint-head"><h3>'+esc(personNow.name)+"'s "+(act?esc(act.name):"sprint")+' work</h3><span class="muted small">'+esc(personNow.title)+" · "+mine.length+' issues</span>'
+    +'<span style="margin-left:auto;display:flex;gap:8px"><button class="btn ghost" data-action="standup-prev" '+(standup.idx===0?"disabled":"")+'>‹ Previous</button>'
+    +'<button class="btn" data-action="standup-next">'+(standup.idx>=roster.length-1?"Finish standup":"Next speaker ›")+"</button></span></div>";
+  html+=mine.length?mine.map(function(i){
+    var idx=STATUSES.indexOf(i.status);
+    return issueRowHTML(i,(idx<STATUSES.length-1?'<button class="btn ghost small" data-action="move-status" data-key="'+i.key+'" data-dir="1">Advance → '+esc(STATUSES[idx+1])+"</button>":"")
+      +'<button class="btn '+(i.blocked?"danger":"ghost")+' small" data-action="flag-blocker" data-key="'+i.key+'">'+(i.blocked?"Blocked — tap to clear":"Flag blocker")+"</button>");
+  }).join(""):'<div class="empty"><b>No sprint issues</b>'+esc(personNow.name)+" has nothing in "+(act?esc(act.name):"the active sprint")+" — check capacity or pull from backlog.</div>";
+  html+="</div>";
+  var blocked=projIssues().filter(function(i){return i.blocked&&i.status!=="Done"});
+  html+='<div class="section-title">All current blockers ('+blocked.length+")</div>"
+    +(blocked.length?blocked.map(function(i){return issueRowHTML(i)}).join(""):'<div class="card empty"><b>No blockers</b>Clean board.</div>');
+  return html;
+}
+function bindStandup(){
+  if(standup.timer)clearInterval(standup.timer);
+  if(standup.started){
+    standup.timer=setInterval(function(){standup.seconds++;var el=document.getElementById("standupTimer");
+      if(el)el.textContent=String(Math.floor(standup.seconds/60)).padStart(2,"0")+":"+String(standup.seconds%60).padStart(2,"0")},1000);
+  }
+}
+
+/* ---------- Routing & render ---------- */
+var ROUTES={summary:vSummary,timeline:vTimeline,backlog:vBacklog,board:vBoard,issues:vIssues,jql:vJQL,"your-work":vYourWork,standup:vStandup,code:vCode,releases:vReleases,reports:vReports,pages:vPages,service:vService,projects:vProjects,notifications:vNotifications,admin:vAdmin,settings:vSettings};
+function parseRoute(){
+  var h=(location.hash||"#/board").replace(/^#\//,"");
+  var parts=h.split("/");
+  return{route:ROUTES[parts[0]]?parts[0]:"board",param:parts[1]?decodeURIComponent(parts[1]):null};
+}
+function currentRoute(){return parseRoute().route}
+function renderViewOnly(){
+  var r=parseRoute();
+  document.getElementById("view").innerHTML=ROUTES[r.route]();
+  bindView(r.route);
+}
+function render(){
+  var r=parseRoute();
+  renderShell(r.route);
+  renderViewOnly();
+  if(r.route==="issues"&&r.param&&issueByKey(r.param))openDrawer(r.param);
+  else if(document.getElementById("layer").querySelector(".drawer-wrap"))closeLayer();
+}
+function bindView(route){
+  if(route==="timeline"){var te=document.getElementById("tlEpic");if(te)te.onchange=function(){timelineState.epic=te.value;renderViewOnly()}}
+  if(route==="backlog")bindBacklog();
+  if(route==="projects"){var pq=document.getElementById("projQ");if(pq)pq.oninput=function(){projectState.q=pq.value;var v=pq.value;renderViewOnly();var n=document.getElementById("projQ");n.focus();n.setSelectionRange(v.length,v.length)}}
+  if(route==="board")bindBoard();
+  if(route==="issues")bindIssues();
+  if(route==="jql")bindJQL();
+  if(route==="reports")bindReports();
+  if(route==="releases"){
+    document.querySelectorAll("[data-link-release]").forEach(function(f){f.onsubmit=function(e){e.preventDefault();
+      var rel=S.releases.filter(function(x){return x.id===f.getAttribute("data-link-release")})[0];
+      var key=f.querySelector("select").value;if(!rel||!key)return;
+      if(rel.issueKeys.indexOf(key)<0)rel.issueKeys.push(key);
+      var iss=issueByKey(key);if(iss)iss.fixVersion=rel.version;
+      audit("Linked "+key+" to "+rel.version);save();render();toast(key+" linked to "+rel.version)}});
+    document.querySelectorAll("[data-release-date]").forEach(function(inp){inp.onchange=function(){
+      var rel=S.releases.filter(function(x){return x.id===inp.getAttribute("data-release-date")})[0];
+      if(rel&&inp.value){rel.date=inp.value;audit("Moved "+rel.version+" target to "+fmtDate(inp.value));save();render();toast(rel.version+" target "+fmtDate(inp.value))}}});
+  }
+  if(route==="code")bindCode();
+  if(route==="pages")bindPages();
+  if(route==="service")bindService();
+  if(route==="admin")bindAdmin();
+  if(route==="settings")bindSettings();
+  if(route==="standup")bindStandup();
+  document.querySelectorAll("[data-move-issue]").forEach(function(sel){sel.onchange=function(){
+    var i=issueByKey(sel.getAttribute("data-move-issue"));if(!i)return;
+    if(!canEdit()){toast("Your local role cannot move issues");render();return}
+    i.sprint=sel.value||null;
+    i.history.unshift({at:todayISO(),by:me().id,text:"Moved to "+sprintName(i.sprint)});
+    audit("Moved "+i.key+" to "+sprintName(i.sprint));save();render();toast(i.key+" → "+sprintName(i.sprint))}});
+}
+window.addEventListener("hashchange",function(){window.scrollTo(0,0);render()});
+
+/* ---------- Global actions ---------- */
+document.addEventListener("click",function(e){
+  var el=e.target.closest("[data-action]");if(!el)return;
+  var a=el.getAttribute("data-action"),key=el.getAttribute("data-key"),id=el.getAttribute("data-id");
+  if(a==="undo"){if(_undoFn){var fn=_undoFn;_undoFn=null;document.getElementById("toastRoot").innerHTML="";fn();toast("Undone")}}
+  else if(a==="filter-issues"){
+    issueFilter={q:"",status:el.getAttribute("data-status")||"",assignee:el.getAttribute("data-assignee")||"",type:"",epic:el.getAttribute("data-epic")||"",blockedOnly:!!el.getAttribute("data-blocked"),sort:"key",dir:1};
+    location.hash="#/issues";render();
+  }
+  else if(a==="clear-issue-filters"){issueFilter={q:"",status:"",assignee:"",type:"",epic:"",blockedOnly:false,sort:"key",dir:1};renderViewOnly()}
+  else if(a==="save-view"){
+    modalWrap('<h3>Save view</h3><p class="muted small">Stores the current search, filters and sort locally.</p><form id="viewForm" style="margin-top:10px"><div class="field"><label for="viewName">Name</label><input type="text" id="viewName" required placeholder="Blocked auth work"></div><div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Save view</button></div></form>');
+    document.getElementById("viewForm").onsubmit=function(ev){ev.preventDefault();
+      S.savedViews.push({name:document.getElementById("viewName").value.trim(),filter:JSON.parse(JSON.stringify(issueFilter))});
+      save();closeLayer();renderViewOnly();toast("View saved")};
+  }
+  else if(a==="apply-view"){var v=S.savedViews[parseInt(el.getAttribute("data-idx"),10)];if(v){issueFilter=JSON.parse(JSON.stringify(v.filter));renderViewOnly();toast("View: "+v.name)}}
+  else if(a==="delete-view"){S.savedViews.splice(parseInt(el.getAttribute("data-idx"),10),1);save();renderViewOnly();toast("View deleted")}
+  else if(a==="bulk-clear"){bulkSel={};renderViewOnly()}
+  else if(a==="bulk-apply"){
+    if(!canEdit()){toast("Your local role cannot edit issues");return}
+    var st=document.getElementById("bulkStatus").value,as=document.getElementById("bulkAssignee").value,pr=document.getElementById("bulkPriority").value;
+    if(!st&&!as&&!pr){toast("Pick a status, assignee or priority first");return}
+    var keys=Object.keys(bulkSel).filter(function(k){return bulkSel[k]});
+    var prev=keys.map(function(k){var i=issueByKey(k);return{key:k,status:i.status,assignee:i.assignee,priority:i.priority,doneAt:i.doneAt}});
+    keys.forEach(function(k){var i=issueByKey(k);if(!i)return;
+      if(st){i.status=st;i.doneAt=st==="Done"?todayISO():null}
+      if(as)i.assignee=as;if(pr)i.priority=pr;
+      i.history.unshift({at:todayISO(),by:me().id,text:"Bulk edit"+(st?" · status "+st:"")+(as?" · assigned to "+personName(as):"")+(pr?" · priority "+pr:"")})});
+    audit("Bulk-edited "+keys.length+" issues",as===S.currentUserId?{kind:"Assigned to you",route:"your-work"}:null);
+    bulkSel={};save();render();
+    toast(keys.length+" issues updated",function(){prev.forEach(function(pv){var i=issueByKey(pv.key);if(i){i.status=pv.status;i.assignee=pv.assignee;i.priority=pv.priority;i.doneAt=pv.doneAt}});save();render()});
+  }
+  else if(a==="delete-comment"){
+    var ci=issueByKey(key);if(ci){var removed=ci.comments.filter(function(c){return c.id===id})[0];
+      ci.comments=ci.comments.filter(function(c){return c.id!==id});save();openDrawer(key);
+      toast("Comment deleted",function(){if(removed)ci.comments.push(removed);save();openDrawer(key)})}
+  }
+  else if(a==="remove-label"){
+    var li=issueByKey(key);if(li){li.labels=li.labels.filter(function(l){return l!==el.getAttribute("data-label")});save();openDrawer(key);toast("Label removed")}
+  }
+  else if(a==="card-menu"){
+    var mi=issueByKey(key);if(!mi)return;
+    if(!canEdit()){toast("Your local role ("+me().role+") cannot edit issues");return}
+    modalWrap('<h3>'+key+" — "+esc(mi.title)+'</h3><div class="ctx-menu" style="margin-top:14px">'
+      +'<div class="row"><label for="ctxAssignee">Assignee</label><select id="ctxAssignee">'+S.people.filter(function(pp){return pp.active!==false}).map(function(pp){return'<option value="'+pp.id+'"'+(mi.assignee===pp.id?" selected":"")+">"+esc(pp.name)+"</option>"}).join("")+"</select></div>"
+      +'<div class="row"><label for="ctxPriority">Priority</label><select id="ctxPriority">'+PRIORITIES.map(function(pr){return"<option"+(mi.priority===pr?" selected":"")+">"+pr+"</option>"}).join("")+"</select>"
+      +'<label for="ctxPoints" style="min-width:auto">Points</label><input type="number" id="ctxPoints" min="0" max="40" value="'+mi.points+'" style="width:70px"></div>'
+      +'<div class="row"><label>Status</label>'+STATUSES.map(function(st){return'<button class="preset" data-ctx-status="'+esc(st)+'"'+(mi.status===st?' style="border-color:var(--accent);color:var(--accent)"':"")+">"+esc(st)+"</button>"}).join("")+"</div>"
+      +'<div class="row"><button class="btn '+(mi.blocked?"danger":"ghost")+' small" id="ctxBlock">'+(mi.blocked?"Clear blocker":"Flag blocker")+'</button>'
+      +'<a class="btn ghost small" href="#/issues/'+key+'" data-action="close-layer" style="display:inline-flex;align-items:center">Open full issue</a>'
+      +(isAdmin()?'<button class="btn danger small" data-action="delete-issue" data-key="'+key+'" style="margin-left:auto">Delete</button>':"")
+      +'</div></div><div class="modal-actions"><button class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" id="ctxSave">Apply</button></div>');
+    document.querySelectorAll("[data-ctx-status]").forEach(function(b){b.onclick=function(){
+      document.querySelectorAll("[data-ctx-status]").forEach(function(x){x.removeAttribute("style")});
+      b.style.borderColor="var(--accent)";b.style.color="var(--accent)";b.setAttribute("data-chosen","1")}});
+    document.getElementById("ctxBlock").onclick=function(){mi.blocked=!mi.blocked;
+      mi.history.unshift({at:todayISO(),by:me().id,text:mi.blocked?"Flagged as blocked":"Blocker cleared"});
+      audit((mi.blocked?"Flagged blocker on ":"Cleared blocker on ")+key,mi.blocked?{kind:"Blocker",route:"issues/"+key}:null);
+      save();closeLayer();render();toast(key+(mi.blocked?" flagged blocked":" blocker cleared"))};
+    document.getElementById("ctxSave").onclick=function(){
+      var chosen=document.querySelector("[data-ctx-status][data-chosen]");
+      mi.assignee=document.getElementById("ctxAssignee").value;
+      mi.priority=document.getElementById("ctxPriority").value;
+      mi.points=Math.max(0,parseInt(document.getElementById("ctxPoints").value,10)||0);
+      if(chosen){mi.status=chosen.getAttribute("data-ctx-status");mi.doneAt=mi.status==="Done"?todayISO():null}
+      mi.history.unshift({at:todayISO(),by:me().id,text:"Updated via card menu · "+personName(mi.assignee)+", "+mi.priority+", "+mi.points+" pts, "+mi.status});
+      audit("Updated "+key+" via card menu",mi.assignee===S.currentUserId?{kind:"Assigned to you",route:"issues/"+key}:null);
+      save();closeLayer();render();toast(key+" updated")};
+  }
+  else if(a==="tl-zoom"){timelineState.zoom=el.getAttribute("data-z");renderViewOnly()}
+  else if(a==="page-mode"){pageState.mode=el.getAttribute("data-m");renderViewOnly()}
+  else if(a==="duplicate-page"){var src=S.pages.filter(function(x){return x.id===id})[0];
+    if(src){var copy={id:uid("pg"),title:src.title+" (copy)",body:src.body,updated:todayISO(),by:me().id};
+      S.pages.unshift(copy);pageState.openId=copy.id;audit("Duplicated page \""+src.title+"\"");save();render();toast("Page duplicated")}}
+  else if(a==="delete-page"){var pg=S.pages.filter(function(x){return x.id===id})[0];if(!pg)return;
+    openConfirm("Delete page?","\""+esc(pg.title)+"\" will be removed from this browser workspace. You can undo from the toast.","Delete page",function(){
+      var idx=S.pages.indexOf(pg);S.pages=S.pages.filter(function(x){return x.id!==id});
+      pageState.openId=S.pages[0]?S.pages[0].id:null;audit("Deleted page \""+pg.title+"\"");save();render();
+      toast("Page deleted",function(){S.pages.splice(Math.min(idx,S.pages.length),0,pg);pageState.openId=pg.id;save();render()})})}
+  else if(a==="retro-vote"){var rc=S.retro[el.getAttribute("data-col")].filter(function(c){return c.id===id})[0];
+    if(rc){rc.votes=(rc.votes||0)+1;save();renderViewOnly()}}
+  else if(a==="delete-request"){var rq=S.requests.filter(function(x){return x.id===id})[0];if(!rq)return;
+    openConfirm("Delete "+id+"?","This service request will be removed locally. You can undo from the toast.","Delete request",function(){
+      var idx=S.requests.indexOf(rq);S.requests=S.requests.filter(function(x){return x.id!==id});svcState.openId=null;
+      audit("Deleted "+id);save();render();
+      toast(id+" deleted",function(){S.requests.splice(Math.min(idx,S.requests.length),0,rq);save();render()})})}
+  else if(a==="unlink-release"){var rel2=S.releases.filter(function(x){return x.id===id})[0];
+    if(rel2){rel2.issueKeys=rel2.issueKeys.filter(function(k){return k!==key});
+      var iss2=issueByKey(key);if(iss2&&iss2.fixVersion===rel2.version)iss2.fixVersion=null;
+      audit("Unlinked "+key+" from "+rel2.version);save();render();
+      toast(key+" unlinked from "+rel2.version,function(){rel2.issueKeys.push(key);if(iss2)iss2.fixVersion=rel2.version;save();render()})}}
+  else if(a==="delete-release"){var rel3=S.releases.filter(function(x){return x.id===id})[0];if(!rel3)return;
+    openConfirm("Delete "+rel3.version+"?","The release record is removed; its issues stay. You can undo from the toast.","Delete release",function(){
+      var idx=S.releases.indexOf(rel3);S.releases=S.releases.filter(function(x){return x.id!==id});
+      audit("Deleted release "+rel3.version);save();render();
+      toast(rel3.version+" deleted",function(){S.releases.splice(Math.min(idx,S.releases.length),0,rel3);save();render()})})}
+  else if(a==="toggle-user"){var up=person(id);if(!up)return;
+    if(up.active!==false&&up.id===S.currentUserId){toast("Switch profile before deactivating yourself");return}
+    up.active=up.active===false?true:false;
+    audit((up.active?"Reactivated ":"Deactivated ")+up.name);save();render();
+    toast(up.name+(up.active?" reactivated":" deactivated"))}
+  else if(a==="toggle-archive-project"){var prj=S.projects.filter(function(x){return x.key===key})[0];
+    if(prj){prj.archived=!prj.archived;audit((prj.archived?"Archived ":"Unarchived ")+prj.name);save();render();toast(prj.name+(prj.archived?" archived":" unarchived"))}}
+  else if(a==="remove-status"){var sidx=parseInt(el.getAttribute("data-idx"),10),stName=STATUSES[sidx];
+    if(projIssues().some(function(i){return i.status===stName})){toast("Move issues out of "+stName+" first");return}
+    STATUSES.splice(sidx,1);S.statuses=STATUSES.slice();delete S.wip[stName];
+    audit("Removed workflow column "+stName);save();render();
+    toast("Column "+stName+" removed",function(){STATUSES.splice(sidx,0,stName);S.statuses=STATUSES.slice();S.wip[stName]=99;save();render()})}
+  else if(a==="export-workspace"){
+    download("apex-workspace-"+todayISO()+".json",JSON.stringify(S,null,2),"application/json");
+    toast("Workspace JSON exported")}
+  else if(a==="open-palette")openPalette();
+  else if(a==="toggle-theme")toggleTheme();
+  else if(a==="create-issue")openCreateIssue();
+  else if(a==="close-layer"){closeLayer();if(parseRoute().param)location.hash="#/"+currentRoute()}
+  else if(a==="goto")location.hash="#/"+el.getAttribute("data-route");
+  else if(a==="new-profile")openNewProfile();
+  else if(a==="star"){var idx=S.starred.indexOf(key);if(idx>-1)S.starred.splice(idx,1);else S.starred.push(key);save();render()}
+  else if(a==="move-status"){var i=issueByKey(key);if(i){var n=STATUSES.indexOf(i.status)+parseInt(el.getAttribute("data-dir"),10);if(n>=0&&n<STATUSES.length)setStatus(key,STATUSES[n])}}
+  else if(a==="copy-link"){
+    var link="#/issues/"+key;
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(function(){toast("Deep link copied: "+link)},function(){toast("Deep link: "+link)});
+    else toast("Deep link: "+link);
+  }
+  else if(a==="delete-issue"){
+    if(!isAdmin()){toast("Only Admin profiles can delete issues");return}
+    openConfirm("Delete "+key+"?","This removes the issue from this browser workspace. You can undo from the toast right after.","Delete issue",function(){
+      var removed=issueByKey(key),idx=S.issues.indexOf(removed),wasStarred=S.starred.indexOf(key)>-1;
+      S.issues=S.issues.filter(function(x){return x.key!==key});
+      S.starred=S.starred.filter(function(k){return k!==key});
+      audit("Deleted "+key);save();location.hash="#/issues";render();
+      toast(key+" deleted",function(){if(removed)S.issues.splice(Math.min(idx,S.issues.length),0,removed);if(wasStarred)S.starred.push(key);save();render()})});
+  }
+  else if(a==="jql-preset"){jqlState.query=el.getAttribute("data-q");
+    try{jqlState.result=runJQL(jqlState.query);jqlState.error=null}catch(err){jqlState.error=err.message;jqlState.result=null}
+    jqlState.ran=true;renderViewOnly()}
+  else if(a==="save-filter"){
+    var q=document.getElementById("jqlInput").value.trim();if(!q){toast("Type a query first");return}
+    modalWrap('<h3>Save filter</h3><form id="filterForm" style="margin-top:10px"><div class="field"><label for="filterName">Name</label><input type="text" id="filterName" required placeholder="My filter"></div>'
+      +'<p class="mono small muted">'+esc(q)+'</p><div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Save locally</button></div></form>');
+    document.getElementById("filterForm").onsubmit=function(ev){ev.preventDefault();
+      S.savedFilters.push({name:document.getElementById("filterName").value.trim(),jql:q});save();closeLayer();renderViewOnly();toast("Filter saved locally")};
+  }
+  else if(a==="create-sprint"){
+    var nums=S.sprints.map(function(s){return parseInt(s.name.replace(/\D/g,""),10)||0});
+    var n=Math.max.apply(null,nums)+1;
+    modalWrap('<h3>New sprint</h3><form id="sprintForm" style="margin-top:10px"><div class="form-grid">'
+      +'<div class="field"><label for="spName">Name</label><input type="text" id="spName" value="Sprint '+n+'" required></div>'
+      +'<div class="field"><label for="spGoal">Goal</label><input type="text" id="spGoal" placeholder="One clear outcome"></div></div>'
+      +'<p class="small muted">Runs for two weeks from the day after the last planned sprint ends.</p>'
+      +'<div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Create sprint</button></div></form>');
+    document.getElementById("sprintForm").onsubmit=function(ev){ev.preventDefault();
+      var last=S.sprints.slice().sort(function(x,y){return x.end<y.end?-1:1}).pop();
+      var start=new Date(last.end+"T12:00:00");start.setDate(start.getDate()+1);
+      var end=new Date(start);end.setDate(end.getDate()+13);
+      S.sprints.push({id:uid("s"),name:document.getElementById("spName").value.trim(),goal:document.getElementById("spGoal").value.trim()||"Goal to be set",
+        start:start.toISOString().slice(0,10),end:end.toISOString().slice(0,10),state:"planned"});
+      audit("Created "+document.getElementById("spName").value.trim());save();closeLayer();render();toast("Sprint created")};
+  }
+  else if(a==="start-sprint"){
+    var sp=S.sprints.filter(function(s){return s.id===id})[0];var act=activeSprint();
+    if(act){toast(act.name+" is still active — complete it before starting "+sp.name);return}
+    sp.state="active";audit("Started "+sp.name);save();render();toast(sp.name+" started");
+  }
+  else if(a==="complete-sprint"){
+    var sp2=S.sprints.filter(function(s){return s.id===id})[0];
+    var list=projIssues().filter(function(i){return i.sprint===id});
+    var done=list.filter(function(i){return i.status==="Done"});
+    var unfinished=list.filter(function(i){return i.status!=="Done"});
+    var next=S.sprints.filter(function(s){return s.state==="planned"}).sort(function(x,y){return x.start<y.start?-1:1})[0];
+    modalWrap("<h3>Complete "+esc(sp2.name)+"</h3><p class=\"muted\">"+done.length+" of "+list.length+" issues are Done ("+done.reduce(function(x,i){return x+i.points},0)+" of "+list.reduce(function(x,i){return x+i.points},0)+" pts). "
+      +unfinished.length+" unfinished issue"+(unfinished.length===1?"":"s")+" will roll over — nothing is deleted.</p>"
+      +'<div class="field"><label for="rollTo">Roll unfinished work to</label><select id="rollTo">'
+      +(next?'<option value="'+next.id+'">'+esc(next.name)+" (next sprint)</option>":"")+'<option value="">Backlog</option></select></div>'
+      +'<div class="modal-actions"><button class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" id="completeBtn">Complete sprint</button></div>');
+    document.getElementById("completeBtn").onclick=function(){
+      var dest=document.getElementById("rollTo").value||null;
+      sp2.committed=list.reduce(function(x,i){return x+i.points},0);
+      sp2.completed=done.reduce(function(x,i){return x+i.points},0);
+      sp2.state="completed";
+      unfinished.forEach(function(i){i.sprint=dest;i.history.unshift({at:todayISO(),by:me().id,text:"Rolled over from "+sp2.name+" to "+sprintName(dest)})});
+      if(next&&dest===next.id)next.state="active";
+      audit("Completed "+sp2.name+" · rolled "+unfinished.length+" issues to "+sprintName(dest));
+      save();closeLayer();render();toast(sp2.name+" complete — "+unfinished.length+" rolled to "+sprintName(dest));
+    };
+  }
+  else if(a==="create-release"){
+    modalWrap('<h3>New release</h3><form id="relForm" style="margin-top:10px"><div class="form-grid">'
+      +'<div class="field"><label for="relVersion">Version</label><input type="text" id="relVersion" required placeholder="v2.6"></div>'
+      +'<div class="field"><label for="relName">Name</label><input type="text" id="relName" required placeholder="v2.6 — Short theme"></div></div>'
+      +'<p class="small muted">Target date defaults to two weeks out. Link issues via their fix version when creating them.</p>'
+      +'<div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Create release</button></div></form>');
+    document.getElementById("relForm").onsubmit=function(ev){ev.preventDefault();
+      S.releases.unshift({id:uid("rel"),version:document.getElementById("relVersion").value.trim(),name:document.getElementById("relName").value.trim(),date:dOff(14),status:"Unreleased",issueKeys:[]});
+      audit("Created release "+document.getElementById("relVersion").value.trim());save();closeLayer();render();toast("Release created")};
+  }
+  else if(a==="ship-release"){var r=S.releases.filter(function(x){return x.id===id})[0];if(r){r.status="Released";audit("Released "+r.version);save();render();toast(r.version+" marked released")}}
+  else if(a==="copy-cab"||a==="download-cab"){
+    var rel=S.releases.filter(function(x){return x.id===id})[0];if(!rel)return;
+    if(a==="download-cab"){download(rel.version+"-cab-notes.md",cabNotes(rel),"text/markdown");toast("CAB notes downloaded")}
+    else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(cabNotes(rel)).then(function(){toast("CAB notes copied — replace every [fill] before submitting")});
+    else toast("Copy unavailable — use Download .md");
+  }
+  else if(a==="export-csv"){
+    var rows=[["Key","Summary","Type","Status","Priority","Assignee","Epic","Sprint","Points","Blocked","Labels"]];
+    projIssues().forEach(function(i){rows.push([i.key,i.title,i.type,i.status,i.priority,personName(i.assignee),i.epic,sprintName(i.sprint),i.points,i.blocked?"yes":"no",i.labels.join("; ")])});
+    download(curProject().key+"-issues.csv",rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n"),"text/csv");
+    toast("Issues CSV downloaded");
+  }
+  else if(a==="unlink-pr"){S.manualPRs=S.manualPRs.filter(function(p){return p.id!==id});save();renderViewOnly();toast("Manual PR link removed")}
+  else if(a==="create-page"){
+    var pg={id:uid("pg"),title:"Untitled page",body:"# Untitled page\n\nStart writing…",updated:todayISO(),by:me().id};
+    S.pages.unshift(pg);pageState.openId=pg.id;audit("Created a page");save();render();toast("Page created — edit it below");
+  }
+  else if(a==="open-page"){pageState.openId=id;renderViewOnly()}
+  else if(a==="retro-move"||a==="retro-delete"){
+    var cols=["went","improve","actions"],col=el.getAttribute("data-col");
+    var card=S.retro[col].filter(function(c){return c.id===id})[0];
+    S.retro[col]=S.retro[col].filter(function(c){return c.id!==id});
+    if(a==="retro-move"&&card){var dest=cols[cols.indexOf(col)+parseInt(el.getAttribute("data-dir"),10)];if(dest)S.retro[dest].push(card)}
+    save();renderViewOnly();
+  }
+  else if(a==="svc-filter"){svcState.filter=el.getAttribute("data-f");renderViewOnly()}
+  else if(a==="open-request"){svcState.openId=id;renderViewOnly()}
+  else if(a==="svc-status"){var req=S.requests.filter(function(x){return x.id===id})[0];
+    if(req){req.status=el.getAttribute("data-s");audit("Moved "+id+" to "+req.status);save();render();toast(id+" → "+req.status)}}
+  else if(a==="create-request"){
+    modalWrap('<h3>New service request</h3><form id="reqForm" style="margin-top:10px"><div class="form-grid">'
+      +'<div class="field full"><label for="reqTitle">Summary</label><input type="text" id="reqTitle" required></div>'
+      +'<div class="field full"><label for="reqDesc">Details</label><textarea id="reqDesc" rows="3"></textarea></div>'
+      +'<div class="field"><label for="reqFrom">Requester</label><input type="text" id="reqFrom" placeholder="Team or person"></div>'
+      +'<div class="field"><label for="reqPrio">Priority</label><select id="reqPrio">'+PRIORITIES.map(function(p){return"<option"+(p==="Medium"?" selected":"")+">"+p+"</option>"}).join("")+"</select></div>"
+      +'<div class="field"><label for="reqAssignee">Assignee</label><select id="reqAssignee">'+S.people.map(function(p){return'<option value="'+p.id+'">'+esc(p.name)+"</option>"}).join("")+"</select></div>"
+      +'<div class="field"><label for="reqSla">SLA target (hours)</label><input type="number" id="reqSla" value="24" min="1"></div></div>'
+      +'<div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Create request</button></div></form>');
+    document.getElementById("reqForm").onsubmit=function(ev){ev.preventDefault();
+      var nums=S.requests.map(function(r){return parseInt(r.id.split("-")[1],10)||100});
+      var rid="REQ-"+(Math.max.apply(null,nums)+1);
+      S.requests.unshift({id:rid,title:document.getElementById("reqTitle").value.trim(),desc:document.getElementById("reqDesc").value,
+        requester:document.getElementById("reqFrom").value.trim()||"Internal",priority:document.getElementById("reqPrio").value,
+        assignee:document.getElementById("reqAssignee").value,status:"Open",createdHrs:0,createdAt:Date.now(),slaHrs:Math.max(1,parseInt(document.getElementById("reqSla").value,10)||24)});
+      audit("Created "+rid,{kind:"Service request",route:"service"});save();closeLayer();svcState.filter="open";render();toast(rid+" created")};
+  }
+  else if(a==="create-project"){
+    modalWrap('<h3>New project</h3><p class="muted small">Created locally in this browser workspace.</p><form id="projForm" style="margin-top:10px"><div class="form-grid">'
+      +'<div class="field"><label for="projName">Name</label><input type="text" id="projName" required placeholder="Mobile App"></div>'
+      +'<div class="field"><label for="projKey">Key</label><input type="text" id="projKey" required maxlength="5" placeholder="MOB" style="text-transform:uppercase"></div>'
+      +'<div class="field full"><label for="projDesc">Description</label><input type="text" id="projDesc"></div></div>'
+      +'<div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Create &amp; switch</button></div></form>');
+    document.getElementById("projForm").onsubmit=function(ev){ev.preventDefault();
+      var k=document.getElementById("projKey").value.trim().toUpperCase().replace(/[^A-Z]/g,"");
+      if(!k){toast("Project key needs letters");return}
+      if(S.projects.some(function(p){return p.key===k})){toast("Key "+k+" already exists");return}
+      S.projects.push({key:k,name:document.getElementById("projName").value.trim(),desc:document.getElementById("projDesc").value,archived:false});
+      S.currentProject=k;audit("Created project "+k);save();closeLayer();location.hash="#/summary";render();toast("Switched to "+k)};
+  }
+  else if(a==="switch-project"){S.currentProject=key;save();location.hash="#/summary";render();toast("Switched to "+curProject().name)}
+  else if(a==="toggle-archive"){var p=curProject();p.archived=!p.archived;audit((p.archived?"Archived ":"Unarchived ")+p.name);save();render();toast(p.name+(p.archived?" archived":" unarchived"))}
+  else if(a==="reset-demo"){
+    openConfirm("Reset demo data?","All local changes — issues, pages, profiles, requests — return to the original seed.","Reset everything",function(){
+      try{localStorage.removeItem(LS_KEY)}catch(err){}
+      S=seed();save();standup={idx:0,seconds:0,timer:null,started:false};
+      location.hash="#/board";render();toast("Demo workspace reset")});
+  }
+  else if(a==="mark-read"){if(S.readNotifs.indexOf(id)<0)S.readNotifs.push(id);save();render()}
+  else if(a==="notif-open"){if(S.readNotifs.indexOf(id)<0){S.readNotifs.push(id);save()}}
+  else if(a==="mark-all-read"){notifications().forEach(function(n){if(S.readNotifs.indexOf(n.id)<0)S.readNotifs.push(n.id)});save();render();toast("All notifications marked read")}
+  else if(a==="flag-blocker"){var bi=issueByKey(key);if(bi){bi.blocked=!bi.blocked;
+    bi.history.unshift({at:todayISO(),by:me().id,text:bi.blocked?"Flagged as blocked in standup":"Blocker cleared in standup"});
+    audit((bi.blocked?"Flagged blocker on ":"Cleared blocker on ")+key,bi.blocked?{kind:"Blocker",route:"issues/"+key}:null);save();render();toast(key+(bi.blocked?" flagged blocked":" blocker cleared"))}}
+  else if(a==="standup-toggle"){standup.started=!standup.started;renderViewOnly()}
+  else if(a==="standup-reset"){standup.seconds=0;standup.idx=0;standup.started=false;renderViewOnly()}
+  else if(a==="standup-next"){
+    if(standup.idx>=S.people.length-1){standup.started=false;standup.idx=0;renderViewOnly();toast("Standup finished in "+Math.floor(standup.seconds/60)+"m "+(standup.seconds%60)+"s")}
+    else{standup.idx++;renderViewOnly()}}
+  else if(a==="standup-prev"){standup.idx=Math.max(0,standup.idx-1);renderViewOnly()}
+  else if(a==="standup-goto"){standup.idx=parseInt(el.getAttribute("data-idx"),10);renderViewOnly()}
+  else if(a==="open-more"){
+    var route=currentRoute();
+    var links="";
+    NAV.forEach(function(sec){links+='<div class="nav-label">'+sec.g+'</div><nav class="nav">'+sec.items.map(function(it){return'<a href="#/'+it[0]+'" class="'+(route===it[0]?"on":"")+'" data-action="close-layer"><span class="ic">'+it[2]+"</span>"+it[1]+"</a>"}).join("")+"</nav>"});
+    links+='<div class="nav-label">Admin</div><nav class="nav">'+(isAdmin()?'<a href="#/admin" data-action="close-layer"><span class="ic">⚙</span>Admin &amp; roles</a>':"")+'<a href="#/settings" data-action="close-layer"><span class="ic">▣</span>Project settings</a></nav>';
+    links+='<div class="profile" style="margin-top:14px">'+avatar(me().id)+"<span><b>"+esc(me().name)+"</b><span>"+esc(me().role)+" · local profile</span></span></div>"
+      +'<label class="small muted" for="mobileProfile" style="display:block;margin-top:10px">Switch local profile</label><select id="mobileProfile" style="width:100%">'
+      +S.people.map(function(p){return'<option value="'+p.id+'"'+(p.id===S.currentUserId?" selected":"")+">"+esc(p.name)+" ("+esc(p.role)+")</option>"}).join("")+"</select>"
+      +'<p class="demo-note">Demo workspace — profiles are local, no account or password. Data is stored in your browser.</p>';
+    document.getElementById("layer").innerHTML='<div class="more-drawer"><div class="drawer-bg" data-action="close-layer"></div><div class="more-panel" role="dialog" aria-label="All sections">'+links+"</div></div>";
+    var mp=document.getElementById("mobileProfile");
+    if(mp)mp.onchange=function(){S.currentUserId=mp.value;save();closeLayer();render();toast("Viewing as "+me().name)};
+  }
+});
+document.addEventListener("keydown",function(e){
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openPalette();return}
+  if(e.key==="Escape"&&document.getElementById("layer").innerHTML){closeLayer();if(parseRoute().param)location.hash="#/"+currentRoute();return}
+  var t=e.target;
+  if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  var k=e.key.toLowerCase();
+  if(k==="c")openCreateIssue();
+  else if(k==="b")location.hash="#/board";
+  else if(k==="l")location.hash="#/backlog";
+  else if(k==="i")location.hash="#/issues";
+  else if(k==="s")location.hash="#/standup";
+  else if(k==="?")openShortcuts();
+});
+applyTheme();
+if(!location.hash)location.hash="#/board";
+render();
+</script>
+</body>
+</html>
