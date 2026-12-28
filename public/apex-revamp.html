@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
-<title>Apex Agile — Platform Core</title>
+<title>Apex Agile — Underwriting</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -213,15 +213,15 @@ body{letter-spacing:-.003em}
 .card{box-shadow:var(--shadow-sm)}
 button,.btn,.preset,.nav a,.palette-item,.icard,.issue-row,.retro-card{transition:background .14s ease,border-color .14s ease,color .14s ease,box-shadow .14s ease,transform .1s ease}
 button:active,.btn:active{transform:translateY(1px)}
-.btn:hover{box-shadow:0 4px 14px rgba(15,118,110,.25)}
+.btn:hover{box-shadow:var(--shadow-md)}
 .btn.ghost:hover{border-color:var(--accent);color:var(--accent);box-shadow:none}
 .nav a{position:relative}
 .nav a.on::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--accent)}
-.icard:hover{box-shadow:0 6px 18px rgba(15,40,35,.12);transform:translateY(-1px)}
+.icard:hover{box-shadow:0 6px 18px rgba(15,40,35,.12)}
 .icard.dragging{opacity:.45}
 .issue-row:hover{border-color:var(--accent)}
 .kpi{position:relative;overflow:hidden}
-.kpi::after{content:"";position:absolute;inset:auto 0 0 0;height:3px;background:linear-gradient(90deg,var(--accent),transparent)}
+
 a.kpi-link{text-decoration:none;color:inherit;display:block}
 a.kpi-link:hover{border-color:var(--accent);text-decoration:none}
 .avatar.av0{background:#0f766e;color:#fff}.avatar.av1{background:#6d28d9;color:#fff}.avatar.av2{background:#b45309;color:#fff}
@@ -328,8 +328,7 @@ label.check input{width:15px;height:15px}
 .preset:hover{border-color:var(--line2);color:var(--ink);background:var(--panel2)}
 /* View & cards */
 .view{padding:22px 26px 110px;max-width:1440px}
-.view-in{animation:viewIn .16s var(--ease)}
-@keyframes viewIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
 .view-head{margin-bottom:18px;align-items:center}
 .view-head h2{font-size:19px;font-weight:680;letter-spacing:-.022em}
 .view-head p{font-size:13px;margin-top:2px}
@@ -337,7 +336,7 @@ label.check input{width:15px;height:15px}
 .card h3{font-size:13px;font-weight:650;letter-spacing:-.01em}
 .grid{gap:12px}
 .kpi b{font-size:26px;font-weight:700}
-.kpi::after{display:none}
+
 .kpi span{font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:650}
 a.kpi-link:hover,button.kpi-link:hover{border-color:var(--line2);box-shadow:var(--shadow-md)}
 .progress{height:6px;background:var(--panel3)}
@@ -372,7 +371,7 @@ tbody tr:hover{background:var(--panel2)}
 .col-head .wip input{width:42px;min-height:24px;height:24px;padding:1px 4px;font-size:11.5px;border-color:transparent;background:transparent}
 .col-head .wip input:hover,.col-head .wip input:focus{background:var(--panel);border-color:var(--line2)}
 .icard{border-radius:9px;padding:10px 12px 9px;margin-bottom:8px;box-shadow:var(--shadow-sm);position:relative;transition:border-color .14s var(--ease),box-shadow .14s var(--ease),transform .14s var(--ease),opacity .14s var(--ease)}
-.icard:hover{border-color:var(--line2);box-shadow:var(--shadow-md);transform:translateY(-1px)}
+.icard:hover{border-color:var(--line2);box-shadow:var(--shadow-md)}
 .icard:active{cursor:grabbing}
 .icard.dragging{opacity:.55;transform:rotate(1.6deg) scale(1.01);box-shadow:var(--shadow-lg)}
 .icard.drop-before::before,.icard.drop-after::after{content:"";position:absolute;left:2px;right:2px;height:3px;border-radius:3px;background:var(--accent);z-index:2}
@@ -494,16 +493,14 @@ svg text{font-size:11px;font-variant-numeric:tabular-nums}
 <div id="toastRoot" aria-live="polite"></div>
 <script>
 "use strict";
-/* ============ Apex Agile — full-suite demo workspace ============
-   Honest scope: this is a client-side demo. Profiles are local,
-   data is stored in this browser, GitHub is not connected.
-   Every count on screen is derived from the single data model. */
-var LS_KEY="apex-agile-revamp-v1";
+/* Apex Agile — demo workspace. Profiles are local and data stays
+   in this browser until accounts ship. GitHub is not connected. */
+var LS_KEY="apex-agile-revamp-v2";
 var STATUSES=["To Do","In Progress","In Review","Done"];
 var STATUS_COLOR={"To Do":"#94a3b8","In Progress":"var(--blue)","In Review":"var(--purple)","Done":"var(--green)"};
 var PRIORITIES=["Highest","High","Medium","Low"];
 var TYPES=["Story","Task","Bug","Spike"];
-var EPICS=["Auth","Telemetry","Infra","Design System"];
+var EPICS=["Affordability","Case intake","Documents","Broker portal"];
 function dOff(n){var d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
 function fmtDate(iso){if(!iso)return"—";var d=new Date(iso+"T12:00:00");return d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}
 function fmtShort(iso){if(!iso)return"—";var d=new Date(iso+"T12:00:00");return d.toLocaleDateString(undefined,{day:"numeric",month:"short"})}
@@ -514,92 +511,101 @@ function uid(p){return p+"-"+Math.random().toString(36).slice(2,8)}
 function seed(){
   var people=[
     {id:"balaji",name:"Balaji Palani",role:"Admin",title:"Scrum Master",email:"balaji@apex.example"},
-    {id:"elena",name:"Elena Rostova",role:"Developer",title:"Senior Engineer",email:"elena@apex.example"},
+    {id:"sarah",name:"Sarah Whitfield",role:"Developer",title:"Product Owner",email:"sarah@apex.example"},
+    {id:"tom",name:"Tom Ellery",role:"Developer",title:"Senior Engineer",email:"tom@apex.example"},
     {id:"marcus",name:"Marcus Vale",role:"Developer",title:"Engineer",email:"marcus@apex.example"},
     {id:"priya",name:"Priya Nair",role:"Developer",title:"QA Engineer",email:"priya@apex.example"},
-    {id:"kenji",name:"Kenji Sato",role:"Designer",title:"Product Designer",email:"kenji@apex.example"}
+    {id:"anita",name:"Anita Desai",role:"Developer",title:"Business Analyst",email:"anita@apex.example"}
   ];
   var sprints=[
-    {id:"s39",name:"Sprint 39",goal:"Stabilise auth sessions",start:dOff(-46),end:dOff(-33),state:"completed",committed:34,completed:31},
-    {id:"s40",name:"Sprint 40",goal:"Telemetry pipeline v2",start:dOff(-32),end:dOff(-19),state:"completed",committed:38,completed:38},
-    {id:"s41",name:"Sprint 41",goal:"Design tokens rollout",start:dOff(-18),end:dOff(-5),state:"completed",committed:36,completed:29},
-    {id:"s42",name:"Sprint 42",goal:"Passwordless login + alerting you can trust",start:dOff(-4),end:dOff(9),state:"active"},
-    {id:"s43",name:"Sprint 43",goal:"Infra hardening and audit exports",start:dOff(10),end:dOff(23),state:"planned"}
+    {id:"s39",name:"Sprint 39",goal:"DIP expiry reminders for brokers",start:dOff(-46),end:dOff(-33),state:"completed",committed:32,completed:26},
+    {id:"s40",name:"Sprint 40",goal:"Document upload fixes from broker feedback",start:dOff(-32),end:dOff(-19),state:"completed",committed:35,completed:30},
+    {id:"s41",name:"Sprint 41",goal:"Broker case search that does not time out",start:dOff(-18),end:dOff(-5),state:"completed",committed:34,completed:27},
+    {id:"s42",name:"Sprint 42",goal:"Stress-rate change signed off in UAT",start:dOff(-4),end:dOff(9),state:"active"},
+    {id:"s43",name:"Sprint 43",goal:"Rate switch groundwork and audit trail",start:dOff(10),end:dOff(23),state:"planned"}
   ];
   // key,title,type,status,priority,points,assignee,epic,sprint,labels,blocked
   var raw=[
-    ["PLAT-401","Passwordless email sign-in link","Story","In Progress","Highest",8,"elena","Auth","s42",["auth","security"],false],
-    ["PLAT-402","Session refresh silently fails on Safari","Bug","In Progress","High",5,"marcus","Auth","s42",["auth","bug"],true],
-    ["PLAT-403","Sprint board keyboard move menu","Story","Done","Medium",3,"balaji","Design System","s42",["a11y","board"],false],
-    ["PLAT-404","Alert deduplication for noisy monitors","Story","In Review","High",5,"priya","Telemetry","s42",["alerts"],false],
-    ["PLAT-405","Standup walk order and blocker flags","Story","Done","Medium",5,"balaji","Telemetry","s42",["standup"],false],
-    ["PLAT-406","Token colour contrast audit","Task","In Progress","Medium",3,"kenji","Design System","s42",["design","a11y"],false],
-    ["PLAT-407","Rate-limit login attempts per account","Story","To Do","High",5,"elena","Auth","s42",["auth","security"],false],
-    ["PLAT-408","Burndown chart from real status history","Story","In Review","Medium",5,"balaji","Telemetry","s42",["reports"],false],
-    ["PLAT-409","Flaky checkout test in CI pipeline","Bug","To Do","High",3,"priya","Infra","s42",["ci","flaky"],true],
-    ["PLAT-410","Empty states for new projects","Task","Done","Low",2,"kenji","Design System","s42",["design"],false],
-    ["PLAT-411","Audit log export to CSV","Story","To Do","Medium",5,"marcus","Infra","s43",["audit","export"],false],
-    ["PLAT-412","Two-factor authentication (TOTP)","Story","To Do","Highest",13,"elena","Auth","s43",["auth","security"],false],
-    ["PLAT-413","Service desk SLA breach warnings","Story","To Do","High",5,"balaji","Telemetry","s43",["sla","service-desk"],false],
-    ["PLAT-414","Database backup restore drill","Task","To Do","High",3,"marcus","Infra","s43",["infra","dr"],false],
-    ["PLAT-415","Component library: data table","Story","In Progress","Medium",8,"kenji","Design System","s43",["design","components"],false],
-    ["PLAT-416","Investigate p95 latency on search","Spike","To Do","Medium",3,"priya","Infra",null,["performance"],false],
-    ["PLAT-417","SSO via SAML for enterprise orgs","Story","To Do","High",13,"elena","Auth",null,["auth","sso"],false],
-    ["PLAT-418","Retro board card voting","Story","To Do","Low",3,"balaji","Design System",null,["retro"],false],
-    ["PLAT-419","Webhook retries with backoff","Task","To Do","Medium",5,"marcus","Infra",null,["webhooks"],false],
-    ["PLAT-420","On-call handover notes template","Task","To Do","Low",2,"priya","Telemetry",null,["on-call"],false],
-    ["PLAT-421","Dark mode polish for charts","Task","To Do","Low",3,"kenji","Design System",null,["design","dark-mode"],false],
-    ["PLAT-422","Release notes generator from issues","Story","To Do","Medium",5,"balaji","Telemetry",null,["releases"],false],
-    ["PLAT-423","Password policy settings per workspace","Story","To Do","Medium",5,"elena","Auth",null,["auth","settings"],false],
-    ["PLAT-424","Load test: 500 concurrent boards","Spike","To Do","High",5,"priya","Infra",null,["performance","load"],false]
+    ["UND-1181","Stress rate: 3% above SVR on remortgages","Story","In Progress","Highest",8,"tom","Affordability","s42",["affordability","uat"],false],
+    ["UND-1182","Affordability rounds joint income down twice","Bug","In Progress","High",5,"marcus","Affordability","s42",["affordability","joint"],true],
+    ["UND-1183","Decline reason codes on case outcome screen","Story","Done","Medium",3,"balaji","Case intake","s42",["declines"],false],
+    ["UND-1184","Payslip upload fails silently over 10MB","Bug","In Review","High",5,"priya","Documents","s42",["upload","carry-over"],false],
+    ["UND-1185","Get UAT sign-off list from broker panel","Task","Done","Medium",2,"balaji","Broker portal","s42",["uat"],false],
+    ["UND-1186","Confirm stressed-rate wording with Compliance","Task","In Progress","Medium",3,"anita","Affordability","s42",["compliance"],false],
+    ["UND-1187","Show max loan amount on DIP result","Story","To Do","High",5,"sarah","Affordability","s42",["dip"],false],
+    ["UND-1188","Audit trail: who changed case status, and when","Story","In Review","Medium",5,"balaji","Case intake","s42",["audit"],false],
+    ["UND-1189","Valuation instruction goes to old panel address","Bug","To Do","High",3,"priya","Documents","s42",["valuation"],true],
+    ["UND-1190","Fix 'payslips' spelling on document checklist","Task","Done","Low",1,"anita","Documents","s42",["copy"],false],
+    ["UND-1191","Download all case documents as one PDF","Story","To Do","Medium",5,"marcus","Documents","s43",["documents"],false],
+    ["UND-1192","Rate switch journey for existing borrowers","Story","To Do","Highest",13,"tom","Case intake","s43",["rate-switch"],false],
+    ["UND-1193","Brokers see status changes without ringing us","Story","To Do","High",5,"balaji","Broker portal","s43",["broker"],false],
+    ["UND-1194","Archive declined cases past 6-year retention","Task","To Do","High",3,"marcus","Case intake","s43",["retention"],false],
+    ["UND-1195","Saved search filters on broker case list","Story","To Do","Medium",5,"anita","Broker portal","s43",["broker","search"],false],
+    ["UND-1196","Spike: affordability API timeouts on Fridays","Spike","To Do","Medium",3,"priya","Affordability",null,["performance"],false],
+    ["UND-1197","Broker registration with FCA number check","Story","To Do","High",13,"tom","Broker portal",null,["broker","fca"],false],
+    ["UND-1198","Case ageing report for Monday ops call","Task","To Do","Low",3,"balaji","Case intake",null,["reporting"],false],
+    ["UND-1199","Retry document virus scans that time out","Task","To Do","Medium",5,"marcus","Documents",null,["documents"],false],
+    ["UND-1200","Refresh UAT data: expired DIPs, joint cases","Task","To Do","Low",2,"priya","Case intake",null,["uat","test-data"],false],
+    ["UND-1201","Broker portal logs you out mid-upload","Bug","To Do","Low",3,"anita","Broker portal",null,["broker","session"],false],
+    ["UND-1202","Plain-English affordability result for applicants","Story","To Do","Medium",5,"balaji","Affordability",null,["affordability","copy"],false],
+    ["UND-1203","Second-income evidence rules for joint cases","Story","To Do","Medium",5,"sarah","Case intake",null,["joint","policy"],false],
+    ["UND-1204","Spike: month-end case volumes vs current limits","Spike","To Do","High",5,"priya","Case intake",null,["performance"],false]
   ];
   var issues=raw.map(function(r,i){
     return {key:r[0],title:r[1],type:r[2],status:r[3],priority:r[4],points:r[5],assignee:r[6],epic:r[7],sprint:r[8],labels:r[9],blocked:r[10],
-      project:"PLAT",desc:"",subtasks:[],comments:[],links:[],history:[{at:dOff(-6+i%5),by:"balaji",text:"Created issue"}],created:dOff(-6+i%5),
+      project:"UND",desc:"",subtasks:[],comments:[],links:[],history:[{at:dOff(-6+i%5),by:"balaji",text:"Created issue"}],created:dOff(-6+i%5),
       doneAt:r[3]==="Done"?dOff(-1-(i%3)):null,component:r[7],fixVersion:null,order:i};
   });
   function iss(k){return issues.filter(function(x){return x.key===k})[0]}
-  iss("PLAT-401").desc="As a returning user, I can sign in from a one-time email link so I never need a password.\n\nAcceptance:\n- Link expires in 15 minutes and works once\n- Expired link shows a clear resend action\n- Sign-in is recorded in the audit log";
-  iss("PLAT-401").subtasks=[{id:uid("st"),text:"Token generation + expiry",done:true},{id:uid("st"),text:"Email template",done:true},{id:uid("st"),text:"Rate limit resend",done:false}];
-  iss("PLAT-401").comments=[{id:uid("c"),by:"balaji",at:dOff(-2),text:"@Elena Rostova — security review is booked, can you share the token flow before standup?"}];
-  iss("PLAT-402").desc="Safari users are logged out mid-session. Refresh token rotation appears to race with parallel tab requests.";
-  iss("PLAT-402").links=[{type:"blocked by",key:"PLAT-401"}];
-  iss("PLAT-402").comments=[{id:uid("c"),by:"marcus",at:dOff(-1),text:"Blocked until the new session token format in PLAT-401 lands."}];
-  iss("PLAT-409").desc="Checkout spec fails roughly 1 in 8 runs on the shared runner. Suspect test-data collision.";
-  iss("PLAT-408").comments=[{id:uid("c"),by:"priya",at:dOff(-1),text:"Verified against Sprint 41 history — remaining points now match the board."}];
-  iss("PLAT-412").fixVersion="v2.5";iss("PLAT-401").fixVersion="v2.4";iss("PLAT-404").fixVersion="v2.4";iss("PLAT-408").fixVersion="v2.4";iss("PLAT-403").fixVersion="v2.4";iss("PLAT-405").fixVersion="v2.4";iss("PLAT-410").fixVersion="v2.4";
+  iss("UND-1181").desc="Policy change from 1st of next month: remortgage affordability stressed at SVR + 3%, up from +2.5%.\n\nAcceptance:\n- New rate applies to DIPs created after go-live, not ones already issued\n- Underwriters can see which rate a case was assessed at\n- UAT sign-off from Sarah before release";
+  iss("UND-1181").subtasks=[{id:uid("st"),text:"Rate config + effective date",done:true},{id:uid("st"),text:"Show assessed rate on case screen",done:true},{id:uid("st"),text:"Regression pack with Priya",done:false}];
+  iss("UND-1181").comments=[{id:uid("c"),by:"balaji",at:dOff(-2),text:"@Tom Ellery Compliance wording still not back (UND-1186). If it slips past Thursday we demo without it and flag at sprint review."},
+    {id:uid("c"),by:"tom",at:dOff(-1),text:"Config is in UAT. One thing: DIPs issued before go-live keep the old rate, checked with Sarah."}];
+  iss("UND-1182").desc="Joint application, second applicant has overtime. Income gets rounded at applicant level and again at household level, so max loan comes out ~£4k low. Found by an underwriter, not by us.";
+  iss("UND-1182").links=[{type:"blocked by",key:"UND-1200"}];
+  iss("UND-1182").comments=[{id:uid("c"),by:"marcus",at:dOff(-1),text:"Blocked on test data — no joint case with overtime in UAT since the refresh wiped it. UND-1200 covers it, or Priya can hand-build one."}];
+  iss("UND-1184").desc="Carry-over from Sprint 41. Broker uploads a 12MB payslip scan, spinner stops, no error, document not there. Helpdesk got three calls about this last week.";
+  iss("UND-1184").comments=[{id:uid("c"),by:"priya",at:dOff(-1),text:"Reproduced. Upload handler swallows the size error. Fix is up, needs a second pair of eyes on the error message."}];
+  iss("UND-1189").desc="Valuation instructions still email the old panel address for two postcodes. Ops are forwarding them by hand.";
+  iss("UND-1189").comments=[{id:uid("c"),by:"balaji",at:dOff(-2),text:"Waiting on the panel team to confirm the new address in writing. Chased twice; will escalate at standup if nothing by tomorrow."}];
+  iss("UND-1188").comments=[{id:uid("c"),by:"sarah",at:dOff(-1),text:"Compliance asked for this after the audit sample. Export can wait, on-screen history is the must-have."}];
+  ["UND-1181","UND-1182","UND-1184","UND-1186","UND-1188","UND-1190"].forEach(function(k){iss(k).fixVersion="v4.2"});
+  iss("UND-1192").fixVersion="v4.3";iss("UND-1187").fixVersion="v4.3";
+  iss("UND-1183").fixVersion="v4.1";iss("UND-1185").fixVersion="v4.1";
   return {
-    version:2,theme:null,currentUserId:"balaji",currentProject:"PLAT",statuses:STATUSES.slice(),events:[],recent:[],savedViews:[],
+    version:3,theme:null,currentUserId:"balaji",currentProject:"UND",statuses:STATUSES.slice(),events:[],recent:[],savedViews:[],
     people:people,
-    projects:[{key:"PLAT",name:"Platform Core",desc:"Core platform, auth, telemetry and design system.",archived:false,lead:"balaji"}],
+    projects:[{key:"UND",name:"Underwriting",desc:"Mortgage underwriting squad: affordability, case intake, documents and the broker portal.",archived:false,lead:"balaji"}],
     sprints:sprints,issues:issues,
     pages:[
-      {id:uid("pg"),title:"Sprint 42 planning notes",updated:dOff(-4),by:"balaji",body:"# Sprint 42 planning\n\nGoal: **passwordless login** plus alerting the team can trust.\n\n## Decisions\n- Email links expire in 15 minutes\n- Alert dedupe ships behind a flag\n- Capacity: 41 points after leave\n\n## Risks\n- Safari session bug may pull Elena in"},
-      {id:uid("pg"),title:"Definition of Ready & Done",updated:dOff(-12),by:"balaji",body:"# Definition of Ready\n\n- Clear user outcome\n- Acceptance criteria written\n- Dependencies named\n\n# Definition of Done\n\n- Reviewed and merged\n- Tests passing\n- Release notes updated"},
-      {id:uid("pg"),title:"Incident runbook: auth outage",updated:dOff(-20),by:"elena",body:"# Auth outage runbook\n\n1. Check token service health\n2. Fail over to read-only sessions\n3. Post status update every 30 minutes\n\nEscalate to **Elena** for token signing issues."}
+      {id:uid("pg"),title:"Sprint 42 planning notes",updated:dOff(-4),by:"balaji",body:"# Sprint 42 planning\n\nGoal: **stress-rate change signed off in UAT**.\n\n## Capacity\n- Priya on leave Friday, so QA is thin at the end\n- UND-1184 carried over from Sprint 41, counted in the 40 points\n- Tom has release duty Wednesday\n\n## Risks\n- UAT refresh Thursday may wipe test cases again\n- Compliance wording (UND-1186) still outstanding"},
+      {id:uid("pg"),title:"Definition of Ready & Done",updated:dOff(-12),by:"balaji",body:"# Ready\n\n- Acceptance criteria written, policy wording checked with Sarah\n- Test data named — if UAT does not have it, that is a task, not a surprise\n- Dependencies said out loud in planning\n\n# Done\n\n- Reviewed, merged, in UAT\n- Priya has tested it, or it is marked untested and we say so at review\n- Ops and broker helpdesk told if behaviour changes"},
+      {id:uid("pg"),title:"Release night checklist",updated:dOff(-20),by:"tom",body:"# Release night\n\n1. Code freeze 4pm, CAB approval in hand before that\n2. Balaji is decision owner for rollback\n3. Smoke test: DIP, document upload, case status change\n4. Message broker helpdesk when live, and again if we roll back\n\nLast release we forgot step 4. Do not forget step 4."}
     ],
-    retro:{went:[{id:uid("r"),text:"Standup walk kept blockers visible",votes:2}],improve:[{id:uid("r"),text:"Flaky CI ate half a day",votes:1}],actions:[{id:uid("r"),text:"Priya to quarantine flaky checkout spec",votes:0}]},
+    retro:{went:[{id:uid("r"),text:"Blockers raised the same day, not saved for standup",votes:2}],
+      improve:[{id:uid("r"),text:"UAT refresh wiped test cases twice in one sprint",votes:3},{id:uid("r"),text:"Sprint 41 carry-over was obvious by day 8 and nobody said it",votes:2}],
+      actions:[{id:uid("r"),text:"Balaji to agree a UAT refresh window with the env team",votes:0},{id:uid("r"),text:"Priya: joint-applicant test data pack (UND-1200)",votes:0}]},
     requests:[
-      {id:"REQ-101",title:"Cannot reset password for finance team",requester:"Finance ops",status:"Open",priority:"High",assignee:"elena",createdHrs:30,slaHrs:24,desc:"Three finance users locked out after policy change."},
-      {id:"REQ-102",title:"New starter laptop + accounts",requester:"People team",status:"In Progress",priority:"Medium",assignee:"marcus",createdHrs:10,slaHrs:48,desc:"Starter joining Monday, needs workspace access."},
-      {id:"REQ-103",title:"Export audit log for compliance",requester:"Compliance",status:"Open",priority:"High",assignee:"balaji",createdHrs:5,slaHrs:24,desc:"Quarterly audit export requested."},
-      {id:"REQ-104",title:"Board loads slowly for large projects",requester:"Support",status:"In Progress",priority:"Medium",assignee:"priya",createdHrs:50,slaHrs:72,desc:"Customer with 2,000 issues reports slow board."},
-      {id:"REQ-105",title:"Password policy question",requester:"HR",status:"Resolved",priority:"Low",assignee:"balaji",createdHrs:96,slaHrs:48,desc:"Answered and closed."}
+      {id:"REQ-101",title:"Broker cannot upload payslips, no error shown",requester:"Broker helpdesk",status:"Open",priority:"High",assignee:"priya",createdHrs:30,slaHrs:24,desc:"Third call this week. Same as UND-1184, broker is waiting on an answer."},
+      {id:"REQ-102",title:"New underwriter needs case system access",requester:"Ops manager",status:"In Progress",priority:"Medium",assignee:"marcus",createdHrs:10,slaHrs:48,desc:"Starts Monday, needs underwriting queue access only, not admin."},
+      {id:"REQ-103",title:"Audit sample: 25 declined cases, last quarter",requester:"Compliance",status:"Open",priority:"High",assignee:"balaji",createdHrs:5,slaHrs:24,desc:"Needs decline reasons and who made the decision. UND-1188 would make this easier."},
+      {id:"REQ-104",title:"Case search slow since Monday",requester:"Underwriting team lead",status:"In Progress",priority:"Medium",assignee:"priya",createdHrs:50,slaHrs:72,desc:"Worst around 9am when brokers log in. Might be the Friday timeout thing (UND-1196) spreading."},
+      {id:"REQ-105",title:"DIP expiry date question from a broker",requester:"Broker helpdesk",status:"Resolved",priority:"Low",assignee:"balaji",createdHrs:96,slaHrs:48,desc:"Answered: DIP valid 90 days, re-run needed after that."}
     ],
     releases:[
-      {id:uid("rel"),name:"v2.4 — Passwordless & reporting",version:"v2.4",date:dOff(9),status:"Unreleased",issueKeys:["PLAT-401","PLAT-403","PLAT-404","PLAT-405","PLAT-408","PLAT-410"]},
-      {id:uid("rel"),name:"v2.5 — Security hardening",version:"v2.5",date:dOff(23),status:"Unreleased",issueKeys:["PLAT-412","PLAT-407"]},
-      {id:uid("rel"),name:"v2.3 — Design tokens",version:"v2.3",date:dOff(-5),status:"Released",issueKeys:["PLAT-403","PLAT-410"]}
+      {id:uid("rel"),name:"v4.2 — Stress-rate change",version:"v4.2",date:dOff(9),status:"Unreleased",issueKeys:["UND-1181","UND-1182","UND-1184","UND-1186","UND-1188","UND-1190"]},
+      {id:uid("rel"),name:"v4.3 — Rate switch groundwork",version:"v4.3",date:dOff(23),status:"Unreleased",issueKeys:["UND-1192","UND-1187"]},
+      {id:uid("rel"),name:"v4.1 — Broker case search",version:"v4.1",date:dOff(-5),status:"Released",issueKeys:["UND-1183","UND-1185"]}
     ],
-    manualPRs:[],starred:["PLAT-401","PLAT-408"],savedFilters:[{name:"My open work",jql:'assignee = currentUser() AND status != Done'}],
+    manualPRs:[],starred:["UND-1181","UND-1188"],savedFilters:[{name:"My open work",jql:'assignee = currentUser() AND status != Done'}],
     readNotifs:[],wip:{"To Do":8,"In Progress":5,"In Review":4,"Done":99},
     audit:[
-      {at:dOff(-1),by:"balaji",text:"Moved PLAT-408 to In Review"},
-      {at:dOff(-1),by:"priya",text:"Commented on PLAT-408"},
-      {at:dOff(-2),by:"elena",text:"Created PLAT-401 subtasks"},
-      {at:dOff(-4),by:"balaji",text:"Started Sprint 42 with 10 issues"}
+      {at:dOff(-1),by:"priya",text:"Moved UND-1184 to In Review"},
+      {at:dOff(-1),by:"marcus",text:"Flagged UND-1182 blocked on UAT test data"},
+      {at:dOff(-2),by:"balaji",text:"Chased panel team on UND-1189"},
+      {at:dOff(-4),by:"balaji",text:"Started Sprint 42, 10 issues, 40 points"}
     ],
-    settings:{boardName:"Platform Core board"}
+    settings:{boardName:"Underwriting board"}
   };
 }
 var S;
@@ -614,7 +620,7 @@ function migrate(data){
   data.issues.forEach(function(i,idx){if(i.order===undefined)i.order=idx;i.subtasks=i.subtasks||[];i.comments=i.comments||[];i.links=i.links||[];i.labels=i.labels||[];i.history=i.history||[]});
   data.requests.forEach(function(r){if(!r.createdAt)r.createdAt=Date.now()-(r.createdHrs||0)*36e5});
   ["went","improve","actions"].forEach(function(c){(data.retro[c]||[]).forEach(function(card){if(card.votes===undefined)card.votes=0})});
-  data.version=2;
+  data.version=3;
   return data;
 }
 try{var saved=localStorage.getItem(LS_KEY);S=saved?migrate(JSON.parse(saved)):seed();}catch(e){S=seed()}
@@ -741,7 +747,7 @@ function renderShell(route){
   html+='<label class="small muted" for="profileSwitch" style="display:block;margin-top:8px">Switch local profile</label><select id="profileSwitch" aria-label="Switch local profile">';
   S.people.filter(function(pp){return pp.active!==false}).forEach(function(pp){html+='<option value="'+pp.id+'"'+(pp.id===S.currentUserId?" selected":"")+">"+esc(pp.name)+" ("+esc(pp.role)+")</option>"});
   html+='</select><button class="btn ghost small" style="width:100%;margin-top:8px" data-action="new-profile">+ New local profile</button>';
-  html+='<p class="demo-note">Demo workspace — profiles are local, no account or password. Data is stored in your browser. Real multi-org use needs real authentication.</p></div>';
+  html+='<p class="demo-note">Demo workspace — data stays in this browser until accounts ship.</p></div>';
   document.getElementById("sidebar").innerHTML=html;
   var titles={summary:"Summary",timeline:"Timeline",backlog:"Backlog",board:"Board",issues:"Issues",jql:"Search", "your-work":"Your work",standup:"Standup",code:"Code & deployments",releases:"Releases",reports:"Reports",pages:"Pages",service:"Service Desk",projects:"Projects",notifications:"Notifications",admin:"Admin & roles",settings:"Project settings"};
   var dark=document.documentElement.getAttribute("data-theme")==="dark";
@@ -778,17 +784,17 @@ function vSummary(){
   var completed=S.sprints.filter(function(s){return s.state==="completed"});
   var avgVel=completed.length?Math.round(completed.reduce(function(s,x){return s+x.completed},0)/completed.length):0;
   var pct=sprintIss.length?Math.round(pts(done)/Math.max(1,pts(sprintIss))*100):0;
-  var html=head(curProject().name+" — Summary","Everything below is counted live from the same issue data the board uses. No separate reporting numbers.",
+  var html=head(curProject().name+" — Summary","Sprint progress, blockers, and who is carrying what.",
     '<a class="btn ghost" href="#/reports" style="display:inline-flex;align-items:center">Reports</a><a class="btn" href="#/board" style="display:inline-flex;align-items:center">Open board</a>');
   html+='<div class="grid g4">'
     +'<a class="card kpi kpi-link" href="#/board"><span>'+(act?esc(act.name):"No active sprint")+' progress →</span><b>'+pct+'%</b><div class="progress" style="margin:8px 0"><i style="width:'+pct+'%"></i></div><div class="sub">'+pts(done)+" of "+pts(sprintIss)+" points done · "+done.length+"/"+sprintIss.length+" issues"+(act?" · ends "+fmtDate(act.end):"")+"</div></a>"
     +'<a class="card kpi kpi-link" href="#/your-work"><span>Assigned to you →</span><b>'+mine.length+'</b><div class="sub">'+esc(me().name)+" · "+pts(mine)+' open points</div></a>'
     +'<button class="card kpi kpi-link" data-action="filter-issues" data-blocked="1" style="text-align:left;font:inherit"><span>Blocked →</span><b>'+blocked.length+'</b><div class="sub">'+(blocked.length?blocked.map(function(i){return i.key}).join(", "):"Nothing blocked right now")+'</div></button>'
     +'<a class="card kpi kpi-link" href="#/reports"><span>Velocity (completed sprints)</span><b>'+avgVel+' pts</b><div class="sub">Average completed across '+completed.length+" finished sprints ("+completed.map(function(s){return s.name.replace("Sprint ","S")}).join(", ")+")</div></a></div>";
-  html+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Needs attention</h3>';
+  html+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Blocked and highest priority</h3>';
   var attn=blocked.concat(iss.filter(function(i){return i.priority==="Highest"&&i.status!=="Done"&&!i.blocked}));
-  html+=attn.length?attn.map(function(i){return issueRowHTML(i)}).join(""):'<div class="empty"><b>All clear</b>No blockers or highest-priority open issues.</div>';
-  html+='</div><div class="card"><h3>Status snapshot</h3>';
+  html+=attn.length?attn.map(function(i){return issueRowHTML(i)}).join(""):'<div class="empty"><b>Nothing blocked</b>No blockers and nothing Highest priority open. <a href="#/board">Check the board</a> before standup.</div>';
+  html+='</div><div class="card"><h3>Issues by status</h3>';
   STATUSES.forEach(function(st){var n=iss.filter(function(i){return i.status===st}).length;var pc=iss.length?Math.round(n/iss.length*100):0;
     html+='<button class="status-row" data-action="filter-issues" data-status="'+esc(st)+'" title="Show '+esc(st)+' issues"><span class="dot" style="background:'+STATUS_COLOR[st]+'"></span><span style="flex:1;font-weight:600">'+st+'</span><span class="muted">'+n+" issues</span><b>"+pc+"%</b><span aria-hidden=\"true\">›</span></button>"});
   html+='<h3 style="margin-top:18px">Recent activity</h3>'+S.audit.slice(0,6).map(function(a){return'<div class="hist"><b style="color:var(--ink)">'+esc(personName(a.by))+"</b> "+esc(a.text)+' <span class="muted">· '+fmtShort(a.at)+"</span></div>"}).join("");
@@ -807,7 +813,7 @@ function vTimeline(){
   else if(timelineState.zoom==="quarter"){min=dOff(-45);max=dOff(45)}
   var span=(new Date(max)-new Date(min))/864e5||1;
   function pos(iso){return Math.max(0,Math.min(100,(new Date(iso)-new Date(min))/864e5/span*100))}
-  var html=head("Timeline","Epics and sprints on one axis. The red line is today, "+fmtDate(todayISO())+" — computed, never hardcoded. Click an epic to see its issues.");
+  var html=head("Timeline","Sprints and epics. The red line is today, "+fmtDate(todayISO())+". Click an epic to see its issues.");
   html+='<div class="toolbar" role="group" aria-label="Timeline zoom">'+[["month","Month"],["quarter","Quarter"],["all","All sprints"]].map(function(z){return'<button class="preset" data-action="tl-zoom" data-z="'+z[0]+'"'+(timelineState.zoom===z[0]?' style="border-color:var(--accent);color:var(--accent)"':"")+">"+z[1]+"</button>"}).join("")
     +'<span class="spacer"><label class="small muted">Epic <select id="tlEpic" aria-label="Filter timeline by epic"><option value="">All epics</option>'+EPICS.map(function(ep){return'<option'+(timelineState.epic===ep?" selected":"")+">"+ep+"</option>"}).join("")+"</select></label></span></div>";
   html+='<div class="card" style="padding-top:26px"><h3>Sprints</h3>';
@@ -840,7 +846,7 @@ function sprintOptions(sel,includeBacklog){
 }
 function vBacklog(){
   var iss=projIssues();
-  var html=head("Backlog","Move issues between sprints with the menu on each row. Completing a sprint rolls unfinished work forward — nothing disappears.",
+  var html=head("Backlog","Move issues between sprints from the row menu. Completing a sprint rolls unfinished work into the next one.",
     '<button class="btn ghost" data-action="create-sprint">+ New sprint</button><button class="btn" data-action="create-issue">+ Create issue</button>');
   var ordered=S.sprints.filter(function(s){return s.state!=="completed"}).sort(function(a,b){return a.start<b.start?-1:1});
   ordered.forEach(function(s){
@@ -859,7 +865,7 @@ function vBacklog(){
   var backlog=iss.filter(function(i){return !i.sprint});
   html+='<section class="sprint-block card" data-drop-sprint=""><div class="sprint-head"><h3>Backlog</h3><span class="muted small">'+backlog.length+" issues · "+backlog.reduce(function(x,i){return x+i.points},0)+" pts</span></div>";
   html+=backlog.length?backlog.map(function(i){return issueRowHTML(i,'<label class="small muted">Pts <input type="number" min="0" max="40" value="'+i.points+'" data-points-for="'+i.key+'" aria-label="Points for '+i.key+'" style="width:58px;min-height:36px;padding:5px 7px"></label><label class="small muted">Move to <select data-move-issue="'+i.key+'" aria-label="Move '+i.key+' to sprint">'+sprintOptions(i.sprint,true)+"</select></label>")}).join("")
-    :'<div class="empty"><b>Backlog is empty</b>Everything is planned into a sprint.</div>';
+    :'<div class="empty"><b>Backlog is empty</b>Everything is planned into a sprint. Create an issue if something is missing.</div>';
   html+="</section>";
   var completed=S.sprints.filter(function(s){return s.state==="completed"});
   html+='<p class="small muted">Tip: drag any issue row onto a sprint block, edit points inline, or use the Move menu.</p><div class="card"><h3>Completed sprints</h3>'+completed.map(function(s){return'<div class="hist"><b style="color:var(--ink)">'+esc(s.name)+"</b> · "+esc(s.goal)+" · "+s.completed+"/"+s.committed+" pts · "+fmtShort(s.start)+" → "+fmtShort(s.end)+"</div>"}).join("")+"</div>";
@@ -916,7 +922,7 @@ function boardColumns(list){
       +' <span class="'+(over?"wip-over":"muted")+'">'+col.length+(wip<99?" / "+wip:"")+"</span>"
       +'<span class="wip"><label class="small muted">WIP <input type="number" min="1" max="99" value="'+(wip>=99?"":wip)+'" placeholder="—" data-wip="'+esc(st)+'" aria-label="WIP limit for '+esc(st)+'"></label></span></div>'
       +(over?'<div class="error-box" style="margin:0 0 10px">Over WIP limit — finish work before starting more.</div>':"")
-      +(col.length?col.map(boardCard).join(""):'<div class="empty" style="padding:18px 8px">No issues</div>')
+      +(col.length?col.map(boardCard).join(""):'<div class="empty" style="padding:18px 8px">'+esc({"To Do":"Nothing queued. Pull from the backlog.","In Progress":"Nothing started. Check WIP before pulling more.","In Review":"Nothing in review. Move a card here when it is ready for QA.","Done":"Nothing done yet this sprint."}[st]||"No issues here.")+'</div>')
       +'<form class="quickadd" data-quickadd="'+esc(st)+'"><input type="text" placeholder="+ Add to '+esc(st)+'…" aria-label="Quick add issue to '+esc(st)+'" required><button class="btn ghost small" type="submit">Add</button></form>'
       +"</section>";
   }).join("")+"</div>";
@@ -1044,7 +1050,7 @@ function vIssues(){
   if(issueFilter.epic)list=list.filter(function(i){return i.epic===issueFilter.epic});
   if(issueFilter.blockedOnly)list=list.filter(function(i){return i.blocked&&i.status!=="Done"});
   list=sortIssues(list);
-  var html=head("Issues",projIssues().length+" issues in "+esc(curProject().name)+". Click any summary to open it — the URL deep-links straight to that issue.",
+  var html=head("Issues",projIssues().length+" issues in "+esc(curProject().name)+".",
     '<a class="btn ghost" href="#/jql" style="display:inline-flex;align-items:center">JQL search</a><button class="btn" data-action="create-issue">+ Create issue</button>');
   html+='<div class="toolbar"><input type="search" id="issQ" placeholder="Search key, title, label…" value="'+esc(issueFilter.q)+'" aria-label="Search issues" style="min-width:210px">'
     +'<select id="issStatus" aria-label="Filter by status"><option value="">All statuses</option>'+STATUSES.map(function(s){return'<option'+(issueFilter.status===s?" selected":"")+">"+s+"</option>"}).join("")+"</select>"
@@ -1146,24 +1152,24 @@ var JQL_PRESETS=[
  ["Blocked now","blocked = true"],
  ["High priority open","priority IN (Highest, High) AND status != Done"],
  ["Active sprint","sprint = "+'"Sprint 42"'],
- ["Auth epic",'epic = Auth AND status != Done'],
+ ["Affordability epic",'epic = Affordability AND status != Done'],
  ["Bugs","type = Bug"],
  ["Large stories","points >= 8"]
 ];
 function vJQL(){
-  var html=head("Search with JQL","A small, honest query language over this project's issues. Syntax errors are explained, and zero results say why that can happen.");
+  var html=head("Search with JQL","Query this project's issues. Fields: status, assignee, priority, type, epic, points, sprint, label, blocked.");
   html+='<div class="card"><form id="jqlForm"><div class="jql-bar"><input type="text" id="jqlInput" value="'+esc(jqlState.query)+'" aria-label="JQL query" spellcheck="false" placeholder=\'status = "In Progress" AND assignee = currentUser()\'><button class="btn" type="submit">Search</button>'
     +'<button class="btn ghost" type="button" data-action="save-filter">Save filter</button></div></form>';
   html+='<div class="preset-row">'+JQL_PRESETS.map(function(p){return'<button class="preset" data-action="jql-preset" data-q="'+esc(p[1])+'">'+esc(p[0])+"</button>"}).join("")+"</div>";
-  if(S.savedFilters.length)html+='<div class="small muted">Saved filters (stored locally): '+S.savedFilters.map(function(f){return'<button class="preset" data-action="jql-preset" data-q="'+esc(f.jql)+'">'+esc(f.name)+"</button>"}).join(" ")+"</div>";
+  if(S.savedFilters.length)html+='<div class="small muted">Saved filters: '+S.savedFilters.map(function(f){return'<button class="preset" data-action="jql-preset" data-q="'+esc(f.jql)+'">'+esc(f.name)+"</button>"}).join(" ")+"</div>";
   html+='<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center">Syntax help</summary><div class="small" style="margin-top:8px">'
     +'<p>Fields: <code class="mono">project, status, assignee, priority, type, epic, sprint, label, points, summary, blocked</code></p>'
     +'<p>Operators: <code class="mono">= != &gt;= &lt;= &gt; &lt; ~ IN (…) NOT IN (…)</code> · Combine with <code class="mono">AND</code> / <code class="mono">OR</code></p>'
-    +'<p>Examples: <code class="mono">assignee = currentUser() AND status != Done</code> · <code class="mono">summary ~ login</code> · <code class="mono">sprint = Backlog</code> · <code class="mono">label = security</code></p></div></details></div>';
+    +'<p>Examples: <code class="mono">assignee = currentUser() AND status != Done</code> · <code class="mono">summary ~ broker</code> · <code class="mono">sprint = Backlog</code> · <code class="mono">label = uat</code></p></div></details></div>';
   if(jqlState.error)html+='<div class="error-box" role="alert">Query error: '+esc(jqlState.error)+"</div>";
   else if(jqlState.ran){
     html+='<div class="ok-box" aria-live="polite">'+jqlState.result.length+" issue"+(jqlState.result.length===1?"":"s")+" match: <span class=\"mono\">"+esc(jqlState.query)+"</span></div>";
-    if(!jqlState.result.length)html+='<div class="notice">Zero results is a valid answer — no issue in '+esc(curProject().name)+" satisfies every condition. Loosen a condition (for example remove a status filter) and search again.</div>";
+    if(!jqlState.result.length)html+='<div class="notice">No issue in '+esc(curProject().name)+" matches every condition. Drop one condition — the status filter, say — and search again.</div>";
     html+=issuesTable(jqlState.result);
   }
   return html;
@@ -1181,7 +1187,7 @@ function vYourWork(){
   var mine=iss.filter(function(i){return i.assignee===S.currentUserId&&i.status!=="Done"});
   var blocked=mine.filter(function(i){return i.blocked});
   var starred=iss.filter(function(i){return S.starred.indexOf(i.key)>-1});
-  var html=head("Your work","Signed in locally as "+esc(m.name)+" ("+esc(m.role)+"). “Assigned to you” means exactly that — counted from issue assignees.",
+  var html=head("Your work","Open work assigned to "+esc(m.name)+" ("+esc(m.role)+"), plus anything you starred.",
     '<button class="btn" data-action="create-issue">+ Create issue</button>');
   html+='<div class="grid g3"><div class="card kpi"><span>Assigned to you (open)</span><b>'+mine.length+'</b><div class="sub">'+mine.reduce(function(s,i){return s+i.points},0)+' points</div></div>'
     +'<div class="card kpi"><span>Your blocked issues</span><b>'+blocked.length+'</b><div class="sub">'+(blocked.length?blocked.map(function(i){return i.key}).join(", "):"None")+'</div></div>'
@@ -1303,7 +1309,7 @@ function modalWrap(inner){document.getElementById("layer").innerHTML='<div class
 function openCreateIssue(){
   if(!canEdit()){toast("Your local role ("+me().role+") cannot create issues");return}
   var act=activeSprint();
-  modalWrap('<h3>Create issue</h3><p class="muted small">In '+esc(curProject().name)+" ("+esc(curProject().key)+"). Assignee, component and fix version come from real workspace data.</p>"
+  modalWrap('<h3>Create issue</h3><p class="muted small">In '+esc(curProject().name)+" ("+esc(curProject().key)+").</p>"
    +'<form id="createForm" style="margin-top:12px"><div class="form-grid">'
    +'<div class="field full"><label for="cTitle">Summary</label><input type="text" id="cTitle" required placeholder="What outcome is needed?" autofocus></div>'
    +'<div class="field full"><label for="cDesc">Description</label><textarea id="cDesc" rows="3" placeholder="Context and acceptance criteria…"></textarea></div>'
@@ -1387,7 +1393,7 @@ function openPalette(){
     if(sel>=current.length)sel=Math.max(0,current.length-1);
     var kindIcon={Page:"summary",Action:"zap",Issue:"issues",Doc:"doc",Recent:"clock",Project:"projects",Profile:"user"};
     list.innerHTML=current.length?current.map(function(it,idx){return'<button class="palette-item'+(idx===sel?" sel":"")+'" data-pal="'+idx+'">'+icon(it.icon||kindIcon[it.kind]||"issues")+'<span>'+esc(it.label)+'</span><span class="kind">'+esc(it.kind)+"</span></button>"}).join("")
-      :'<div class="empty"><b>No matches</b>Try an issue key like PLAT-401.</div>';
+      :'<div class="empty"><b>No matches</b>Try an issue key like UND-1181, a name, or a page title.</div>';
     list.querySelectorAll("[data-pal]").forEach(function(b){b.onclick=function(){choose(current[parseInt(b.getAttribute("data-pal"),10)])}});
   }
   function choose(it){if(!it)return;closeLayer();
@@ -1419,19 +1425,19 @@ function toggleTheme(){
   S.theme=cur==="dark"?"light":"dark";save();applyTheme();render();
 }
 
-/* ---------- Code & deployments (honest) ---------- */
+/* ---------- Code & deployments ---------- */
 function vCode(){
-  var html=head("Code & deployments","No fake integrations. When GitHub is connected in a real deployment, pull requests, CI and environments would appear here from that connection.");
-  html+='<div class="card empty" style="padding:40px 20px"><b>GitHub not connected</b>This demo workspace has no GitHub connection, so Apex shows no pull requests, builds or environments rather than inventing them.<br><br>'
-    +'<span class="small">To connect in production: install the Apex GitHub App on your org, pick repositories, and map branches to issues by key (for example <span class="mono">feature/PLAT-401-login</span>).</span></div>';
-  html+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Link a pull request manually</h3><p class="muted small">Manual links are stored locally and labelled as manual on the issue.</p>'
+  var html=head("Code & deployments","Pull requests and deployments for this project.");
+  html+='<div class="card empty" style="padding:40px 20px"><b>GitHub not connected</b>GitHub is not connected in this demo, so there are no pull requests or builds to show. Link a PR by hand below and it will appear on the issue.<br><br>'
+    +'<span class="small">When accounts ship, connecting GitHub will map branches to issues by key (for example <span class="mono">feature/UND-1181-stress-rate</span>).</span></div>';
+  html+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Link a pull request manually</h3><p class="muted small">Manual links are labelled as manual on the issue.</p>'
     +'<form id="prForm"><div class="form-grid"><div class="field full"><label for="prIssue">Issue</label><select id="prIssue">'+projIssues().map(function(i){return'<option value="'+i.key+'">'+i.key+" — "+esc(i.title.slice(0,44))+"</option>"}).join("")+"</select></div>"
     +'<div class="field full"><label for="prTitle">Pull request title</label><input type="text" id="prTitle" required placeholder="PR #123 — short title"></div>'
     +'<div class="field full"><label for="prUrl">URL</label><input type="url" id="prUrl" required placeholder="https://github.com/org/repo/pull/123"></div></div>'
     +'<div class="modal-actions"><button class="btn" type="submit">Link PR</button></div></form></div>';
   html+='<div class="card"><h3>Manually linked pull requests ('+S.manualPRs.length+")</h3>";
   html+=S.manualPRs.length?S.manualPRs.map(function(p){return'<div class="issue-row"><span class="issue-key">'+p.issue+'</span><span class="grow"><a href="'+esc(p.url)+'" target="_blank" rel="noopener">'+esc(p.title)+'</a><div class="small muted">Linked manually · '+fmtShort(p.at)+'</div></span><button class="btn ghost small" data-action="unlink-pr" data-id="'+p.id+'">Remove</button></div>'}).join("")
-    :'<div class="empty"><b>None linked yet</b>Use the form to attach a real PR to an issue.</div>';
+    :'<div class="empty"><b>None linked yet</b>Link one with the form and it shows on the issue.</div>';
   html+="</div></div>";
   return html;
 }
@@ -1455,11 +1461,11 @@ function cabNotes(r){
    +"## Summary\nRelease "+r.version+" targeting "+fmtDate(r.date)+". "+p.done.length+" of "+p.list.length+" linked issues are Done.\n\n"
    +"## Included changes\n"+(p.list.map(function(i){return "- "+i.key+" "+i.title+" ("+i.status+", "+personName(i.assignee)+")"}).join("\n")||"- [fill: no issues linked yet]")
    +"\n\n## Risk & impact\n- User impact: [fill]\n- Downtime expected: [fill: none / window]\n- Data migration: [fill]\n\n"
-   +"## Rollback plan\n- Rollback trigger: [fill]\n- Rollback steps: [fill — Apex does not invent these]\n- Decision owner: [fill]\n\n"
+   +"## Rollback plan\n- Rollback trigger: [fill]\n- Rollback steps: [fill]\n- Decision owner: [fill]\n\n"
    +"## Verification\n- Smoke tests: [fill]\n- Monitoring dashboards: [fill]\n";
 }
 function vReleases(){
-  var html=head("Releases","Progress is counted from linked issues only — a release can never claim more done work than its issues contain.",
+  var html=head("Releases","Progress counts linked issues. Link an issue by setting its fix version.",
     '<button class="btn" data-action="create-release">+ New release</button>');
   S.releases.forEach(function(r){
     var p=releaseProgress(r);
@@ -1494,7 +1500,7 @@ function vReports(){
   var act=S.sprints.filter(function(x){return x.id===reportState.sprintId})[0]||activeSprint();
   var completed=S.sprints.filter(function(s){return s.state==="completed"});
   var maxV=Math.max.apply(null,completed.map(function(s){return Math.max(s.committed,s.completed)}).concat([10]));
-  var html=head("Reports","Derived from sprint history and live issue status. Every chart has a data table — no chart-only numbers.",
+  var html=head("Reports","Burndown, velocity and workload, from sprint history and issue status.",
     '<label class="small muted">Burndown sprint <select id="reportSprint" aria-label="Burndown sprint">'
     +S.sprints.filter(function(x){return x.state!=="completed"}).map(function(x){return'<option value="'+x.id+'"'+(act&&act.id===x.id?" selected":"")+">"+esc(x.name)+" ("+x.state+")</option>"}).join("")
     +'</select></label><button class="btn ghost" data-action="export-csv">Export issues CSV</button>');
@@ -1532,7 +1538,7 @@ function vReports(){
       +'<polyline points="'+ptsIdeal.join(" ")+'" fill="none" stroke="var(--muted)" stroke-dasharray="5 4" stroke-width="2"></polyline>'
       +'<polyline points="'+ptsActual.join(" ")+'" fill="none" stroke="var(--accent)" stroke-width="3"></polyline>'
       +'<text x="40" y="14">'+total+' pts</text><text x="380" y="165">'+fmtShort(act.end)+'</text><text x="40" y="165">'+fmtShort(act.start)+"</text></svg></div>"
-      +'<p class="small muted">Day '+(elapsed+1)+" of "+(days+1)+" · <b>"+remaining+" pts remaining</b> of "+total+" · "+donePts+" pts done. Actual line uses each issue's real Done date.</p>"
+      +'<p class="small muted">Day '+(elapsed+1)+" of "+(days+1)+" · <b>"+remaining+" pts remaining</b> of "+total+" · "+donePts+" pts done. The actual line uses each issue's Done date.</p>"
       +'<table><thead><tr><th>Scope</th><th>Points</th></tr></thead><tbody><tr><td>Total committed</td><td>'+total+'</td></tr><tr><td>Done</td><td>'+donePts+'</td></tr><tr><td>Remaining</td><td>'+remaining+"</td></tr></tbody></table>";
   }else html+='<div class="empty"><b>No active sprint</b>Start a sprint to see its burndown.</div>';
   html+="</div></div>";
@@ -1550,7 +1556,7 @@ function vReports(){
   // Workload by assignee (derived, clickable)
   var openIss=iss.filter(function(i){return i.status!=="Done"});
   var maxLoad=Math.max.apply(null,S.people.map(function(pp){return openIss.filter(function(i){return i.assignee===pp.id}).reduce(function(a,i){return a+i.points},0)}).concat([1]));
-  html+='<div class="card" style="margin-top:14px"><h3>Open workload by assignee</h3><p class="small muted">Open points per person, counted live. Click a person to filter their issues.</p>';
+  html+='<div class="card" style="margin-top:14px"><h3>Open workload by assignee</h3><p class="small muted">Open points per person. Click a person to filter their issues.</p>';
   S.people.forEach(function(pp){
     var mine=openIss.filter(function(i){return i.assignee===pp.id});
     var pts=mine.reduce(function(a,i){return a+i.points},0);
@@ -1586,7 +1592,7 @@ function mdLite(src){
   return out;
 }
 function vPages(){
-  var html=head("Pages","Team docs in markdown-lite: # headings, - lists, **bold**, `code`. Edits save locally with a version timestamp.",
+  var html=head("Pages","Team notes in markdown-lite: # headings, - lists, **bold**, `code`.",
     '<button class="btn" data-action="create-page">+ New page</button>');
   html+='<div class="toolbar"><input type="search" id="pageQ" placeholder="Search pages…" value="'+esc(pageState.q)+'" aria-label="Search pages" style="min-width:220px"></div>';
   var list=S.pages.filter(function(p){return !pageState.q||(p.title+" "+p.body).toLowerCase().indexOf(pageState.q.toLowerCase())>-1});
@@ -1660,11 +1666,11 @@ function slaChip(r){
 function vService(){
   var open=S.requests.filter(function(r){return r.status!=="Resolved"});
   var list=svcState.filter==="open"?open:S.requests;
-  var html=head("Service Desk","The open queue excludes resolved requests. SLA countdowns are computed from each request's age against its target.",
+  var html=head("Service Desk","Open requests and their SLA countdowns. Resolved requests leave the queue.",
     '<button class="btn" data-action="create-request">+ New request</button>');
   html+='<div class="grid g3"><div class="card kpi"><span>Open requests</span><b>'+open.length+'</b><div class="sub">Resolved excluded</div></div>'
     +'<div class="card kpi"><span>SLA breached</span><b>'+open.filter(function(r){return reqAgeHrs(r)>r.slaHrs}).length+'</b><div class="sub">Needs attention first</div></div>'
-    +'<div class="card kpi"><span>Resolved (all time in demo)</span><b>'+S.requests.filter(function(r){return r.status==="Resolved"}).length+'</b><div class="sub">Shown only in “All”</div></div></div>';
+    +'<div class="card kpi"><span>Resolved</span><b>'+S.requests.filter(function(r){return r.status==="Resolved"}).length+'</b><div class="sub">Shown only in “All”</div></div></div>';
   html+='<div class="toolbar" style="margin-top:14px"><button class="preset" data-action="svc-filter" data-f="open"'+(svcState.filter==="open"?' style="border-color:var(--accent);color:var(--accent)"':"")+'>Open queue ('+open.length+')</button>'
     +'<button class="preset" data-action="svc-filter" data-f="all"'+(svcState.filter==="all"?' style="border-color:var(--accent);color:var(--accent)"':"")+">All requests ("+S.requests.length+")</button></div>";
   html+='<div class="card" style="padding:6px 10px;overflow-x:auto"><table class="responsive"><thead><tr><th>Request</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Age</th><th>SLA</th></tr></thead><tbody>'
@@ -1709,7 +1715,7 @@ function bindService(){
 /* ---------- Projects / Admin / Settings / Notifications ---------- */
 var projectState={q:""};
 function vProjects(){
-  var html=head("Projects","Switch projects or create a new local one. Each project keeps its own issues, counts and board scope.",
+  var html=head("Projects","Each project keeps its own issues, sprints and board.",
     '<button class="btn" data-action="create-project">+ New project</button>');
   html+='<div class="toolbar"><input type="search" id="projQ" placeholder="Search projects…" value="'+esc(projectState.q)+'" aria-label="Search projects" style="min-width:220px"></div>';
   var shown=S.projects.filter(function(p){return !projectState.q||(p.name+" "+p.key+" "+(p.desc||"")).toLowerCase().indexOf(projectState.q.toLowerCase())>-1});
@@ -1728,8 +1734,8 @@ function vProjects(){
   return html;
 }
 function vAdmin(){
-  if(!isAdmin())return head("Admin & roles","")+'<div class="card empty"><b>Admin profiles only</b>Your local role is '+esc(me().role)+". Switch to Balaji (Admin) in the sidebar to manage users. This is a local permission demo — real multi-org use needs real authentication.</div>";
-  var html=head("Admin & roles","Local workspace administration. Roles genuinely change what this UI allows (try switching to a Developer and deleting an issue) — but this is not a substitute for server-side auth.");
+  if(!isAdmin())return head("Admin & roles","")+'<div class="card empty"><b>Admin profiles only</b>Your local role is '+esc(me().role)+". Switch to Balaji (Admin) in the sidebar to manage users. Roles here are local only.</div>";
+  var html=head("Admin & roles","Local profiles and roles. Switching profile changes what you can do here; it isn't real authentication.");
   html+='<div class="card"><h3>Users ('+S.people.length+" · "+S.people.filter(function(x){return x.active!==false}).length+' active)</h3><div style="overflow-x:auto"><table class="responsive"><thead><tr><th>User</th><th>Title</th><th>Role</th><th>Open issues</th><th></th></tr></thead><tbody>'
     +S.people.map(function(p){var n=projIssues().filter(function(i){return i.assignee===p.id&&i.status!=="Done"}).length;
       return'<tr><td data-label="User"><span style="display:inline-flex;gap:8px;align-items:center">'+avatar(p.id)+"<span><b>"+esc(p.name)+'</b><div class="small muted">'+esc(p.email||"local profile")+"</div></span></span></td>"
@@ -1760,7 +1766,7 @@ function bindAdmin(){
 }
 function vSettings(){
   var p=curProject();
-  var html=head("Project settings","Settings for "+esc(p.name)+". Saves apply immediately to this browser workspace.");
+  var html=head("Project settings","Settings for "+esc(p.name)+". Changes save straight away.");
   html+='<div class="card"><form id="settingsForm"><div class="form-grid">'
     +'<div class="field"><label for="setName">Project name</label><input type="text" id="setName" value="'+esc(p.name)+'" required></div>'
     +'<div class="field"><label for="setBoard">Board name</label><input type="text" id="setBoard" value="'+esc(S.settings.boardName)+'"></div>'
@@ -1775,14 +1781,14 @@ function vSettings(){
       +'<button class="btn ghost small" type="submit">Rename</button>'
       +'<button class="btn ghost small" type="button" data-action="remove-status" data-idx="'+idx+'" '+(n||STATUSES.length<=2?"disabled title=\"Move its issues out first\"":"")+">Remove</button></form>"}).join("")
     +'<form id="addStatusForm" style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="newStatus" placeholder="New column, e.g. QA" aria-label="New workflow column" required style="flex:1;min-width:180px"><button class="btn" type="submit">Add column</button></form></div>';
-  html+='<div class="card" style="margin-top:14px"><h3>Workspace data</h3><p class="muted small">Export the whole local workspace as JSON, or import one back. Import replaces current local data (with undo from the toast).</p>'
+  html+='<div class="card" style="margin-top:14px"><h3>Workspace data</h3><p class="muted small">Export this workspace as JSON, or import one back. Import replaces the current data; the toast offers undo.</p>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-action="export-workspace">Export workspace JSON</button>'
     +'<label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer">Import workspace JSON<input type="file" id="importFile" accept="application/json,.json" style="display:none"></label></div></div>';
   html+='<div class="card" style="margin-top:14px"><h3>Archive</h3><p class="muted small">'+(p.archived?"This project is archived. It stays readable; unarchive to resume work.":"Archiving keeps all data readable and marks the project archived everywhere.")+"</p>"
     +'<button class="btn ghost" data-action="toggle-archive">'+(p.archived?"Unarchive project":"Archive project")+"</button></div>";
-  html+='<div class="card" style="margin-top:14px;border-color:var(--red)"><h3 style="color:var(--red)">Danger zone</h3><p class="muted small">Reset this demo workspace to its original seed data. Everything you created locally will be removed.</p>'
+  html+='<div class="card" style="margin-top:14px;border-color:var(--red)"><h3>Reset workspace</h3><p class="muted small">Reset this demo workspace to its starting data. Anything you added will be removed.</p>'
     +'<button class="btn danger" data-action="reset-demo">Reset demo data</button></div>';
-  html+='<div class="card" style="margin-top:14px"><h3>About this workspace</h3><p class="muted small" style="margin:0">Demo workspace — profiles are local with no account or password, and data is stored in your browser. GitHub is not connected. Suggestions in this demo are rule-based and labelled as such; there is no hidden AI. For multi-org production use, Apex needs server-side authentication, a real database, and an installed GitHub App.</p></div>';
+  html+='<div class="card" style="margin-top:14px"><h3>About this workspace</h3><p class="muted small" style="margin:0">Demo workspace. Profiles are local and data stays in this browser until accounts ship. GitHub is not connected.</p></div>';
   return html;
 }
 function bindSettings(){
@@ -1844,7 +1850,7 @@ function bindSettings(){
 }
 function vNotifications(){
   var list=notifications();
-  var html=head("Notifications","Derived from real workspace state: blockers, @mentions of you, your highest-priority work, and SLA breaches.",
+  var html=head("Notifications","Blockers, @mentions of you, your highest-priority work, and SLA breaches.",
     list.length?'<button class="btn ghost" data-action="mark-all-read">Mark all read</button>':"");
   html+=list.length?list.map(function(n){
     var read=S.readNotifs.indexOf(n.id)>-1;
@@ -1862,7 +1868,7 @@ function vStandup(){
   var roster=S.people;
   var personNow=roster[standup.idx%roster.length];
   var mine=act?projIssues().filter(function(i){return i.sprint===act.id&&i.assignee===personNow.id}):[];
-  var html=head("Standup mode",(act?esc(act.name)+" · ":"")+"Walk the roster, surface blockers, keep it moving. Flagging a blocker here persists on the issue.");
+  var html=head("Standup mode",(act?esc(act.name)+" · ":"")+"Walk the roster: yesterday, today, blockers. Flagging a blocker updates the issue.");
   html+='<div class="card standup-hero"><div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.08em">Elapsed</div>'
     +'<div class="timer" id="standupTimer">'+String(Math.floor(standup.seconds/60)).padStart(2,"0")+":"+String(standup.seconds%60).padStart(2,"0")+"</div>"
     +'<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">'
@@ -1881,7 +1887,7 @@ function vStandup(){
   html+="</div>";
   var blocked=projIssues().filter(function(i){return i.blocked&&i.status!=="Done"});
   html+='<div class="section-title">All current blockers ('+blocked.length+")</div>"
-    +(blocked.length?blocked.map(function(i){return issueRowHTML(i)}).join(""):'<div class="card empty"><b>No blockers</b>Clean board.</div>');
+    +(blocked.length?blocked.map(function(i){return issueRowHTML(i)}).join(""):'<div class="card empty"><b>No blockers</b>Nobody is waiting on anyone right now.</div>');
   return html;
 }
 function bindStandup(){
@@ -1958,7 +1964,7 @@ document.addEventListener("click",function(e){
   }
   else if(a==="clear-issue-filters"){issueFilter={q:"",status:"",assignee:"",type:"",epic:"",blockedOnly:false,sort:"key",dir:1};renderViewOnly()}
   else if(a==="save-view"){
-    modalWrap('<h3>Save view</h3><p class="muted small">Stores the current search, filters and sort locally.</p><form id="viewForm" style="margin-top:10px"><div class="field"><label for="viewName">Name</label><input type="text" id="viewName" required placeholder="Blocked auth work"></div><div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Save view</button></div></form>');
+    modalWrap('<h3>Save view</h3><p class="muted small">Stores the current search, filters and sort locally.</p><form id="viewForm" style="margin-top:10px"><div class="field"><label for="viewName">Name</label><input type="text" id="viewName" required placeholder="Blocked affordability work"></div><div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Save view</button></div></form>');
     document.getElementById("viewForm").onsubmit=function(ev){ev.preventDefault();
       S.savedViews.push({name:document.getElementById("viewName").value.trim(),filter:JSON.parse(JSON.stringify(issueFilter))});
       save();closeLayer();renderViewOnly();toast("View saved")};
@@ -2136,8 +2142,8 @@ document.addEventListener("click",function(e){
   }
   else if(a==="create-release"){
     modalWrap('<h3>New release</h3><form id="relForm" style="margin-top:10px"><div class="form-grid">'
-      +'<div class="field"><label for="relVersion">Version</label><input type="text" id="relVersion" required placeholder="v2.6"></div>'
-      +'<div class="field"><label for="relName">Name</label><input type="text" id="relName" required placeholder="v2.6 — Short theme"></div></div>'
+      +'<div class="field"><label for="relVersion">Version</label><input type="text" id="relVersion" required placeholder="v4.4"></div>'
+      +'<div class="field"><label for="relName">Name</label><input type="text" id="relName" required placeholder="v4.4 — Offer letters"></div></div>'
       +'<p class="small muted">Target date defaults to two weeks out. Link issues via their fix version when creating them.</p>'
       +'<div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Create release</button></div></form>');
     document.getElementById("relForm").onsubmit=function(ev){ev.preventDefault();
@@ -2192,9 +2198,9 @@ document.addEventListener("click",function(e){
       audit("Created "+rid,{kind:"Service request",route:"service"});save();closeLayer();svcState.filter="open";render();toast(rid+" created")};
   }
   else if(a==="create-project"){
-    modalWrap('<h3>New project</h3><p class="muted small">Created locally in this browser workspace.</p><form id="projForm" style="margin-top:10px"><div class="form-grid">'
-      +'<div class="field"><label for="projName">Name</label><input type="text" id="projName" required placeholder="Mobile App"></div>'
-      +'<div class="field"><label for="projKey">Key</label><input type="text" id="projKey" required maxlength="5" placeholder="MOB" style="text-transform:uppercase"></div>'
+    modalWrap('<h3>New project</h3><p class="muted small">Starts empty, with its own board.</p><form id="projForm" style="margin-top:10px"><div class="form-grid">'
+      +'<div class="field"><label for="projName">Name</label><input type="text" id="projName" required placeholder="Collections"></div>'
+      +'<div class="field"><label for="projKey">Key</label><input type="text" id="projKey" required maxlength="5" placeholder="COL" style="text-transform:uppercase"></div>'
       +'<div class="field full"><label for="projDesc">Description</label><input type="text" id="projDesc"></div></div>'
       +'<div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Create &amp; switch</button></div></form>');
     document.getElementById("projForm").onsubmit=function(ev){ev.preventDefault();
@@ -2233,7 +2239,7 @@ document.addEventListener("click",function(e){
     links+='<div class="profile" style="margin-top:14px">'+avatar(me().id)+"<span><b>"+esc(me().name)+"</b><span>"+esc(me().role)+" · local profile</span></span></div>"
       +'<label class="small muted" for="mobileProfile" style="display:block;margin-top:10px">Switch local profile</label><select id="mobileProfile" style="width:100%">'
       +S.people.map(function(p){return'<option value="'+p.id+'"'+(p.id===S.currentUserId?" selected":"")+">"+esc(p.name)+" ("+esc(p.role)+")</option>"}).join("")+"</select>"
-      +'<p class="demo-note">Demo workspace — profiles are local, no account or password. Data is stored in your browser.</p>';
+      +'<p class="demo-note">Demo workspace — data stays in this browser until accounts ship.</p>';
     document.getElementById("layer").innerHTML='<div class="more-drawer"><div class="drawer-bg" data-action="close-layer"></div><div class="more-panel" role="dialog" aria-label="All sections">'+links+"</div></div>";
     var mp=document.getElementById("mobileProfile");
     if(mp)mp.onchange=function(){S.currentUserId=mp.value;save();closeLayer();render();toast("Viewing as "+me().name)};
