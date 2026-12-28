@@ -504,6 +504,14 @@ svg text{font-size:11px;font-variant-numeric:tabular-nums}
 .empty::before{content:"";display:block;width:26px;height:26px;margin:0 auto 10px;opacity:.45;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230b6e63' fill-rule='evenodd' d='M16 2L30.5 30H1.5Z M16 10L23 20.5H19.4L16 15.6L12.6 20.5H9Z M14.1 23H17.9V30H14.1Z'/%3E%3C/svg%3E") center/contain no-repeat}
 [data-theme="dark"] .empty::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%232dd4bf' fill-rule='evenodd' d='M16 2L30.5 30H1.5Z M16 10L23 20.5H19.4L16 15.6L12.6 20.5H9Z M14.1 23H17.9V30H14.1Z'/%3E%3C/svg%3E")}
 .col .empty::before{display:none}
+/* Boot: neutral loading while the workspace check resolves (no demo flash) */
+.boot-loading{display:grid;place-items:center;min-height:52vh;text-align:center}
+.boot-loading .card{padding:30px 38px}
+.boot-spinner{width:26px;height:26px;margin:0 auto 14px;border-radius:50%;border:3px solid var(--accent-soft);border-top-color:var(--accent);animation:bootSpin .8s linear infinite}
+@keyframes bootSpin{to{transform:rotate(360deg)}}
+.boot-loading b{display:block;font-size:15px;margin-bottom:4px}
+.boot-loading p{margin:0;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.boot-spinner{animation:none}}
 </style>
 </head>
 <body>
@@ -654,11 +662,51 @@ STATUSES=S.statuses.slice();
 STATUSES.forEach(function(st){if(!STATUS_COLOR[st])STATUS_COLOR[st]="var(--amber)";if(S.wip[st]===undefined)S.wip[st]=99});
 S.requests.forEach(function(r){if(!r.createdAt)r.createdAt=Date.now()-(r.createdHrs||0)*36e5});
 /* ---------- Phase 3: real workspace sync (Neon) with demo fallback ---------- */
-var SYNC={mode:"demo",workspace:null,user:null,demoIssues:null};
+var SYNC={mode:"demo",workspace:null,user:null,demoIssues:null,project:null,sprintName:null,checking:true};
 var STATUS_API={"To Do":"todo","In Progress":"in_progress","In Review":"in_review","Done":"done"};
 var API_STATUS={todo:"To Do",in_progress:"In Progress",in_review:"In Review",done:"Done"};
 function isSynced(){return SYNC.mode==="synced"&&!!SYNC.workspace}
 function syncLabel(){return isSynced()?SYNC.workspace.name:"Demo workspace"}
+/* Labels shown to the user. Synced mode must never borrow the demo project's
+   name/key or demo sprint: use the API project (workspace name as fallback)
+   and the API sprint ("Sprint 1" as fallback). Demo mode is unchanged. */
+function displayProject(){
+  if(isSynced())return{name:(SYNC.project&&SYNC.project.name)||SYNC.workspace.name,
+    key:(SYNC.project&&SYNC.project.key)||"",archived:false};
+  return curProject();
+}
+function displaySprintName(){
+  if(isSynced())return SYNC.sprintName||"Sprint 1";
+  var act=activeSprint();return act?act.name:"";
+}
+function firstObj(list){for(var i=0;i<list.length;i++){var v=list[i];
+  if(Array.isArray(v)&&v.length&&v[0]&&typeof v[0]==="object")return v[0];
+  if(v&&typeof v==="object"&&!Array.isArray(v))return v}return null}
+function pickSyncedLabels(data,ws,idata,issues){
+  var proj=firstObj([ws.project,data.project,idata.project,ws.projects,data.projects,idata.projects,ws.default_project,data.default_project])||{};
+  var first=(issues&&issues[0])||{};
+  var issueProj=(first.project&&typeof first.project==="object")?first.project:{};
+  var key=proj.key||proj.project_key||proj.projectKey||proj.code||proj.prefix
+    ||ws.project_key||ws.projectKey||data.project_key||idata.project_key
+    ||first.project_key||first.projectKey||issueProj.key||"";
+  if(!key&&first.key){var m=String(first.key).match(/^[A-Za-z]+/);if(m)key=m[0].toUpperCase()}
+  var name=proj.name||proj.title||ws.project_name||ws.projectName||data.project_name||idata.project_name
+    ||first.project_name||first.projectName||issueProj.name||ws.name;
+  SYNC.project={name:name,key:key?String(key).toUpperCase():""};
+  var sprint=firstObj([ws.sprint,data.sprint,idata.sprint,ws.sprints,data.sprints,idata.sprints,
+    (first.sprint&&typeof first.sprint==="object")?first.sprint:null])||{};
+  SYNC.sprintName=sprint.name||sprint.title||ws.sprint_name||data.sprint_name||idata.sprint_name
+    ||first.sprint_name||first.sprintName||"Sprint 1";
+}
+function renderLoading(){
+  document.getElementById("sidebar").innerHTML='<div class="brand">'+logoMark("brand-mark")
+    +'<span>Apex Agile<small>Checking workspace…</small></span></div>';
+  document.getElementById("topbar").innerHTML=logoMark("topbar-mark")+'<h1>Board</h1>';
+  document.getElementById("view").innerHTML='<div class="boot-loading" role="status" aria-live="polite"><div class="card">'
+    +'<div class="boot-spinner" aria-hidden="true"></div><b>Loading your workspace…</b>'
+    +'<p>Checking whether you are signed in.</p></div></div>';
+  document.getElementById("bottomNav").innerHTML="";
+}
 function syncNoteHTML(){
   if(isSynced())return '<p class="demo-note"><span class="sync-dot" aria-hidden="true"></span>'+esc(SYNC.workspace.name)+' · Synced to Neon<br><button type="button" class="link-btn" data-action="sign-out">Sign out</button></p>';
   return '<p class="demo-note">Demo workspace — data stays in this browser until accounts ship. <a href="/login">Sign in</a></p>';
@@ -684,20 +732,45 @@ function remoteToLocal(r,idx){
     history:[{at:todayISO(),by:S.currentUserId,text:"Loaded from workspace"}]};
 }
 function initSync(){
-  if(!window.fetch)return;
+  /* Boot gate: hold the neutral loading state while /api/workspace resolves,
+     for at most ~1.5s, so signed-in users don't flash the demo workspace on
+     reload and demo users aren't kept waiting. Once a workspace is confirmed
+     signed in, keep loading until its issues arrive (10s failsafe) rather
+     than showing demo data that is about to be replaced. */
+  var bootTimer=setTimeout(function(){
+    if(SYNC.checking){SYNC.checking=false;render()}
+  },1500);
+  var failsafe=null;
+  function finishBoot(){clearTimeout(bootTimer);if(failsafe)clearTimeout(failsafe);SYNC.checking=false}
+  if(!window.fetch){finishBoot();render();return}
   apiFetch("/api/workspace").then(function(data){
     var ws=data&&data.workspaces&&data.workspaces[0];
     if(!ws)throw new Error("no workspace");
+    clearTimeout(bootTimer);
+    if(SYNC.checking)failsafe=setTimeout(function(){
+      if(SYNC.checking){SYNC.checking=false;render()}
+    },10000);
     return apiFetch("/api/ws/seed",{method:"POST",body:JSON.stringify({workspace_id:ws.id})})
       .catch(function(){return{}})
       .then(function(){return apiFetch("/api/ws/issues?workspace_id="+encodeURIComponent(ws.id))})
       .then(function(idata){
+        var remote=(idata&&idata.issues)||[];
         SYNC.workspace=ws;SYNC.user=data.user||null;SYNC.demoIssues=S.issues;SYNC.mode="synced";
-        S.issues=((idata&&idata.issues)||[]).map(remoteToLocal);
+        pickSyncedLabels(data,ws,idata||{},remote);
+        S.issues=remote.map(remoteToLocal);
+        document.title="Apex Agile — "+displayProject().name;
+        finishBoot();
         render();
         toast("Synced to Neon — "+ws.name);
       });
-  }).catch(function(){/* 401 / offline / sandbox: stay in demo mode exactly as before */});
+  }).catch(function(){
+    /* 401 / offline / sandbox: demo mode exactly as before. Only render if
+       the boot gate is still holding; if demo already booted via the 1.5s
+       cap, leave whatever the user is looking at alone. */
+    var wasChecking=SYNC.checking;
+    finishBoot();
+    if(wasChecking)render();
+  });
 }
 function syncPatch(issue,patch,rollback){
   if(!isSynced()||!issue||!issue.remoteId)return;
@@ -741,7 +814,12 @@ function initials(name){return name.split(" ").map(function(w){return w[0]}).joi
 function projIssues(){return S.issues.filter(function(i){return i.project===S.currentProject})}
 function curProject(){return S.projects.filter(function(p){return p.key===S.currentProject})[0]||S.projects[0]}
 function activeSprint(){return S.sprints.filter(function(s){return s.state==="active"})[0]}
-function sprintName(id){if(!id)return"Backlog";var s=S.sprints.filter(function(x){return x.id===id})[0];return s?s.name:"Backlog"}
+function sprintName(id){if(!id)return"Backlog";var s=S.sprints.filter(function(x){return x.id===id})[0];
+  if(!s)return"Backlog";
+  /* Synced issues ride on the demo active sprint internally; label it with
+     the real sprint name so rows/drawer never say the demo sprint. */
+  if(isSynced()&&s.state==="active")return displaySprintName();
+  return s.name}
 function issueByKey(k){return S.issues.filter(function(i){return i.key===k})[0]}
 function isAdmin(){return me().role==="Admin"}
 function canEdit(){return me().role!=="Viewer"}
@@ -835,9 +913,9 @@ function navCount(route){
   return null;
 }
 function renderShell(route){
-  var p=curProject(),m=me();
+  var p=displayProject(),m=me();
   var html='<div class="brand">'+logoMark("brand-mark")+'<span>Apex Agile<small>'+esc(syncLabel())+(isSynced()?" · Synced to Neon":"")+'</small></span></div>';
-  html+='<div class="proj-switch"><span class="grow"><b>'+esc(p.name)+'</b><span>'+esc(p.key)+(p.archived?" · Archived":"")+" · "+projIssues().length+' issues</span></span>'+icon("chev")+"</div>";
+  html+='<div class="proj-switch"><span class="grow"><b>'+esc(p.name)+'</b><span>'+(p.key?esc(p.key)+(p.archived?" · Archived":"")+" · ":"")+projIssues().length+' issues</span></span>'+icon("chev")+"</div>";
   NAV.forEach(function(sec){
     html+='<div class="nav-label">'+sec.g+'</div><nav class="nav" aria-label="'+sec.g+'">';
     sec.items.forEach(function(it){
@@ -856,7 +934,7 @@ function renderShell(route){
   document.getElementById("sidebar").innerHTML=html;
   var titles={summary:"Summary",timeline:"Timeline",backlog:"Backlog",board:"Board",issues:"Issues",jql:"Search", "your-work":"Your work",standup:"Standup",code:"Code & deployments",releases:"Releases",reports:"Reports",pages:"Pages",service:"Service Desk",projects:"Projects",notifications:"Notifications",admin:"Admin & roles",settings:"Project settings"};
   var dark=document.documentElement.getAttribute("data-theme")==="dark";
-  document.getElementById("topbar").innerHTML=logoMark("topbar-mark")+'<h1>'+esc(titles[route]||"Apex Agile")+'</h1><span class="crumbs">'+esc(p.name)+(activeSprint()?" · "+esc(activeSprint().name):"")+'</span>'
+  document.getElementById("topbar").innerHTML=logoMark("topbar-mark")+'<h1>'+esc(titles[route]||"Apex Agile")+'</h1><span class="crumbs">'+esc(p.name)+(displaySprintName()?" · "+esc(displaySprintName()):"")+'</span>'
     +'<button class="search-btn" data-action="open-palette" aria-label="Open command palette">'+icon("search","sm")+'<span>Search issues, pages, actions…</span><kbd>Ctrl K</kbd></button>'
     +'<button class="icon-btn" data-action="goto" data-route="notifications" aria-label="Notifications, '+unreadCount()+' unread">'+icon("bell")+(unreadCount()?'<span class="badge-dot">'+unreadCount()+"</span>":"")+"</button>"
     +'<button class="icon-btn" data-action="toggle-theme" aria-label="Toggle dark mode">'+icon(dark?"sun":"moon")+"</button>"
@@ -889,10 +967,10 @@ function vSummary(){
   var completed=S.sprints.filter(function(s){return s.state==="completed"});
   var avgVel=completed.length?Math.round(completed.reduce(function(s,x){return s+x.completed},0)/completed.length):0;
   var pct=sprintIss.length?Math.round(pts(done)/Math.max(1,pts(sprintIss))*100):0;
-  var html=head(curProject().name+" — Summary","Sprint progress, blockers, and who is carrying what.",
+  var html=head(displayProject().name+" — Summary","Sprint progress, blockers, and who is carrying what.",
     '<a class="btn ghost" href="#/reports" style="display:inline-flex;align-items:center">Reports</a><a class="btn" href="#/board" style="display:inline-flex;align-items:center">Open board</a>');
   html+='<div class="grid g4">'
-    +'<a class="card kpi kpi-link" href="#/board"><span>'+(act?esc(act.name):"No active sprint")+' progress →</span><b>'+pct+'%</b><div class="progress" style="margin:8px 0"><i style="width:'+pct+'%"></i></div><div class="sub">'+pts(done)+" of "+pts(sprintIss)+" points done · "+done.length+"/"+sprintIss.length+" issues"+(act?" · ends "+fmtDate(act.end):"")+"</div></a>"
+    +'<a class="card kpi kpi-link" href="#/board"><span>'+(act?esc(displaySprintName()):"No active sprint")+' progress →</span><b>'+pct+'%</b><div class="progress" style="margin:8px 0"><i style="width:'+pct+'%"></i></div><div class="sub">'+pts(done)+" of "+pts(sprintIss)+" points done · "+done.length+"/"+sprintIss.length+" issues"+(act&&!isSynced()?" · ends "+fmtDate(act.end):"")+"</div></a>"
     +'<a class="card kpi kpi-link" href="#/your-work"><span>Assigned to you →</span><b>'+mine.length+'</b><div class="sub">'+esc(me().name)+" · "+pts(mine)+' open points</div></a>'
     +'<button class="card kpi kpi-link" data-action="filter-issues" data-blocked="1" style="text-align:left;font:inherit"><span>Blocked →</span><b>'+blocked.length+'</b><div class="sub">'+(blocked.length?blocked.map(function(i){return i.key}).join(", "):"Nothing blocked right now")+'</div></button>'
     +'<a class="card kpi kpi-link" href="#/reports"><span>Velocity (completed sprints)</span><b>'+avgVel+' pts</b><div class="sub">Average completed across '+completed.length+" finished sprints ("+completed.map(function(s){return s.name.replace("Sprint ","S")}).join(", ")+")</div></a></div>";
@@ -904,7 +982,7 @@ function vSummary(){
     html+='<button class="status-row" data-action="filter-issues" data-status="'+esc(st)+'" title="Show '+esc(st)+' issues"><span class="dot" style="background:'+STATUS_COLOR[st]+'"></span><span style="flex:1;font-weight:600">'+st+'</span><span class="muted">'+n+" issues</span><b>"+pc+"%</b><span aria-hidden=\"true\">›</span></button>"});
   html+='<h3 style="margin-top:18px">Recent activity</h3>'+S.audit.slice(0,6).map(function(a){return'<div class="hist"><b style="color:var(--ink)">'+esc(personName(a.by))+"</b> "+esc(a.text)+' <span class="muted">· '+fmtShort(a.at)+"</span></div>"}).join("");
   html+="</div></div>";
-  if(act)html+='<div class="card" style="margin-top:14px"><h3>'+esc(act.name)+' goal</h3><p style="margin:0;font-size:15px">'+esc(act.goal)+'</p><p class="muted small" style="margin:6px 0 0">'+fmtDate(act.start)+" → "+fmtDate(act.end)+" · Today is "+fmtDate(todayISO())+"</p></div>";
+  if(act&&!isSynced())html+='<div class="card" style="margin-top:14px"><h3>'+esc(act.name)+' goal</h3><p style="margin:0;font-size:15px">'+esc(act.goal)+'</p><p class="muted small" style="margin:6px 0 0">'+fmtDate(act.start)+" → "+fmtDate(act.end)+" · Today is "+fmtDate(todayISO())+"</p></div>";
   return html;
 }
 
@@ -929,7 +1007,7 @@ function vTimeline(){
       +'<div class="tl-track"><div class="tl-today" style="left:'+pos(todayISO())+'%"></div><div class="tl-bar '+(s.state==="planned"?"planned":s.state==="completed"?"donebar":"")+'" style="left:'+pos(s.start)+"%;width:"+Math.max(2,pos(s.end)-pos(s.start))+'%"></div></div>'
       +'<div class="small muted">'+fmtShort(s.start)+" → "+fmtShort(s.end)+"<br>"+esc(s.state)+" · "+label+"</div></div>";
   });
-  html+='</div><div class="card" style="margin-top:14px"><h3>Epics (scope = all '+iss.length+' issues in '+esc(curProject().key)+")</h3>";
+  html+='</div><div class="card" style="margin-top:14px"><h3>Epics (scope = all '+iss.length+' issues in '+esc(displayProject().key||displayProject().name)+")</h3>";
   EPICS.filter(function(ep){return !timelineState.epic||ep===timelineState.epic}).forEach(function(ep){
     var list=iss.filter(function(i){return i.epic===ep});var dn=list.filter(function(i){return i.status==="Done"}).length;
     var pc=list.length?Math.round(dn/list.length*100):0;
@@ -946,7 +1024,10 @@ function vTimeline(){
 /* ---------- Backlog ---------- */
 function sprintOptions(sel,includeBacklog){
   var h=includeBacklog?'<option value=""'+(!sel?" selected":"")+">Backlog</option>":"";
-  S.sprints.filter(function(s){return s.state!=="completed"}).forEach(function(s){h+='<option value="'+s.id+'"'+(sel===s.id?" selected":"")+">"+esc(s.name)+" ("+s.state+")</option>"});
+  /* Synced: only the real sprint exists — don't offer demo sprints. */
+  var list=isSynced()?S.sprints.filter(function(s){return s.state==="active"})
+    :S.sprints.filter(function(s){return s.state!=="completed"});
+  list.forEach(function(s){h+='<option value="'+s.id+'"'+(sel===s.id?" selected":"")+">"+esc(sprintName(s.id))+" ("+s.state+")</option>"});
   return h;
 }
 function vBacklog(){
@@ -1034,7 +1115,10 @@ function boardColumns(list){
 }
 function vBoard(){
   var act=activeSprint();
-  var html=head(act?act.name+" board":"Board",act?esc(act.goal)+" · "+fmtDate(act.start)+" → "+fmtDate(act.end)+". Drag cards, or use the ‹ › buttons (keyboard friendly)."+(isSynced()?" Showing "+esc(SYNC.workspace.name)+" — moves save to Neon.":""):"No active sprint — start one from the backlog.",
+  var html=isSynced()
+    ?head(displaySprintName()+" board","Showing "+esc(displayProject().name)+" — moves save to Neon. Drag cards, or use the ‹ › buttons (keyboard friendly).",
+    '<a class="btn ghost" href="#/standup" style="display:inline-flex;align-items:center">Standup mode</a><button class="btn" data-action="create-issue">+ Create issue</button>')
+    :head(act?act.name+" board":"Board",act?esc(act.goal)+" · "+fmtDate(act.start)+" → "+fmtDate(act.end)+". Drag cards, or use the ‹ › buttons (keyboard friendly).":"No active sprint — start one from the backlog.",
     '<a class="btn ghost" href="#/standup" style="display:inline-flex;align-items:center">Standup mode</a><button class="btn" data-action="create-issue">+ Create issue</button>');
   html+='<div class="toolbar"><input type="search" id="boardQ" placeholder="Search this board…" value="'+esc(boardState.q)+'" aria-label="Search board" style="min-width:200px">'
     +'<select id="boardAssignee" aria-label="Filter by assignee"><option value="">All assignees</option>'
@@ -1073,7 +1157,7 @@ function bindBoard(){
     if(!canEdit()){toast("Your local role cannot create issues");return}
     var title=f.querySelector("input").value.trim();if(!title)return;
     var act=activeSprint();var nums=projIssues().map(function(i){return parseInt(i.key.split("-")[1],10)||100});
-    var key=curProject().key+"-"+(Math.max.apply(null,nums.concat([100]))+1);
+    var key=(displayProject().key||"WS")+"-"+(Math.max.apply(null,nums.concat([100]))+1);
     var qa={key:key,title:title,desc:"",type:"Task",priority:"Medium",status:f.getAttribute("data-quickadd"),
       assignee:S.currentUserId,points:3,sprint:act?act.id:null,epic:EPICS[0],labels:[],blocked:false,project:curProject().key,
       subtasks:[],comments:[],links:[],created:todayISO(),doneAt:f.getAttribute("data-quickadd")==="Done"?todayISO():null,
@@ -1159,7 +1243,7 @@ function vIssues(){
   if(issueFilter.epic)list=list.filter(function(i){return i.epic===issueFilter.epic});
   if(issueFilter.blockedOnly)list=list.filter(function(i){return i.blocked&&i.status!=="Done"});
   list=sortIssues(list);
-  var html=head("Issues",projIssues().length+" issues in "+esc(curProject().name)+".",
+  var html=head("Issues",projIssues().length+" issues in "+esc(displayProject().name)+".",
     '<a class="btn ghost" href="#/jql" style="display:inline-flex;align-items:center">JQL search</a><button class="btn" data-action="create-issue">+ Create issue</button>');
   html+='<div class="toolbar"><input type="search" id="issQ" placeholder="Search key, title, label…" value="'+esc(issueFilter.q)+'" aria-label="Search issues" style="min-width:210px">'
     +'<select id="issStatus" aria-label="Filter by status"><option value="">All statuses</option>'+STATUSES.map(function(s){return'<option'+(issueFilter.status===s?" selected":"")+">"+s+"</option>"}).join("")+"</select>"
@@ -1269,7 +1353,9 @@ function vJQL(){
   var html=head("Search with JQL","Query this project's issues. Fields: status, assignee, priority, type, epic, points, sprint, label, blocked.");
   html+='<div class="card"><form id="jqlForm"><div class="jql-bar"><input type="text" id="jqlInput" value="'+esc(jqlState.query)+'" aria-label="JQL query" spellcheck="false" placeholder=\'status = "In Progress" AND assignee = currentUser()\'><button class="btn" type="submit">Search</button>'
     +'<button class="btn ghost" type="button" data-action="save-filter">Save filter</button></div></form>';
-  html+='<div class="preset-row">'+JQL_PRESETS.map(function(p){return'<button class="preset" data-action="jql-preset" data-q="'+esc(p[1])+'">'+esc(p[0])+"</button>"}).join("")+"</div>";
+  html+='<div class="preset-row">'+JQL_PRESETS.map(function(p){
+    var q=p[0]==="Active sprint"?'sprint = "'+displaySprintName()+'"':p[1];
+    return'<button class="preset" data-action="jql-preset" data-q="'+esc(q)+'">'+esc(p[0])+"</button>"}).join("")+"</div>";
   if(S.savedFilters.length)html+='<div class="small muted">Saved filters: '+S.savedFilters.map(function(f){return'<button class="preset" data-action="jql-preset" data-q="'+esc(f.jql)+'">'+esc(f.name)+"</button>"}).join(" ")+"</div>";
   html+='<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center">Syntax help</summary><div class="small" style="margin-top:8px">'
     +'<p>Fields: <code class="mono">project, status, assignee, priority, type, epic, sprint, label, points, summary, blocked</code></p>'
@@ -1278,7 +1364,7 @@ function vJQL(){
   if(jqlState.error)html+='<div class="error-box" role="alert">Query error: '+esc(jqlState.error)+"</div>";
   else if(jqlState.ran){
     html+='<div class="ok-box" aria-live="polite">'+jqlState.result.length+" issue"+(jqlState.result.length===1?"":"s")+" match: <span class=\"mono\">"+esc(jqlState.query)+"</span></div>";
-    if(!jqlState.result.length)html+='<div class="notice">No issue in '+esc(curProject().name)+" matches every condition. Drop one condition — the status filter, say — and search again.</div>";
+    if(!jqlState.result.length)html+='<div class="notice">No issue in '+esc(displayProject().name)+" matches every condition. Drop one condition — the status filter, say — and search again.</div>";
     html+=issuesTable(jqlState.result);
   }
   return html;
@@ -1427,7 +1513,7 @@ function modalWrap(inner){document.getElementById("layer").innerHTML='<div class
 function openCreateIssue(){
   if(!canEdit()){toast("Your local role ("+me().role+") cannot create issues");return}
   var act=activeSprint();
-  modalWrap('<h3>Create issue</h3><p class="muted small">In '+esc(curProject().name)+" ("+esc(curProject().key)+").</p>"
+  modalWrap('<h3>Create issue</h3><p class="muted small">In '+esc(displayProject().name)+(displayProject().key?" ("+esc(displayProject().key)+")":"")+".</p>"
    +'<form id="createForm" style="margin-top:12px"><div class="form-grid">'
    +'<div class="field full"><label for="cTitle">Summary</label><input type="text" id="cTitle" required placeholder="What outcome is needed?" autofocus></div>'
    +'<div class="field full"><label for="cDesc">Description</label><textarea id="cDesc" rows="3" placeholder="Context and acceptance criteria…"></textarea></div>'
@@ -1442,7 +1528,7 @@ function openCreateIssue(){
    +'</div><div class="modal-actions"><button type="button" class="btn ghost" data-action="close-layer">Cancel</button><button class="btn" type="submit">Create issue</button></div></form>');
   document.getElementById("createForm").onsubmit=function(e){e.preventDefault();
     var nums=projIssues().map(function(i){return parseInt(i.key.split("-")[1],10)||100});
-    var key=curProject().key+"-"+(Math.max.apply(null,nums.concat([100]))+1);
+    var key=(displayProject().key||"WS")+"-"+(Math.max.apply(null,nums.concat([100]))+1);
     var fix=document.getElementById("cFix").value||null;
     var issue={key:key,title:document.getElementById("cTitle").value.trim(),desc:document.getElementById("cDesc").value,
       type:document.getElementById("cType").value,priority:document.getElementById("cPriority").value,status:"To Do",
@@ -1988,7 +2074,7 @@ function vStandup(){
   var roster=S.people;
   var personNow=roster[standup.idx%roster.length];
   var mine=act?projIssues().filter(function(i){return i.sprint===act.id&&i.assignee===personNow.id}):[];
-  var html=head("Standup mode",(act?esc(act.name)+" · ":"")+"Walk the roster: yesterday, today, blockers. Flagging a blocker updates the issue.");
+  var html=head("Standup mode",(act?esc(displaySprintName())+" · ":"")+"Walk the roster: yesterday, today, blockers. Flagging a blocker updates the issue.");
   html+='<div class="card standup-hero"><div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.08em">Elapsed</div>'
     +'<div class="timer" id="standupTimer">'+String(Math.floor(standup.seconds/60)).padStart(2,"0")+":"+String(standup.seconds%60).padStart(2,"0")+"</div>"
     +'<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">'
@@ -1996,14 +2082,14 @@ function vStandup(){
     +'<button class="btn ghost" data-action="standup-reset">Reset</button></div>'
     +'<div class="roster">'+roster.map(function(p,idx){return'<button class="person'+(idx===standup.idx?" on":idx<standup.idx?" donep":"")+'" data-action="standup-goto" data-idx="'+idx+'">'+esc(p.name)+"</button>"}).join("")+"</div>"
     +'<p class="muted small">Speaker '+(standup.idx+1)+" of "+roster.length+" — yesterday, today, blockers.</p></div>";
-  html+='<div class="card" style="margin-top:14px"><div class="sprint-head"><h3>'+esc(personNow.name)+"'s "+(act?esc(act.name):"sprint")+' work</h3><span class="muted small">'+esc(personNow.title)+" · "+mine.length+' issues</span>'
+  html+='<div class="card" style="margin-top:14px"><div class="sprint-head"><h3>'+esc(personNow.name)+"'s "+(act?esc(displaySprintName()):"sprint")+' work</h3><span class="muted small">'+esc(personNow.title)+" · "+mine.length+' issues</span>'
     +'<span style="margin-left:auto;display:flex;gap:8px"><button class="btn ghost" data-action="standup-prev" '+(standup.idx===0?"disabled":"")+'>‹ Previous</button>'
     +'<button class="btn" data-action="standup-next">'+(standup.idx>=roster.length-1?"Finish standup":"Next speaker ›")+"</button></span></div>";
   html+=mine.length?mine.map(function(i){
     var idx=STATUSES.indexOf(i.status);
     return issueRowHTML(i,(idx<STATUSES.length-1?'<button class="btn ghost small" data-action="move-status" data-key="'+i.key+'" data-dir="1">Advance → '+esc(STATUSES[idx+1])+"</button>":"")
       +'<button class="btn '+(i.blocked?"danger":"ghost")+' small" data-action="flag-blocker" data-key="'+i.key+'">'+(i.blocked?"Blocked — tap to clear":"Flag blocker")+"</button>");
-  }).join(""):'<div class="empty"><b>No sprint issues</b>'+esc(personNow.name)+" has nothing in "+(act?esc(act.name):"the active sprint")+" — check capacity or pull from backlog.</div>";
+  }).join(""):'<div class="empty"><b>No sprint issues</b>'+esc(personNow.name)+" has nothing in "+(act?esc(displaySprintName()):"the active sprint")+" — check capacity or pull from backlog.</div>";
   html+="</div>";
   var blocked=projIssues().filter(function(i){return i.blocked&&i.status!=="Done"});
   html+='<div class="section-title">All current blockers ('+blocked.length+")</div>"
@@ -2032,6 +2118,7 @@ function renderViewOnly(){
   bindView(r.route);
 }
 function render(){
+  if(SYNC.checking){renderLoading();return}
   var r=parseRoute();
   renderShell(r.route);
   renderViewOnly();
@@ -2285,7 +2372,7 @@ document.addEventListener("click",function(e){
   else if(a==="export-csv"){
     var rows=[["Key","Summary","Type","Status","Priority","Assignee","Epic","Sprint","Points","Blocked","Labels"]];
     projIssues().forEach(function(i){rows.push([i.key,i.title,i.type,i.status,i.priority,personName(i.assignee),i.epic,sprintName(i.sprint),i.points,i.blocked?"yes":"no",i.labels.join("; ")])});
-    download(curProject().key+"-issues.csv",rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n"),"text/csv");
+    download((displayProject().key||"apex")+"-issues.csv",rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n"),"text/csv");
     toast("Issues CSV downloaded");
   }
   else if(a==="unlink-pr"){S.manualPRs=S.manualPRs.filter(function(p){return p.id!==id});save();renderViewOnly();toast("Manual PR link removed")}
