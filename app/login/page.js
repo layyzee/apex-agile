@@ -18,6 +18,8 @@ export default function LoginPage() {
         ? await authClient.signUp.email({ name: name || email.split("@")[0], email, password })
         : await authClient.signIn.email({ email, password });
       if (res?.error) { setMsg(res.error.message || "Could not sign in. Check email and password."); return; }
+      const invite = new URLSearchParams(window.location.search).get("invite");
+      if (invite) await fetch("/api/ws/invites/accept", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: invite }) }).catch(() => null);
       const ws = await fetch("/api/workspace").then(r => r.json()).catch(() => null);
       if (!ws?.workspaces?.length) {
         await fetch("/api/workspace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: (name || email.split("@")[0]) + "'s workspace" }) });
