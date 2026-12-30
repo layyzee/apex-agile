@@ -113,7 +113,9 @@ function mapIssue(row, idx, total, overlayIssues, activeSprintId, userName, work
     blocked: !!row.blocked,
     // The issues API has no assignee names; default to the signed-in user
     // rather than inventing people. Local overlay may relabel.
-    assignee: ov.assignee || userName,
+    assignee: ov.assignee || (row.labels||[]).find(x=>String(x).startsWith("assignee:"))?.slice(9) || userName,
+    projectId: row.project_id || null, projectKey: row.project_key || String(row.key||"").split("-")[0], projectName: row.project_name || "",
+    epic: row.epic || (row.labels||[])[2] || "", labels: row.labels || [], category: (row.labels||[])[0] || "", component: (row.labels||[])[1] || "",
     sprintId: "sprintId" in ov ? ov.sprintId : (row.sprint_id || activeSprintId),
     workspaceId,
     order: ov.order ?? total - idx,
@@ -137,7 +139,7 @@ export function mapPage(row, workspaceId) {
     title: row.title,
     body: row.body || "",
     workspaceId,
-    linkedIssueIds: Array.isArray(row.linked_issue_ids) ? row.linked_issue_ids : [],
+    linkedIssueIds: Array.isArray(row.linked_issue_ids) ? row.linked_issue_ids : [], projectKey: row.project_key || null,
     updatedLabel: dateLabel(row.updated_at) || "just now",
     author: row.author || "—",
   };
@@ -167,17 +169,17 @@ export async function bootSynced() {
     data = await fetchJson("/api/workspace").catch(() => data);
     const demoFirst = [...(data.workspaces || [])].sort((a, b) =>
       String(b.slug || "").startsWith("apex-demo") - String(a.slug || "").startsWith("apex-demo"));
-    if (demoFirst.length) return { user: data.user, workspaces: demoFirst };
+    if (demoFirst.length) return { user: data.user, workspaces: demoFirst, projects: data.projects || [] };
   }
   if (!data.workspaces?.length) {
     const name = `${data.user.name || data.user.email.split("@")[0]}'s workspace`;
     await post("/api/workspace", { name });
     data = await fetchJson("/api/workspace");
   }
-  return { user: data.user, workspaces: data.workspaces };
+  return { user: data.user, workspaces: data.workspaces, projects: data.projects || [] };
 }
 
-export async function loadWorkspaceData(user, workspaces, wsId) {
+export async function loadWorkspaceData(user, workspaces, wsId, allProjects = []) {
   const ws = workspaces.find((w) => w.id === wsId) || workspaces[0];
   const overlay = loadOverlay(ws.id);
 
@@ -197,7 +199,7 @@ export async function loadWorkspaceData(user, workspaces, wsId) {
   try {
     const res = await fetchJson(`/api/ws/sprints?workspace_id=${encodeURIComponent(ws.id)}`);
     serverSprints = (res.sprints || []).map((sp) => ({
-      id: sp.id, name: sp.name, goal: sp.goal || "", workspaceId: ws.id,
+      id: sp.id, name: sp.name, goal: sp.goal || "", workspaceId: ws.id, projectId: sp.project_id || null,
       state: sp.state, startLabel: dateLabel(sp.starts_on), endLabel: dateLabel(sp.ends_on),
     }));
   } catch { /* older deployment without sprints route: overlay still works */ }
@@ -266,9 +268,14 @@ export async function loadWorkspaceData(user, workspaces, wsId) {
     return Number.isFinite(num) ? Math.max(a, num) : a;
   }, 1000);
 
+  const projects = (allProjects.length ? allProjects.filter(p=>(p.workspace_id||p.workspaceId)===ws.id) : [...new Map(rows.map(r=>[r.project_id,{id:r.project_id,workspace_id:ws.id,key:r.project_key,name:r.project_name}])).values()])
+    .map(p=>({id:p.id,workspaceId:ws.id,key:p.key,name:p.name||p.key}));
+  // Attach project key/name to sprints for labels.
+  sprints.forEach(sp=>{const p=projects.find(x=>x.id===sp.projectId); if(p){sp.projectKey=p.key; sp.projectName=p.name;}});
   return {
     version: 1,
     mode: "synced",
+    projects,
     demoEntered: false,
     todayIdx: 10,
     user: { id: user.id, name: userName, email: user.email },
@@ -343,6 +350,9 @@ export async function createIssueRemote(workspaceId, issue) {
     priority: PRI_TO_API[issue.priority] || "medium",
     points: issue.points,
     status: STATUS_TO_API[issue.status] || issue.status || "todo",
+    project_id: issue.projectId || null, project_key: issue.projectKey || null,
+    sprint_id: issue.sprintId && !String(issue.sprintId).startsWith("sp-") ? issue.sprintId : null,
+    labels: issue.labels || [],
   });
   return row;
 }
@@ -364,8 +374,8 @@ export const setMemberRoleRemote = (workspaceId, userId, role) =>
 export const importCsvRemote = (workspaceId, csv) =>
   post("/api/ws/import", { workspace_id: workspaceId, csv });
 
-export const pageCreateRemote = (workspaceId, title, body) =>
-  post("/api/ws/pages", { workspace_id: workspaceId, title, body, linked_issue_ids: [] });
+export const pageCreateRemote = (workspaceId, title, body, projectKey=null) =>
+  post("/api/ws/pages", { workspace_id: workspaceId, title, body, linked_issue_ids: [], project_key: projectKey });
 
 export const pageSaveRemote = (id, patch) =>
   fetchJson(`/api/ws/pages/${encodeURIComponent(id)}`, {

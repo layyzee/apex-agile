@@ -17,6 +17,7 @@ async function ensureTable() {
       created_at timestamptz not null default now(),
       updated_at timestamptz not null default now()
     )`;
+  await sql`alter table workspace_pages add column if not exists project_key text`;
 }
 
 function cleanLinkedIds(value) {
@@ -34,7 +35,7 @@ export async function GET(req) {
   if (!role) return Response.json({ error: "forbidden" }, { status: 403 });
   await ensureTable();
   const rows = await sql`
-    select id, workspace_id, title, body, linked_issue_ids, author, created_at, updated_at
+    select id, workspace_id, title, body, linked_issue_ids, author, project_key, created_at, updated_at
     from workspace_pages where workspace_id = ${workspaceId}
     order by updated_at desc limit 200`;
   return Response.json({ pages: rows });
@@ -57,8 +58,8 @@ export async function POST(req) {
   const linked = cleanLinkedIds(body.linked_issue_ids);
   const author = user.name || user.email || null;
   const rows = await sql`
-    insert into workspace_pages (id, workspace_id, title, body, linked_issue_ids, author)
-    values (${id}, ${workspaceId}, ${title}, ${text}, ${JSON.stringify(linked)}::jsonb, ${author})
-    returning id, workspace_id, title, body, linked_issue_ids, author, created_at, updated_at`;
+    insert into workspace_pages (id, workspace_id, title, body, linked_issue_ids, author, project_key)
+    values (${id}, ${workspaceId}, ${title}, ${text}, ${JSON.stringify(linked)}::jsonb, ${author}, ${body.project_key ? String(body.project_key).slice(0,20) : null})
+    returning id, workspace_id, title, body, linked_issue_ids, author, project_key, created_at, updated_at`;
   return Response.json({ page: rows[0] }, { status: 201 });
 }
