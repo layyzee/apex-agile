@@ -185,7 +185,7 @@ export default function MockSetupLab({ workspaceId, workspaceName, isAdmin, setT
         </div>
         <h4 className="font-semibold mt-5">Webhook / event log <MockBadge /></h4>
         <ul className="mt-2 space-y-1.5">
-          {item.events.map((e, i) => <li key={`${e.at}-${i}`} className="text-sm flex flex-wrap gap-x-2"><span className="mono text-xs" style={{ color: "var(--dim)" }}>{e.at}</span><span className="flex-1 min-w-40">{e.text}</span></li>)}
+          {item.events.map((e, i) => <li key={`${e.at}-${i}`} className="text-sm flex flex-wrap gap-x-2"><span className="meta text-xs" style={{ color: "var(--dim)" }}>{e.at}</span><span className="flex-1 min-w-40">{e.text}</span></li>)}
           {item.events.length === 0 && <li className="text-sm" style={{ color: "var(--dim)" }}>No mock events yet.</li>}
         </ul>
       </div>;
@@ -236,10 +236,10 @@ export default function MockSetupLab({ workspaceId, workspaceName, isAdmin, setT
         </div>
         <div className="mock-checkout mt-4">
           <div className="flex flex-wrap items-center gap-2"><strong>{data.payments.provider === "razorpay" ? "Razorpay" : "Stripe"} checkout</strong><MockBadge /></div>
-          <label className="block text-xs font-medium mt-3">Test card<input aria-label="Mock test card" className="block w-full mt-1 mono" value="4111 1111 1111 1111" readOnly /></label>
+          <label className="block text-xs font-medium mt-3">Test card<input aria-label="Mock test card" className="block w-full mt-1 code" value="4111 1111 1111 1111" readOnly /></label>
           <div className="grid grid-cols-2 gap-3 mt-3">
-            <label className="text-xs font-medium">Expiry<input aria-label="Mock card expiry" className="block w-full mt-1 mono" value="12/34" readOnly /></label>
-            <label className="text-xs font-medium">CVV<input aria-label="Mock card CVV" className="block w-full mt-1 mono" value="123" readOnly /></label>
+            <label className="text-xs font-medium">Expiry<input aria-label="Mock card expiry" className="block w-full mt-1 code" value="12/34" readOnly /></label>
+            <label className="text-xs font-medium">CVV<input aria-label="Mock card CVV" className="block w-full mt-1 code" value="123" readOnly /></label>
           </div>
           <dl className="mock-totals mt-4">
             <div><dt>{data.payments.plan} × {seats} paid {seats === 1 ? "seat" : "seats"}</dt><dd>{inr(subtotal)}</dd></div>
@@ -269,7 +269,7 @@ export default function MockSetupLab({ workspaceId, workspaceName, isAdmin, setT
         <label className="text-xs font-medium">Identity provider<select aria-label="Mock SSO provider" className="block w-full mt-1" value={data.sso.provider} disabled={data.sso.connected || !!busy}
           onChange={(e) => patch("sso", { provider: e.target.value })}>
           <option value="google">Google Workspace (mock)</option><option value="microsoft">Microsoft Entra ID (mock)</option><option value="saml">SAML 2.0 (mock)</option></select></label>
-        <label className="text-xs font-medium">Email domain<input aria-label="Mock SSO domain" className="block w-full mt-1 mono" value={data.sso.domain} disabled={data.sso.connected || !!busy}
+        <label className="text-xs font-medium">Email domain<input aria-label="Mock SSO domain" className="block w-full mt-1 code" value={data.sso.domain} disabled={data.sso.connected || !!busy}
           onChange={(e) => patch("sso", { domain: e.target.value })} placeholder="company.example" /></label>
       </div>
       {data.sso.step === 1 && !data.sso.connected && <div className="mock-auth mt-4">

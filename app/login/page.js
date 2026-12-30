@@ -121,7 +121,7 @@ export default function LoginPage() {
         {!resetToken && (
           <div style={{ border: "1px solid var(--border)", borderRadius: 16, background: "var(--surface-solid)", padding: 14, marginTop: 14 }}>
             <p style={{ fontSize: 13, fontWeight: 600, margin: 0 }}>Try the public demo account</p>
-            <p style={{ color: "var(--dim)", fontSize: 12, margin: "6px 0 0", fontFamily: "monospace" }}>
+            <p style={{ color: "var(--dim)", fontSize: 12, margin: "6px 0 0" }}>
               {DEMO_EMAIL}<br />password: {DEMO_PASSWORD}
             </p>
             <button type="button" onClick={demoLogin} disabled={busy} style={{ ...pill, width: "100%", marginTop: 10, padding: "9px 12px", border: "1px solid var(--border)", background: "var(--surface-solid)", color: "var(--text)", fontSize: 13, opacity: busy ? 0.65 : 1 }}>
