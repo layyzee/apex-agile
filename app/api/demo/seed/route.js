@@ -313,7 +313,7 @@ async function clearDemo(ws) {
   await sql`delete from audit_log where workspace_id=${ws.id} and action like 'demo_seeded%'`;
 }
 async function counts(ws) {
-  const projects=await sql`select p.key,p.name,count(distinct i.id)::int as issues,count(distinct s.id)::int as sprints,count(distinct i.id) filter (where i.sprint_id is null)::int as backlog from projects p left join issues i on i.project_id=p.id left join sprints s on s.project_id=p.id where p.workspace_id=${ws.id} group by p.key,p.name,p.created_at order by p.created_at`;
+  const projects=await sql`select p.key,p.name,count(distinct i.id)::int as issues,count(distinct s.id)::int as sprints,count(distinct i.id) filter (where i.sprint_id is null)::int as backlog from projects p left join issues i on i.project_id=p.id left join sprints s on s.project_id=p.id where p.workspace_id=${ws.id} group by p.key,p.name,p.created_at order by case p.key when 'NW' then 1 when 'MOB' then 2 when 'PLT' then 3 when 'POR' then 4 when 'DAT' then 5 else 6 end`;
   const totals=await sql`select (select count(*)::int from issues where workspace_id=${ws.id}) as issues,(select count(*)::int from sprints where workspace_id=${ws.id}) as sprints,(select count(*)::int from workspace_pages where workspace_id=${ws.id}) as pages,(select count(*)::int from workspace_suite_items where workspace_id=${ws.id}) as suite`;
   return {projects, ...totals[0]};
 }
