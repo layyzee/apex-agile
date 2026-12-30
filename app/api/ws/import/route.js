@@ -21,8 +21,8 @@ export async function POST(req) {
   if (iTitle < 0) return Response.json({ error: "summary_column_required" }, { status: 400 });
   const projects = await sql`select id, key from projects where workspace_id = ${body.workspace_id} order by created_at limit 1`;
   if (!projects[0]) return Response.json({ error: "no_project" }, { status: 400 });
-  const count = await sql`select count(*)::int as n from issues where workspace_id = ${body.workspace_id}`;
-  let n = count[0].n, imported = 0;
+  const maxes = await sql`select coalesce(max((regexp_match(key, '-(\d+)$'))[1]::int), 1000) as n from issues where workspace_id = ${body.workspace_id}`;
+  let n = Math.max(1000, maxes[0].n) - 1000, imported = 0;
   const statusMap = { "to do":"todo", "in progress":"in_progress", "in review":"in_review", "done":"done" };
   for (const line of lines.slice(1)) {
     const c = parse(line); const title = (c[iTitle] || "").slice(0, 200);
