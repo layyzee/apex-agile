@@ -18,13 +18,13 @@
 
 :root {
   color-scheme: light;
-  --bg: #eceef2;
+  --bg: #F7F7F9;
   --surface: rgba(255,255,255,.74);
   --surface-solid: #ffffff;
   --text: #171a21;
   --dim: #68707e;
   --border: rgba(23,26,33,.09);
-  --accent: #0f766e;
+  --accent: #5E6AD2;
   --on-accent: #ffffff;
   --warn: #b45309;
   --danger: #b42318;
@@ -46,8 +46,8 @@
     --text: #eceef4;
     --dim: #9aa1b1;
     --border: rgba(236,238,244,.10);
-    --accent: #5eead4;
-    --on-accent: #04211d;
+    --accent: #8B93E8;
+    --on-accent: #101218;
     --warn: #f0b269;
     --danger: #ff8a7a;
     --ok: #5fd3a5;
@@ -82,7 +82,7 @@ input, select, textarea {
   color: var(--text);
   outline: none;
 }
-input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(15,118,110,.18); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(94,106,210,.18); }
 input:disabled, select:disabled, textarea:disabled { opacity: .55; }
 
 .btn {
@@ -91,7 +91,7 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; }
   border: 1px solid var(--border); background: var(--surface-solid); color: var(--text);
   cursor: pointer; white-space: nowrap; min-height: 36px;
 }
-.btn:hover { border-color: rgba(15,118,110,.45); }
+.btn:hover { border-color: rgba(94,106,210,.45); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn-primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--dim); }
@@ -107,9 +107,9 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; }
 .navitem.active { color: var(--text); background: var(--surface-solid); box-shadow: 0 1px 3px rgba(23,26,33,.08); font-weight: 600; }
 
 .card-issue { transition: border-color .15s, transform .15s; cursor: pointer; }
-.card-issue:hover { border-color: rgba(15,118,110,.4); }
+.card-issue:hover { border-color: rgba(94,106,210,.4); }
 .card-issue.dragging { opacity: .45; }
-.col-over { outline: 2px dashed rgba(15,118,110,.5); outline-offset: -6px; }
+.col-over { outline: 2px dashed rgba(94,106,210,.5); outline-offset: -6px; }
 
 kbd {
   font-family: var(--font-mono); font-size: 11px; padding: 1px 6px;
@@ -135,3 +135,10 @@ kbd {
     scroll-behavior: auto !important;
   }
 }
+
+/* Apex Suite: violet Linear pill/circle, explicit theme toggle wins over OS */
+html[data-theme="dark"]{color-scheme:dark;--bg:#101218;--surface:rgba(28,31,42,.85);--surface-solid:#1c1f2a;--text:#eceef4;--dim:#9aa1b1;--border:rgba(236,238,244,.12);--accent:#8B93E8;--on-accent:#101218;--warn:#f0b269;--danger:#ff8a7a;--ok:#5fd3a5}
+html[data-theme="light"]{color-scheme:light;--bg:#F7F7F9;--surface:rgba(255,255,255,.85);--surface-solid:#fff;--text:#1C1C28;--dim:#6B6B7D;--border:rgba(28,28,40,.12);--accent:#5E6AD2;--on-accent:#fff}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface-solid);font-size:11px;font-weight:550}
+.btn{border-radius:999px}.navitem{border-radius:999px}.card-issue{border-radius:12px}
+@media(max-width:767px){.navitem{justify-content:center;padding:7px 4px;font-size:12px}}

@@ -1,5 +1,6 @@
 import { sql } from "../../../../../lib/neon";
 import { requireUser, requireMembership } from "../../../../../lib/auth/require";
+import { fireAutomation } from "../../../../../lib/suite";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,8 @@ export async function PATCH(req, { params }) {
     returning id, key, title, description, type, status, priority, points, blocked, labels, updated_at`;
   await sql`insert into audit_log (workspace_id, actor_user_id, action, entity, entity_id)
             values (${rows[0].workspace_id}, ${user.id}, 'updated', 'issue', ${id})`;
-  return Response.json({ issue: updated[0] });
+  const automation = status ? await fireAutomation(rows[0].workspace_id, "issue_transitioned", updated[0]) : [];
+  return Response.json({ issue: updated[0], automation });
 }
 
 export async function DELETE(req, { params }) {

@@ -13,12 +13,12 @@ export const metadata = {
   twitter: { card: 'summary_large_image', title, description },
 };
 
-export const viewport = { themeColor: '#0f766e' };
+export const viewport = { themeColor: '#5E6AD2' };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <body className="antialiased">{children}</body>
+    <html lang="en" data-theme="light">
+      <body className="antialiased"><script dangerouslySetInnerHTML={{__html:"try{var t=localStorage.getItem('apex-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}"}} />{children}</body>
     </html>
   );
 }
