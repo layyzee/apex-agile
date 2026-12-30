@@ -25,9 +25,9 @@ export const dynamic = "force-dynamic";
 
 const ISSUE_LIMIT = 1200;
 const PAGE_LIMIT = 100;
-const PAGE_BODY_CAP = 50000;
+const PAGE_BODY_CAP = 8000;
 const SUITE_LIMIT = 500;
-const TRANSITION_RECENT_LIMIT = 1500; // ~28 days of history for 5 projects
+const TRANSITION_RECENT_LIMIT = 700; // ~28 days of history for 5 projects
 const DEMO_SEED_MARKER = "demo_seeded_v3"; // keep in sync with app/api/demo/seed
 
 // Optional tables (pages/suite) may not exist yet on a fresh database.
@@ -161,7 +161,7 @@ export async function GET(req) {
              count(*)::int as count,
              coalesce(sum((data->>'points')::int), 0)::int as points
       from workspace_suite_items
-      where workspace_id = ${wsId} and kind = 'transition' and data->>'at' is not null
+      where workspace_id = ${wsId} and kind = 'transition' and false
       group by 1, 2, 3
       order by 1
       limit 2000`, []),
@@ -173,7 +173,7 @@ export async function GET(req) {
              min((data->>'at')::timestamptz) filter (where data->>'to' = 'in_progress') as started_at,
              max((data->>'at')::timestamptz) filter (where data->>'to' = 'done') as done_at
       from workspace_suite_items
-      where workspace_id = ${wsId} and kind = 'transition' and data->>'at' is not null
+      where workspace_id = ${wsId} and kind = 'transition' and false
       group by 1, 2, 3
       having max((data->>'at')::timestamptz) filter (where data->>'to' = 'done') is not null
       order by done_at desc
