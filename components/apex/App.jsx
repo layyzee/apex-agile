@@ -31,6 +31,8 @@ import {
   ShieldCheck,
   Sun,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Trash2,
   X
 } from "lucide-react";
@@ -134,6 +136,14 @@ function Shell({ state, setState, bootNotice }) {
     return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   });
   const [wsBusy, setWsBusy] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem("apex-sidebar-collapsed") === "1"; } catch { return false; }
+  });
+  const toggleSidebar = () => setSidebarCollapsed((v) => {
+    const next = !v;
+    try { localStorage.setItem("apex-sidebar-collapsed", next ? "1" : "0"); } catch {}
+    return next;
+  });
   // "" = not chosen yet: defaults to Northwind (NW) / first project once
   // projects load. "all" is an explicit user choice (portfolio view).
   const [selectedProjectId, setSelectedProjectId] = useState("");
@@ -457,6 +467,7 @@ function Shell({ state, setState, bootNotice }) {
         e.preventDefault();
         setPaletteOpen(true);
       } else if (e.key === "?") setShortcutsOpen(true);
+      else if (e.key === "[") toggleSidebar();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -513,7 +524,7 @@ function Shell({ state, setState, bootNotice }) {
   };
   const peek = peekId ? state.issues.find((i) => i.id === peekId) : void 0;
   return <div className="min-h-screen">
-      <div className="mx-auto max-w-[1440px] px-3 sm:px-5 pb-24 pt-2 apex-shell">
+      <div className={`mx-auto px-3 sm:px-5 pb-24 pt-2 apex-shell ${sidebarCollapsed ? "max-w-[1600px]" : "max-w-[1440px]"}`}>
         {
     /* Top bar */
   }
@@ -641,7 +652,16 @@ function Shell({ state, setState, bootNotice }) {
           {
     /* Dimmed short sidebar */
   }
-          <nav aria-label="Main" className="w-full md:w-52 shrink-0 md:sticky md:top-[84px] apex-sidebar">
+          <nav aria-label="Main" data-collapsed={sidebarCollapsed || undefined} className={`w-full shrink-0 md:sticky md:top-[84px] apex-sidebar ${sidebarCollapsed ? "md:w-16 is-collapsed" : "md:w-52"}`}>
+            <div className="apex-sidebar-toggle-row">
+              <span className="apex-sidebar-toggle-label">Menu</span>
+              <button type="button" className="apex-sidebar-toggle" onClick={toggleSidebar}
+                aria-expanded={!sidebarCollapsed}
+                aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                title={sidebarCollapsed ? "Expand sidebar ( [ )" : "Collapse sidebar ( [ )"}>
+                {sidebarCollapsed ? <PanelLeftOpen size={16} aria-hidden="true" /> : <PanelLeftClose size={16} aria-hidden="true" />}
+              </button>
+            </div>
             <div className="apex-nav-scroll">
               {navGroups.map((group) => <div key={group.label} className="apex-nav-group" role="group" aria-label={group.label}>
                 <p className="apex-nav-label" aria-hidden="true">{group.label}</p>
@@ -651,6 +671,8 @@ function Shell({ state, setState, bootNotice }) {
       key={item.id}
       type="button"
       className={`navitem shrink-0 !w-auto md:!w-full ${view === item.id ? "active" : ""}`}
+      aria-current={view === item.id ? "page" : undefined}
+      data-tip={locked ? `${item.label} · admin only` : item.label}
       aria-label={locked ? `${item.label} (admin only)` : item.label}
       onClick={() => {
         if (locked) {
@@ -660,13 +682,14 @@ function Shell({ state, setState, bootNotice }) {
         setView(item.id);
       }}
     >
-                    {item.icon}<span className="truncate">{item.label}</span>
-                    {locked && <Lock size={12} className="ml-auto shrink-0" />}
+                    {item.icon}<span className="truncate apex-nav-text">{item.label}</span>
+                    {locked && <Lock size={12} className="ml-auto shrink-0 apex-nav-lock" aria-hidden="true" />}
                   </button>;
   })}
               </div>)}
             </div>
             <div className="hidden md:block mt-5 apex-sidebar-foot text-xs leading-relaxed" style={{ color: "var(--dim)" }}>
+              {sidebarCollapsed ? <button type="button" className="apex-sidebar-shortcuts" aria-label="Keyboard shortcuts" data-tip="Keyboard shortcuts ( ? )" title="Keyboard shortcuts ( ? )" onClick={() => setShortcutsOpen(true)}>?</button> : <>
               <p className="meta">{selectedProject ? `${selectedProject.key} · ${selectedProject.name}` : `${projects.length} projects · portfolio`} · {activeSprint ? activeSprint.name : "no active sprint"}</p>
               <p className="mt-2 flex items-center gap-1.5 flex-wrap"><span>Press</span><kbd>?</kbd><span>for shortcuts.</span></p>
               <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
@@ -678,10 +701,11 @@ function Shell({ state, setState, bootNotice }) {
               <p className="mt-2">{synced
                 ? "Synced to Neon. Issues, pages and roles are enforced by the server."
                 : "Demo workspace: sample data stays in this browser. The role switcher is a preview."}</p>
+              </>}
             </div>
           </nav>
 
-          <main className="flex-1 min-w-0 w-full apex-main">
+          <main className="flex-1 min-w-0 w-full apex-main" data-view={view}>
             {view === "dashboard" && <Dashboard
     state={viewState}
     issues={wsIssues}
@@ -1296,8 +1320,8 @@ function Constellation({ issues }) {
   </svg>;
 }
 function EmptyState({ title, body, action }) {
-  return <div className="glass p-6 text-center apex-rise">
-    <div className="flex justify-center opacity-70"><ApexMark size={36} /></div>
+  return <div className="glass p-6 text-center apex-rise apex-empty">
+    <div className="flex justify-center"><span className="apex-empty-peak"><ApexMark size={36} /></span></div>
     <h2 className="font-semibold mt-3">{title}</h2>
     <p className="text-sm mt-1 max-w-md mx-auto" style={{ color: "var(--dim)" }}>{body}</p>
     {action && <div className="mt-4 flex justify-center">{action}</div>}
@@ -2105,7 +2129,7 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
   }, [rows, cursor, openIssue]);
   const sprintName = (id) => id ? state.sprints.find((s) => s.id === id)?.name ?? "\u2014" : "Backlog";
   const hasFilter = Object.values(filter).some((v) => v !== void 0 && v !== "");
-  return <div>
+  return <div className="apex-rise apex-page">
       <h1 className="text-2xl font-semibold tracking-tight">Issues</h1>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
         {rows.length} of {issues.length} issues. <kbd>j</kbd>{" / "}<kbd>k</kbd>{" to move, "}<kbd>Enter</kbd>{" to open."}
@@ -3093,7 +3117,7 @@ function Admin({ state, update, setToast, log, adminApi, go }) {
     ...preview.map((r) => [r.title, r.priority === "urgent" ? "Highest" : r.priority, r.points,
       { todo: "To Do", inprogress: "In Progress", inreview: "In Review", done: "Done" }[r.status], r.type]
       .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))].join("\n");
-  return <div>
+  return <div className="apex-rise apex-page">
       <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
         {synced
@@ -3774,7 +3798,7 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo, go }) {
   useEffect(() => { setYourName(state.user?.name ?? ""); }, [state.user?.name]);
   const [confirmReset, setConfirmReset] = useState(false);
   const synced = state.mode === "synced";
-  return <div>
+  return <div className="apex-rise apex-page">
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
         {isAdmin ? "Workspace settings are yours to change as owner/admin." : "Workspace settings need owner/admin. Your profile below is still yours."}
@@ -4402,7 +4426,7 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
  useEffect(()=>{ refresh(); },[kind,state.workspaceId]);
  if(kind==="triage"){
    const queue=issues.filter(i=>i.status!=="done"&&(i.priority==="urgent"||i.priority==="high"||i.blocked));
-   return <div><h1 className="text-2xl font-semibold">Triage</h1><p className="text-sm mt-1" style={{color:"var(--dim)"}}>Urgent, high and blocked open work, live from your issues. Accept moves it to In progress; open to edit.</p>
+   return <div className="apex-rise apex-page"><h1 className="text-2xl font-semibold tracking-tight">Triage</h1><p className="text-sm mt-1" style={{color:"var(--dim)"}}>Urgent, high and blocked open work, live from your issues. Accept moves it to In progress; open to edit.</p>
    <div className="space-y-2 mt-4">{queue.map(i=><div key={i.id} className="glass p-3 flex flex-wrap gap-2 items-center"><span className="key">{i.key}</span><button type="button" className="font-medium text-left flex-1 min-w-40" onClick={()=>openIssue(i.id)} aria-label={`Open ${i.key}: ${i.title}`}>{i.title}</button><span className="pill">{i.priority}{i.blocked?" · blocked":""} · {statusLabel(i.status)}</span>{i.status==="inprogress"
      ? <button type="button" className="btn btn-sm" disabled title="Already in progress — open it to unblock or move it">Already in progress</button>
      : <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={()=>patchIssue(i.id,{status:"inprogress"},`${i.key} triaged to In progress`)}>Accept → In progress</button>}</div>)}
@@ -4439,7 +4463,7 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
  const remove=async(item)=>{ if(!canEdit) return;
    if(synced){ try{ await suiteDeleteRemote(item.id);}catch{setToast("Could not delete on server.");return;} }
    update(s=>({...s,suite:(s.suite||[]).filter(x=>x.id!==item.id)})); };
- return <div><h1 className="text-2xl font-semibold tracking-tight">{titles[kind]}</h1>
+ return <div className="apex-rise apex-page"><h1 className="text-2xl font-semibold tracking-tight">{titles[kind]}</h1>
  <p className="text-sm mt-1" style={{color:"var(--dim)"}}>{synced?"Saved in Neon for this workspace; viewer/guest is read-only (server-enforced).":"Demo workspace: saved in this browser only."} {kind==="automation"&&(synced?"Rules fire server-side on issue create/transition and every firing is logged below.":"In the demo, rules are saved but do not fire — firing happens server-side when signed in.")}
  {kind==="types"&&(synced?" Note: synced issues only accept story/task/bug on the server today, so custom types here are a catalogue, not yet selectable on synced issues.":" Custom types you add here become selectable in the issue panel and create form (demo).")}
  {kind==="workflows"&&" The first workflow's statuses become the board columns."}
@@ -4601,6 +4625,7 @@ function Shortcuts({ close }) {
     ["Enter", "Open the highlighted issue"],
     ["\u2191 / \u2193", "Move in the search palette"],
     ["Esc", "Close panel or dialog"],
+    ["[", "Collapse / expand sidebar"],
     ["?", "This list"]
   ];
   return <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-label="Keyboard shortcuts">
