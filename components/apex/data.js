@@ -173,7 +173,17 @@ export function seedState() {
       "Dev Patel moved APX-125 to In review"
     ],
     wip: { todo: 8, inprogress: 4, inreview: 3, done: 99 },
-    nextKey: 161
+    nextKey: 161,
+    suite: [
+      {id:"svc1",kind:"service",data:{title:"Laptop request — new joiner",requester:"People Ops",status:"open",priority:"high",sla:"8h"}},
+      {id:"svc2",kind:"service",data:{title:"VPN access for contractor",requester:"IT",status:"in_progress",priority:"medium",sla:"24h"}},
+      {id:"inc1",kind:"incident",data:{title:"Checkout latency spike",severity:"SEV2",status:"investigating",owner:"Priya Nair"}},
+      {id:"auto1",kind:"automation",data:{name:"Urgent bugs get flagged",when:"issue_created",ifField:"priority",ifValue:"critical",thenAction:"set_blocked",thenValue:"",enabled:true}},
+      {id:"wf1",kind:"workflow",data:{name:"Default workflow",statuses:["To do","In progress","In review","Done"]}},
+      {id:"it1",kind:"issue_type",data:{name:"Story",icon:"◆",color:"#5E6AD2"}},
+      {id:"it2",kind:"issue_type",data:{name:"Bug",icon:"●",color:"#b42318"}},
+      {id:"it3",kind:"issue_type",data:{name:"Task",icon:"■",color:"#067647"}}
+    ]
   };
 }
 export const initials = (name) => name.split(" ").map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase();

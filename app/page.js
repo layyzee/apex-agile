@@ -5,7 +5,7 @@
 import App from "../components/apex/App";
 
 export const metadata = {
-  title: "Apex Agile — Sprint work, kept calm",
+  title: "Apex Suite — Work, Pages, Service, Incidents",
   description:
     "A calm board, backlog, sprints, reports and docs for Scrum teams. Roles, WIP limits and metrics derived from your issues.",
 };

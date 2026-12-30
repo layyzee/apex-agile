@@ -1,5 +1,6 @@
 import { sql } from "../../../../lib/neon";
 import { requireUser, requireMembership } from "../../../../lib/auth/require";
+import { fireAutomation } from "../../../../lib/suite";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +50,8 @@ export async function POST(req) {
         await sql`insert into audit_log (workspace_id, actor_user_id, action, entity, entity_id)
                   values (${workspaceId}, ${user.id}, 'created', 'issue', ${rows[0].id})`;
       } catch { /* issue exists; audit is best-effort */ }
-      return Response.json({ issue: rows[0] }, { status: 201 });
+      const automation = await fireAutomation(workspaceId, "issue_created", rows[0]);
+      return Response.json({ issue: rows[0], automation }, { status: 201 });
     } catch (e) {
       lastError = e;
       if (e?.code !== "23505") break; // only unique-key collisions retry

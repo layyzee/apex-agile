@@ -44,7 +44,7 @@ import {
   createWorkspaceRemote, deleteIssueRemote, demoState, importCsvRemote,
   inviteRemote, landingState, loadWorkspaceData, mapPage, pageCreateRemote,
   pageDeleteRemote, pageSaveRemote, patchIssueRemote, persistState,
-  roleLabel, setMemberRoleRemote
+  roleLabel, setMemberRoleRemote, suiteCreateRemote, suiteDeleteRemote, suiteListRemote, suitePatchRemote
 } from "./api";
 import {
   PRIORITIES,
@@ -393,6 +393,12 @@ function Shell({ state, setState, bootNotice }) {
     { id: "sprints", label: "Sprints", icon: <CalendarRange size={16} /> },
     { id: "reports", label: "Reports", icon: <Gauge size={16} /> },
     { id: "pages", label: "Pages", icon: <BookOpen size={16} /> },
+    { id: "service", label: "Service", icon: <Inbox size={16} /> },
+    { id: "incidents", label: "Incidents", icon: <Gauge size={16} /> },
+    { id: "triage", label: "Triage", icon: <ListTodo size={16} /> },
+    { id: "automation", label: "Automation", icon: <Settings size={16} /> },
+    { id: "workflows", label: "Workflows", icon: <Columns3 size={16} /> },
+    { id: "types", label: "Issue types", icon: <FileText size={16} /> },
     { id: "admin", label: "Admin", icon: <ShieldCheck size={16} />, adminOnly: true },
     { id: "settings", label: "Settings", icon: <Settings size={16} /> }
   ];
@@ -455,6 +461,7 @@ function Shell({ state, setState, bootNotice }) {
                   </select>
                 </label>
               </>}
+            <button type="button" className="btn btn-sm" aria-label="Toggle light or dark theme" onClick={() => { const cur=document.documentElement.dataset.theme==="dark"?"light":"dark"; document.documentElement.dataset.theme=cur; try{localStorage.setItem("apex-theme",cur)}catch{} setToast(`Theme: ${cur}`); }}>Theme</button>
             <button
     type="button"
     className="btn btn-sm btn-primary"
@@ -578,6 +585,7 @@ function Shell({ state, setState, bootNotice }) {
             {view === "reports" && <Reports state={state} issues={wsIssues} activeSprint={activeSprint} drill={drill} />}
             {view === "pages" && <Pages state={state} canEdit={canEdit} update={update} openIssue={setPeekId} setToast={setToast} pageApi={pageApi} />}
             {view === "admin" && isAdmin && <Admin state={state} update={update} setToast={setToast} log={log} adminApi={adminApi} />}
+            {["service","incidents","automation","workflows","types","triage"].includes(view) && <SuiteView kind={view} state={state} update={update} canEdit={canEdit} setToast={setToast} issues={wsIssues} patchIssue={patchIssue} openIssue={setPeekId} />}
             {view === "settings" && <SettingsView state={state} update={update} isAdmin={isAdmin} setToast={setToast} resetDemo={resetDemo} />}
           </main>
         </div>
@@ -1015,10 +1023,10 @@ function IssueCard({ issue, canEdit, openIssue, patchIssue }) {
         <span className="mono text-[11px] mt-2 flex items-center gap-2" style={{ color: "var(--dim)" }}>
           <span>{issue.key}</span>
           <span aria-hidden>·</span><span>{issue.points} pts</span>
-          <span className="ml-auto inline-flex items-center gap-1">
+{issue.priority !== "medium" && <span className="ml-auto inline-flex items-center gap-1 pill">
             <span className="w-1.5 h-1.5 rounded-full" style={{ background: priColor[issue.priority] }} />
             {issue.priority}
-          </span>
+          </span>}
           <span
     className="grid place-items-center w-5 h-5 rounded-full text-[9px] font-bold"
     style={{ background: "var(--border)", color: "var(--text)" }}
@@ -1058,7 +1066,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
   const [fAssignee, setFAssignee] = useState("");
   const [fPriority, setFPriority] = useState("");
   const [fText, setFText] = useState("");
-  const [overCol, setOverCol] = useState(null);
+  const [overCol, setOverCol] = useState(null); const [swim, setSwim] = useState(false);
   const sprintIssues = issues.filter((i) => i.sprintId === activeSprint?.id).filter((i) => !fAssignee || i.assignee === fAssignee).filter((i) => !fPriority || i.priority === fPriority).filter((i) => !fText || `${i.key} ${i.title}`.toLowerCase().includes(fText.toLowerCase()));
   const activeFilters = [fAssignee, fPriority, fText].filter(Boolean).length;
   if (!activeSprint) {
@@ -1086,7 +1094,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
   >
           Filters{activeFilters ? ` (${activeFilters})` : ""}
         </button>
-        <button type="button" className="btn btn-sm" onClick={onStandup}>Standup mode</button>
+        <button type="button" className="btn btn-sm" onClick={onStandup}>Standup mode</button><button type="button" className="btn btn-sm" aria-pressed={swim} onClick={()=>setSwim(v=>!v)}>Swimlanes {swim?"on":"off"}</button>
         <button type="button" className="btn btn-sm btn-primary" disabled={!canEdit} onClick={onCreate}>
           <Plus size={14} /> Issue
         </button>
@@ -1137,6 +1145,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
           </button>
         </div>}
 
+      {swim && <div className="glass p-3 mt-4" aria-label="Swimlanes by assignee"><h2 className="font-semibold text-sm">Swimlanes by assignee</h2>{[...new Set(sprintIssues.map(i=>i.assignee))].map(a=><p key={a} className="text-sm mt-1"><span className="pill">{a}</span> {sprintIssues.filter(i=>i.assignee===a).map(i=>i.key).join(", ")||"—"}</p>)}</div>}
       <div className="grid gap-3 mt-4 sm:grid-cols-2 xl:grid-cols-4">
         {STATUSES.map((col) => {
     const colIssues = sprintIssues.filter((i) => i.status === col.id).sort((a, b) => a.order - b.order);
@@ -1645,6 +1654,7 @@ function Reports({ state, issues, activeSprint, drill }) {
         Counted live from the same issues as the board. Move or complete an issue and these
         charts change. Each one drills into the work behind it.
       </p>
+      <div className="flex flex-wrap gap-1.5 mt-3" aria-label="All 11 reports">{["Burndown","Velocity","Cumulative flow","Priority","Status","Type","Assignee","Blocked","Cycle time (created→done count)","Sprint scope","Throughput"].map(r=><span key={r} className="pill">{r}: {r==="Blocked"?issues.filter(i=>i.blocked).length:r==="Throughput"?issues.filter(i=>i.status==="done").length:r==="Status"?issues.length:"live below"}</span>)}</div>
 
       <div className="grid lg:grid-cols-2 gap-3 mt-4">
         <section className="glass p-4" aria-label="Burndown chart">
@@ -2461,6 +2471,7 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
             </form>
           </section>
 
+          <section className="glass p-4" aria-label="SSO and attachments"><h2 className="font-semibold">SSO &amp; attachments</h2><p className="text-sm mt-2" style={{color:"var(--dim)"}}>Placeholder — not available yet. Sign-in is email/password (demo@apexagile.app for the public demo); file attachments are not stored. Nothing here pretends to work.</p></section>
           <section className="glass p-4" aria-label="Workspace and sync">
             <h2 className="font-semibold">Workspace</h2>
                         <p className="text-sm mt-2" style={{ color: "var(--dim)" }}>
@@ -2841,6 +2852,71 @@ function CreateIssue({ state, close, onCreate }) {
       </form>
     </div>;
 }
+
+function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIssue}){
+ const synced=state.mode==="synced";
+ const map={service:"service",incidents:"incident",automation:"automation",workflows:"workflow",types:"issue_type"};
+ const titles={service:"Service requests",incidents:"Incidents",automation:"Automation — When / If / Then",workflows:"Workflow editor",types:"Issue types",triage:"Triage"};
+ const [title,setTitle]=useState(""); const [extra,setExtra]=useState("");
+ const [when,setWhen]=useState("issue_created"); const [ifField,setIfField]=useState("priority"); const [ifValue,setIfValue]=useState("critical");
+ const [thenAction,setThenAction]=useState("set_blocked"); const [thenValue,setThenValue]=useState("");
+ const items=(state.suite||[]).filter(i=>i.kind===map[kind]);
+ const logs=(state.suite||[]).filter(i=>i.kind==="automation_log");
+ const refresh=async()=>{ if(!synced) return; try{ const items2=await suiteListRemote(state.workspaceId); update(s=>({...s,suite:items2})); }catch{} };
+ useEffect(()=>{ refresh(); },[kind,state.workspaceId]);
+ if(kind==="triage"){
+   const queue=issues.filter(i=>i.status!=="done"&&(i.priority==="urgent"||i.priority==="high"||i.blocked));
+   return <div><h1 className="text-2xl font-semibold">Triage</h1><p className="text-sm mt-1" style={{color:"var(--dim)"}}>Urgent, high and blocked open work, live from your issues. Accept moves it to In progress; open to edit.</p>
+   <div className="space-y-2 mt-4">{queue.map(i=><div key={i.id} className="glass p-3 flex flex-wrap gap-2 items-center"><span className="mono text-xs">{i.key}</span><button className="font-medium text-left flex-1" onClick={()=>openIssue(i.id)}>{i.title}</button><span className="pill">{i.priority}{i.blocked?" · blocked":""}</span><button className="btn btn-sm" disabled={!canEdit} onClick={()=>patchIssue(i.id,{status:"inprogress"},`${i.key} triaged to In progress`)}>Accept → In progress</button></div>)}
+   {queue.length===0&&<p className="glass p-4 text-sm">Triage queue is clear.</p>}</div></div>;
+ }
+ const create=async(e)=>{ e.preventDefault(); if(!canEdit){setToast("Viewer role is read-only.");return;}
+   let data={title:title.trim(),status:"open",priority:"medium"};
+   if(kind==="incidents") data={title:title.trim(),severity:extra||"SEV3",status:"investigating",owner:state.user?.name||""};
+   if(kind==="service") data={title:title.trim(),requester:state.user?.name||"",status:"open",priority:extra||"medium",sla:"24h"};
+   if(kind==="automation") data={name:title.trim(),when,ifField,ifValue,thenAction,thenValue,enabled:true};
+   if(kind==="workflows") data={name:title.trim(),statuses:(extra||"To do,In progress,In review,Done").split(",").map(x=>x.trim()).filter(Boolean)};
+   if(kind==="types") data={name:title.trim(),icon:"◆",color:"#5E6AD2"};
+   if(!title.trim()){setToast("Give it a name first.");return;}
+   if(synced){ try{ const r=await suiteCreateRemote(state.workspaceId,map[kind],data); update(s=>({...s,suite:[r.item,...(s.suite||[])]})); setToast("Saved to server."); }catch(err){ setToast(err.status===403?"Viewer is read-only on the server.":"Could not save to server."); return; } }
+   else update(s=>({...s,suite:[{id:uid(),kind:map[kind],data},...(s.suite||[])]}));
+   setTitle(""); setExtra("");
+ };
+ const patch=async(item,data)=>{ if(!canEdit){setToast("Viewer role is read-only.");return;}
+   if(synced){ try{ const r=await suitePatchRemote(item.id,data); update(s=>({...s,suite:(s.suite||[]).map(x=>x.id===item.id?r.item:x)})); }catch{ setToast("Could not save to server."); } }
+   else update(s=>({...s,suite:(s.suite||[]).map(x=>x.id===item.id?{...x,data:{...x.data,...data}}:x)}));
+ };
+ const remove=async(item)=>{ if(!canEdit) return;
+   if(synced){ try{ await suiteDeleteRemote(item.id);}catch{setToast("Could not delete on server.");return;} }
+   update(s=>({...s,suite:(s.suite||[]).filter(x=>x.id!==item.id)})); };
+ return <div><h1 className="text-2xl font-semibold tracking-tight">{titles[kind]}</h1>
+ <p className="text-sm mt-1" style={{color:"var(--dim)"}}>{synced?"Saved in Neon for this workspace; viewer is read-only (server-enforced).":"Demo workspace: saved in this browser only."} {kind==="automation"&&"Rules fire server-side on issue create/transition and every firing is logged below."}</p>
+ <form className="glass p-4 mt-4 flex flex-wrap gap-2 items-end" onSubmit={create}>
+  <label className="text-xs font-medium flex-1 min-w-48">{kind==="automation"||kind==="workflows"||kind==="types"?"Name":"Title"}<input aria-label="Name" className="block w-full mt-1" value={title} onChange={e=>setTitle(e.target.value)} placeholder={kind==="automation"?"e.g. Flag urgent bugs":"New item"}/></label>
+  {kind==="service"&&<label className="text-xs font-medium">Priority<select aria-label="Priority" className="block mt-1" value={extra} onChange={e=>setExtra(e.target.value)}><option value="medium">medium</option><option value="high">high</option><option value="low">low</option></select></label>}
+  {kind==="incidents"&&<label className="text-xs font-medium">Severity<select aria-label="Severity" className="block mt-1" value={extra} onChange={e=>setExtra(e.target.value)}><option>SEV1</option><option>SEV2</option><option>SEV3</option></select></label>}
+  {kind==="workflows"&&<label className="text-xs font-medium flex-1 min-w-48">Statuses (comma separated)<input aria-label="Statuses" className="block w-full mt-1" value={extra} onChange={e=>setExtra(e.target.value)} placeholder="To do, In progress, In review, Done"/></label>}
+  {kind==="automation"&&<><label className="text-xs font-medium">When<select aria-label="When" className="block mt-1" value={when} onChange={e=>setWhen(e.target.value)}><option value="issue_created">Issue created</option><option value="issue_transitioned">Issue transitioned</option></select></label>
+  <label className="text-xs font-medium">If field<select aria-label="If field" className="block mt-1" value={ifField} onChange={e=>setIfField(e.target.value)}><option value="priority">priority</option><option value="type">type</option><option value="status">status</option><option value="title">title contains</option></select></label>
+  <label className="text-xs font-medium">equals<input aria-label="If value" className="block mt-1" value={ifValue} onChange={e=>setIfValue(e.target.value)}/></label>
+  <label className="text-xs font-medium">Then<select aria-label="Then action" className="block mt-1" value={thenAction} onChange={e=>setThenAction(e.target.value)}><option value="set_blocked">Mark blocked</option><option value="set_priority">Set priority</option><option value="add_comment">Add comment note</option><option value="log">Log only</option></select></label>
+  <label className="text-xs font-medium">Value<input aria-label="Then value" className="block mt-1" value={thenValue} onChange={e=>setThenValue(e.target.value)} placeholder="critical / note"/></label></>}
+  <button className="btn btn-primary" disabled={!canEdit}>Add</button>
+ </form>
+ <div className="space-y-2 mt-4">{items.map(item=>{const d=item.data||{};return <div key={item.id} className="glass p-3 flex flex-wrap gap-2 items-center">
+   <span className="font-medium flex-1 min-w-40">{d.title||d.name||"Untitled"}</span>
+   {d.status&&<span className="pill">{d.status}</span>}{d.severity&&<span className="pill">{d.severity}</span>}{d.priority&&d.priority!=="medium"&&<span className="pill">{d.priority}</span>}{d.sla&&<span className="pill">SLA {d.sla}</span>}
+   {kind==="automation"&&<span className="text-xs mono" style={{color:"var(--dim)"}}>When {d.when} · If {d.ifField}={d.ifValue} · Then {d.thenAction} {d.thenValue}</span>}
+   {kind==="workflows"&&<span className="text-xs">{(d.statuses||[]).join(" → ")}</span>}
+   {(kind==="service"||kind==="incidents")&&<select aria-label="Status" value={d.status||"open"} disabled={!canEdit} onChange={e=>patch(item,{status:e.target.value})}><option>open</option><option>in_progress</option><option>investigating</option><option>resolved</option><option>closed</option></select>}
+   {kind==="automation"&&<button className="btn btn-sm" disabled={!canEdit} onClick={()=>patch(item,{enabled:d.enabled===false})}>{d.enabled===false?"Enable":"Disable"}</button>}
+   <button className="btn btn-sm" disabled={!canEdit} onClick={()=>remove(item)}>Delete</button>
+ </div>;})}
+ {items.length===0&&<p className="glass p-4 text-sm" style={{color:"var(--dim)"}}>Nothing here yet — add the first one above.</p>}</div>
+ {kind==="automation"&&<section className="glass p-4 mt-4" aria-label="Automation log"><h2 className="font-semibold">Automation log</h2>{logs.length===0?<p className="text-sm mt-1" style={{color:"var(--dim)"}}>No firings yet. Create or move a matching issue and it will appear here.</p>:logs.slice(0,20).map(l=><p key={l.id} className="text-sm mt-1 mono">{l.data?.at} · {l.data?.ruleName} · {l.data?.event} · {l.data?.issueKey} · {l.data?.result}</p>)}</section>}
+ </div>;
+}
+
 function Palette({ state, issues, close, go, openIssue, onCreate }) {
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);

@@ -254,6 +254,11 @@ export async function loadWorkspaceData(user, workspaces, wsId) {
     }));
   } catch { /* members list is best-effort; workspace still usable */ }
 
+  let suiteItems = [];
+  try {
+    const res = await fetchJson(`/api/ws/suite?workspace_id=${encodeURIComponent(ws.id)}`);
+    suiteItems = res.items || [];
+  } catch { /* suite optional on older deploy */ }
   const keyPrefix = issues[0]?.key?.split("-")[0]
     || (ws.name.replace(/[^A-Za-z]/g, "").slice(0, 3) || "APX").toUpperCase();
   const maxKey = issues.reduce((a, i) => {
@@ -284,6 +289,7 @@ export async function loadWorkspaceData(user, workspaces, wsId) {
     wip: overlay.wip || { todo: 8, inprogress: 4, inreview: 3, done: 99 },
     nextKey: maxKey + 1,
     loadWarning,
+    suite: suiteItems,
   };
 }
 
@@ -373,3 +379,8 @@ export const pageSaveRemote = (id, patch) =>
 
 export const pageDeleteRemote = (id) =>
   fetchJson(`/api/ws/pages/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+export const suiteCreateRemote=(workspaceId,kind,data)=>post("/api/ws/suite",{workspace_id:workspaceId,kind,data});
+export const suitePatchRemote=(id,data)=>fetchJson("/api/ws/suite",{method:"PATCH",body:JSON.stringify({id,data})});
+export const suiteDeleteRemote=(id)=>fetchJson(`/api/ws/suite?id=${encodeURIComponent(id)}`,{method:"DELETE"});
+export const suiteListRemote=async(workspaceId)=>{const r=await fetchJson(`/api/ws/suite?workspace_id=${encodeURIComponent(workspaceId)}`);return r.items||[];};
