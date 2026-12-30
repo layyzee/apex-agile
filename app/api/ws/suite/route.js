@@ -8,10 +8,15 @@ export async function GET(req){
  const u=new URL(req.url); const ws=u.searchParams.get("workspace_id")||""; const kind=u.searchParams.get("kind")||"";
  if(!ws) return Response.json({error:"workspace_id_required"},{status:400});
  const role=await requireMembership(user.id,ws); if(!role) return Response.json({error:"forbidden"},{status:403});
- await ensureSuiteTable();
- const rows=kind&&SUITE_KINDS.includes(kind)
-  ? await sql`select id,kind,data,created_at,updated_at from workspace_suite_items where workspace_id=${ws} and kind=${kind} order by updated_at desc limit 300`
-  : await sql`select id,kind,data,created_at,updated_at from workspace_suite_items where workspace_id=${ws} order by updated_at desc limit 500`;
+ // GET never runs DDL: a missing table reads as empty. Transition history
+ // is excluded from the unfiltered list (bootstrap aggregates it instead);
+ // ask for kind=transition explicitly to read it raw.
+ let rows=[];
+ try{
+  rows=kind&&SUITE_KINDS.includes(kind)
+   ? await sql`select id,kind,data,created_at,updated_at from workspace_suite_items where workspace_id=${ws} and kind=${kind} order by updated_at desc limit 300`
+   : await sql`select id,kind,data,created_at,updated_at from workspace_suite_items where workspace_id=${ws} and kind<>'transition' order by updated_at desc limit 500`;
+ }catch(e){ if(e?.code!=="42P01") throw e; }
  return Response.json({items:rows});
 }
 export async function POST(req){

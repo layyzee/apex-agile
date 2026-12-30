@@ -3,21 +3,28 @@ import { requireUser, requireMembership } from "../../../../lib/auth/require";
 
 export const dynamic = "force-dynamic";
 
-// Workspace Pages (docs beside the board). Table is created lazily so no
-// migration step is needed on the free Neon tier.
-async function ensureTable() {
-  await sql`
-    create table if not exists workspace_pages (
-      id text primary key,
-      workspace_id text not null,
-      title text not null,
-      body text not null default '',
-      linked_issue_ids jsonb not null default '[]'::jsonb,
-      author text,
-      created_at timestamptz not null default now(),
-      updated_at timestamptz not null default now()
-    )`;
-  await sql`alter table workspace_pages add column if not exists project_key text`;
+// Workspace Pages (docs beside the board). Table is created lazily on the
+// write path only (memoized per process) so no migration step is needed on
+// the free Neon tier; GET never runs DDL — a missing table reads as empty.
+let pagesTableReady = null;
+function ensureTable() {
+  if (!pagesTableReady) {
+    pagesTableReady = (async () => {
+      await sql`
+        create table if not exists workspace_pages (
+          id text primary key,
+          workspace_id text not null,
+          title text not null,
+          body text not null default '',
+          linked_issue_ids jsonb not null default '[]'::jsonb,
+          author text,
+          created_at timestamptz not null default now(),
+          updated_at timestamptz not null default now()
+        )`;
+      await sql`alter table workspace_pages add column if not exists project_key text`;
+    })().catch((e) => { pagesTableReady = null; throw e; });
+  }
+  return pagesTableReady;
 }
 
 function cleanLinkedIds(value) {
@@ -33,11 +40,15 @@ export async function GET(req) {
   if (!workspaceId) return Response.json({ error: "workspace_id_required" }, { status: 400 });
   const role = await requireMembership(user.id, workspaceId);
   if (!role) return Response.json({ error: "forbidden" }, { status: 403 });
-  await ensureTable();
-  const rows = await sql`
-    select id, workspace_id, title, body, linked_issue_ids, author, project_key, created_at, updated_at
-    from workspace_pages where workspace_id = ${workspaceId}
-    order by updated_at desc limit 200`;
+  let rows = [];
+  try {
+    rows = await sql`
+      select id, workspace_id, title, body, linked_issue_ids, author, project_key, created_at, updated_at
+      from workspace_pages where workspace_id = ${workspaceId}
+      order by updated_at desc limit 200`;
+  } catch (e) {
+    if (e?.code !== "42P01") throw e; // table not created yet: no pages
+  }
   return Response.json({ pages: rows });
 }
 
