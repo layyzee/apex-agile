@@ -47,8 +47,8 @@ export default function LoginPage() {
     const invite = new URLSearchParams(window.location.search).get("invite");
     const result = await signInOrUp({ mode, name, email, password, invite });
     if (result?.error) {
-      setMsg(result.error);
-      if (result.alreadyExists) setMode("in");
+      if (result.alreadyExists) { setMode("in"); setNotice(result.error); }
+      else setMsg(result.error);
       setBusy(false);
       return;
     }

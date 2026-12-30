@@ -683,8 +683,8 @@ function Landing({ state, onExplore, bootNotice }) {
     setNotice("");
     const result = await signInOrUp({ mode, name, email, password, invite });
     if (result?.error) {
-      setError(result.error);
-      if (result.alreadyExists) setMode("in");
+      if (result.alreadyExists) { setMode("in"); setNotice(result.error); }
+      else setError(result.error);
       setBusy(false);
       return;
     }
