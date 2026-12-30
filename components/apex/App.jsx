@@ -37,6 +37,8 @@ import {
   X
 } from "lucide-react";
 import { authClient } from "../../lib/auth/client";
+import { requestPasswordReset, signInDemo, signInOrUp } from "../../lib/auth/flow";
+import { DEMO_EMAIL, DEMO_PASSWORD, isDemoEmail } from "../../lib/auth/shared";
 import {
   SERVER_ROLES, bootSynced, clearSavedDemo, createIssueRemote,
   createWorkspaceRemote, deleteIssueRemote, demoState, importCsvRemote,
@@ -70,6 +72,7 @@ const priColor = {
 };
 export default function App() {
   const [state, setState] = useState(null);
+  const [bootNotice, setBootNotice] = useState("");
   useEffect(() => {
     let live = true;
     (async () => {
@@ -81,7 +84,10 @@ export default function App() {
           return;
         }
       } catch {
-        // Signed out, or the API is unreachable: landing + demo still work.
+        // Signed out is handled inside bootSynced (401 -> null). Anything
+        // here means the workspace API failed, so say so instead of
+        // silently bouncing a signed-in user back to the sign-in form.
+        if (live) setBootNotice("We could not load your workspace just now. If you were signed in, your account is fine — refresh, or sign in again below.");
       }
       if (live) setState(landingState());
     })();
@@ -98,9 +104,9 @@ export default function App() {
         <p className="text-sm" style={{ color: "var(--dim)" }}>Opening Apex Agile…</p>
       </div>;
   }
-  return <Shell state={state} setState={setState} />;
+  return <Shell state={state} setState={setState} bootNotice={bootNotice} />;
 }
-function Shell({ state, setState }) {
+function Shell({ state, setState, bootNotice }) {
   const [view, setView] = useState("board");
   const [peekId, setPeekId] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -282,8 +288,15 @@ function Shell({ state, setState }) {
       return;
     }
     try {
-      await fetch("/api/auth/sign-out", { method: "POST" });
-    } catch { /* reload either way; boot will show the landing if signed out */ }
+      const res = await authClient.signOut();
+      if (res?.error) throw new Error("sign-out failed");
+    } catch {
+      await fetch("/api/auth/sign-out", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
+      }).catch(() => null);
+    }
     window.location.href = "/";
   };
   const resetDemo = () => {
@@ -364,6 +377,7 @@ function Shell({ state, setState }) {
   if (!state.user) {
     return <Landing
       state={state}
+      bootNotice={bootNotice}
       onExplore={() => {
         setState(demoState());
         setView("board");
@@ -646,64 +660,56 @@ function CreateWorkspace({ canCreate, onCreate, setToast }) {
     </form>;
 }
 
-function Landing({ state, onExplore }) {
+function Landing({ state, onExplore, bootNotice }) {
   const [mode, setMode] = useState("in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const invite = typeof window !== "undefined"
     ? new URLSearchParams(window.location.search).get("invite") : null;
   const active = state.sprints.find((s) => s.state === "active");
   const preview = state.issues.filter((i) => i.sprintId === active?.id);
-  // Real sign-in/up (Neon Auth), same flow as /login: accept any invite,
-  // make sure a workspace exists, then reload into the synced app.
+  // Real sign-in/up (Neon Auth) via the shared flow also used by /login:
+  // normalised email, plain-language errors, verified session + workspace
+  // before reloading, so a failure never looks like a silent bounce.
   const submit = async (e) => {
     e.preventDefault();
-    if (!email.includes("@")) {
-      setError("Enter a valid email address.");
-      return;
-    }
-    if (password.length < 8) {
-      setError("Password needs at least 8 characters.");
-      return;
-    }
-    if (mode === "up" && !name.trim()) {
-      setError("Tell us your name so the team sees it.");
-      return;
-    }
     setBusy(true);
     setError("");
-    try {
-      const res = mode === "up"
-        ? await authClient.signUp.email({ name: name.trim(), email: email.trim(), password })
-        : await authClient.signIn.email({ email: email.trim(), password });
-      if (res?.error) {
-        setError(res.error.message || "Could not sign in. Check email and password.");
-        setBusy(false);
-        return;
-      }
-      if (invite) {
-        await fetch("/api/ws/invites/accept", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ token: invite })
-        }).catch(() => null);
-      }
-      const ws = await fetch("/api/workspace").then((r) => r.json()).catch(() => null);
-      if (!ws?.workspaces?.length) {
-        await fetch("/api/workspace", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: `${name.trim() || email.split("@")[0]}'s workspace` })
-        }).catch(() => null);
-      }
-      window.location.href = "/";
-    } catch {
-      setError("Something went wrong. Try again.");
+    setNotice("");
+    const result = await signInOrUp({ mode, name, email, password, invite });
+    if (result?.error) {
+      setError(result.error);
+      if (result.alreadyExists) setMode("in");
       setBusy(false);
+      return;
     }
+    window.location.href = "/";
+  };
+  const demoLogin = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const result = await signInDemo();
+    if (result?.error) {
+      setError(result.error);
+      setBusy(false);
+      return;
+    }
+    window.location.href = "/";
+  };
+  const forgot = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const result = await requestPasswordReset(email);
+    if (result?.error) setError(result.error);
+    if (result?.notice) setNotice(result.notice);
+    setBusy(false);
   };
   return <div className="min-h-screen">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 pb-20 pt-2">
@@ -778,29 +784,53 @@ function Landing({ state, onExplore }) {
                 </div>}
               <div>
                 <label htmlFor="auth-email" className="text-sm font-medium">Work email</label>
-                <input id="auth-email" type="email" className="w-full mt-1" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" autoComplete="email" required />
+                <input id="auth-email" type="email" className="w-full mt-1" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email" required />
               </div>
               <div>
-                <label htmlFor="auth-pass" className="text-sm font-medium">Password</label>
-                <input id="auth-pass" type="password" className="w-full mt-1" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete={mode === "up" ? "new-password" : "current-password"} required minLength={8} />
+                <div className="flex items-center justify-between">
+                  <label htmlFor="auth-pass" className="text-sm font-medium">Password</label>
+                  <button type="button" className="text-xs" style={{ color: "var(--dim)" }} onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+                <input id="auth-pass" type={showPassword ? "text" : "password"} className="w-full mt-1" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete={mode === "up" ? "new-password" : "current-password"} required minLength={8} />
+                {mode === "up" && <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>At least 8 characters. No email verification step — your workspace opens straight away.</p>}
               </div>
+              {bootNotice && <p role="status" className="text-sm" style={{ color: "var(--warn)" }}>{bootNotice}</p>}
+              {notice && <p role="status" className="text-sm" style={{ color: "var(--accent)" }}>{notice}</p>}
               {error && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
               <button type="submit" className="btn btn-primary w-full justify-center" disabled={busy}>
                 {busy ? "Working…" : mode === "in" ? "Sign in" : "Create account and workspace"}
               </button>
+              {mode === "in" && <button type="button" className="text-sm w-full text-center" style={{ color: "var(--dim)" }} onClick={forgot} disabled={busy}>
+                Forgot password?
+              </button>}
             </form>
             <div className="flex items-center gap-3 my-4">
               <span className="flex-1 h-px" style={{ background: "var(--border)" }} />
               <span className="text-xs" style={{ color: "var(--dim)" }}>or</span>
               <span className="flex-1 h-px" style={{ background: "var(--border)" }} />
             </div>
-            <button type="button" className="btn w-full justify-center" onClick={onExplore}>
-              Explore demo
+            <div className="rounded-[10px] p-4" style={{ background: "var(--surface-solid)", border: "1px solid var(--border)" }}>
+              <p className="text-sm font-semibold">Try the public demo account</p>
+              <p className="mono text-xs mt-2 leading-relaxed" style={{ color: "var(--dim)" }}>
+                {DEMO_EMAIL}<br />password: {DEMO_PASSWORD}
+              </p>
+              <button type="button" className="btn w-full justify-center mt-3" onClick={demoLogin} disabled={busy}>
+                {busy ? "Working…" : "Sign in to demo workspace"}
+              </button>
+              <p className="text-xs mt-2 leading-relaxed" style={{ color: "var(--dim)" }}>
+                Seeded with four sprints of history so Reports have real data.
+                Shared demo — anyone can reset it from Settings.
+              </p>
+            </div>
+            <button type="button" className="btn btn-ghost w-full justify-center mt-3" onClick={onExplore}>
+              Explore offline demo instead
             </button>
             <p className="text-xs mt-4 leading-relaxed" style={{ color: "var(--dim)" }}>
               Signed in, your workspace syncs to Neon Postgres and roles are
-              enforced by the server. The demo is a sample workspace stored
-              only in this browser — no account, nothing leaves the page.
+              enforced by the server. The offline demo is a sample workspace
+              stored only in this browser — no account, nothing leaves the page.
             </p>
           </section>
         </div>
@@ -2441,6 +2471,28 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
             {!synced && <button type="button" className="btn mt-4" onClick={resetDemo}>
               Reset demo data
             </button>}
+            {synced && isDemoEmail(state.user?.email) && <div className="mt-4">
+              <p className="text-sm" style={{ color: "var(--dim)" }}>
+                This is the shared public demo workspace. Resetting restores
+                the seeded sprints, issues and pages for everyone.
+              </p>
+              <button type="button" className="btn mt-3" onClick={async () => {
+                const res = await fetch("/api/demo/seed", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ reset: true })
+                }).catch(() => null);
+                if (!res?.ok) {
+                  const data = await res?.json().catch(() => null);
+                  setToast(data?.detail || "Demo reset failed. Try again in a minute.");
+                  return;
+                }
+                try { localStorage.removeItem(`apex-overlay-${state.workspaceId}`); } catch { /* ignore */ }
+                window.location.href = "/";
+              }}>
+                Reset demo workspace
+              </button>
+            </div>}
           </section>
         </div>
       </div>

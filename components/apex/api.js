@@ -10,6 +10,7 @@
 //            and rolled back in the UI if a write fails.
 
 import { seedState } from "./data";
+import { isDemoEmail } from "../../lib/auth/shared";
 
 export const SERVER_ROLES = ["owner", "admin", "scrum_master", "developer", "qa", "viewer"];
 export const DEMO_KEY = "apex-demo-v1";
@@ -113,7 +114,7 @@ function mapIssue(row, idx, total, overlayIssues, activeSprintId, userName, work
     // The issues API has no assignee names; default to the signed-in user
     // rather than inventing people. Local overlay may relabel.
     assignee: ov.assignee || userName,
-    sprintId: "sprintId" in ov ? ov.sprintId : activeSprintId,
+    sprintId: "sprintId" in ov ? ov.sprintId : (row.sprint_id || activeSprintId),
     workspaceId,
     order: ov.order ?? total - idx,
     createdDay: dayIndex(row.created_at),
@@ -159,6 +160,15 @@ export async function bootSynced() {
     window.history.replaceState(null, "", window.location.pathname);
     data = await fetchJson("/api/workspace").catch(() => data);
   }
+  if (isDemoEmail(data.user.email)) {
+    // Demo account always lands in its seeded demo workspace (admin of
+    // that workspace only), never in a generic empty one.
+    await post("/api/demo/seed", {}).catch(() => null);
+    data = await fetchJson("/api/workspace").catch(() => data);
+    const demoFirst = [...(data.workspaces || [])].sort((a, b) =>
+      String(b.slug || "").startsWith("apex-demo") - String(a.slug || "").startsWith("apex-demo"));
+    if (demoFirst.length) return { user: data.user, workspaces: demoFirst };
+  }
   if (!data.workspaces?.length) {
     const name = `${data.user.name || data.user.email.split("@")[0]}'s workspace`;
     await post("/api/workspace", { name });
@@ -170,15 +180,39 @@ export async function bootSynced() {
 export async function loadWorkspaceData(user, workspaces, wsId) {
   const ws = workspaces.find((w) => w.id === wsId) || workspaces[0];
   const overlay = loadOverlay(ws.id);
-  const sprints = overlay.sprints?.length ? overlay.sprints : [{
-    id: `sp-${ws.id}-1`, name: "Sprint 1", goal: "Current sprint",
-    workspaceId: ws.id, state: "active", startLabel: "", endLabel: "",
-  }];
-  const activeSprint = sprints.find((s) => s.state === "active");
 
   // Starter issues for a fresh workspace (no-op when it already has issues;
-  // viewers get 403 and simply read what is there).
-  await post("/api/ws/seed", { workspace_id: ws.id }).catch(() => null);
+  // viewers get 403 and simply read what is there). Demo workspace is
+  // seeded by /api/demo/seed instead, with real multi-sprint history.
+  if (isDemoEmail(user.email)) {
+    await post("/api/demo/seed", {}).catch(() => null);
+  } else {
+    await post("/api/ws/seed", { workspace_id: ws.id }).catch(() => null);
+  }
+
+  // Server sprints (seeded history) merged with the local overlay: overlay
+  // state edits win for known ids, overlay-only sprints are kept, so
+  // Reports velocity reflects real completed sprints on any device.
+  let serverSprints = [];
+  try {
+    const res = await fetchJson(`/api/ws/sprints?workspace_id=${encodeURIComponent(ws.id)}`);
+    serverSprints = (res.sprints || []).map((sp) => ({
+      id: sp.id, name: sp.name, goal: sp.goal || "", workspaceId: ws.id,
+      state: sp.state, startLabel: dateLabel(sp.starts_on), endLabel: dateLabel(sp.ends_on),
+    }));
+  } catch { /* older deployment without sprints route: overlay still works */ }
+  const overlayById = Object.fromEntries((overlay.sprints || []).map((sp) => [sp.id, sp]));
+  const merged = serverSprints.map((sp) => overlayById[sp.id] ? { ...sp, state: overlayById[sp.id].state, goal: overlayById[sp.id].goal ?? sp.goal } : sp);
+  const overlayOnly = (overlay.sprints || []).filter((sp) =>
+    !serverSprints.some((x) => x.id === sp.id) &&
+    !(String(sp.id).startsWith("sp-") && serverSprints.some((x) => x.name === sp.name)));
+  const sprints = merged.length || overlayOnly.length
+    ? [...merged, ...overlayOnly]
+    : [{
+        id: `sp-${ws.id}-1`, name: "Sprint 1", goal: "Current sprint",
+        workspaceId: ws.id, state: "active", startLabel: "", endLabel: "",
+      }];
+  const activeSprint = sprints.find((s) => s.state === "active");
 
   const { issues: rows } = await fetchJson(`/api/ws/issues?workspace_id=${encodeURIComponent(ws.id)}`);
   const userName = user.name || user.email.split("@")[0];

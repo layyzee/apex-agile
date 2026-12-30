@@ -11,7 +11,7 @@ export async function GET(req) {
   const role = await requireMembership(user.id, workspaceId);
   if (!role) return Response.json({ error: "forbidden" }, { status: 403 });
   const rows = await sql`
-    select id, key, title, description, type, status, priority, points, blocked, labels, created_at, updated_at
+    select id, key, title, description, type, status, priority, points, blocked, labels, sprint_id, created_at, updated_at
     from issues where workspace_id = ${workspaceId} order by created_at desc limit 200`;
   return Response.json({ issues: rows });
 }
@@ -44,7 +44,7 @@ export async function POST(req) {
       const rows = await sql`
         insert into issues (workspace_id, project_id, key, title, description, type, status, priority, points, blocked, reporter_user_id, assignee_user_id)
         values (${workspaceId}, ${projects[0].id}, ${key}, ${title}, ${description}, ${type}, ${status}, ${priority}, ${points}, false, ${user.id}, ${user.id})
-        returning id, key, title, description, type, status, priority, points, blocked, created_at, updated_at`;
+        returning id, key, title, description, type, status, priority, points, blocked, sprint_id, created_at, updated_at`;
       try {
         await sql`insert into audit_log (workspace_id, actor_user_id, action, entity, entity_id)
                   values (${workspaceId}, ${user.id}, 'created', 'issue', ${rows[0].id})`;
