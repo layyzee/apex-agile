@@ -1011,9 +1011,14 @@ const sprintDate = (sp) => {
 };
 function compareSprints(a, b) {
   const rank = { active: 0, planned: 1, upcoming: 1, completed: 2 };
+  const da = sprintDate(a), db = sprintDate(b);
+  const na = sprintNum(a), nb = sprintNum(b);
   return (rank[a.state] ?? 3) - (rank[b.state] ?? 3)
-    || sprintDate(a) - sprintDate(b)
-    || sprintNum(a) - sprintNum(b)
+    // Dated sprints first in date order; undated (newly created) after,
+    // by sprint number, unnumbered legacy names last. Undated used to
+    // sort as epoch 0 and jump ahead of Sprint 17.
+    || (da && db ? da - db : da ? -1 : db ? 1 : 0)
+    || (na && nb ? na - nb : na ? -1 : nb ? 1 : 0)
     || String(a.name || "").localeCompare(String(b.name || ""), undefined, { numeric: true })
     || String(a.id).localeCompare(String(b.id));
 }
@@ -1110,7 +1115,12 @@ function ApexStyles() {
     .apex-rise{animation:apex-rise .45s cubic-bezier(.22,.8,.32,1) both}
     .apex-lift{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
     .apex-lift:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 45%,transparent);box-shadow:0 14px 30px -18px color-mix(in srgb,var(--accent) 55%,transparent)}
-    .apex-row{transition:background .15s ease}
+    .apex-row{transition:background .15s ease,opacity .15s ease}
+    .apex-draggable{cursor:grab}
+    .apex-draggable:active{cursor:grabbing}
+    .apex-dragging{opacity:.45}
+    .apex-grip{cursor:grab;color:var(--dim);user-select:none;line-height:1}
+    .apex-drop-hint{border-color:var(--accent)!important;color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 8%,transparent)}
     .apex-row:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
     .apex-tab{transition:background .18s ease,color .18s ease,transform .18s ease}
     .apex-tab:active{transform:scale(.97)}
@@ -1626,6 +1636,8 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
   const [sprintName, setSprintName] = useState("");
   const [sprintGoal, setSprintGoal] = useState("");
   const [dropSprint, setDropSprint] = useState(null);
+  const [dragId, setDragId] = useState(null);
+  const [overBacklog, setOverBacklog] = useState(false);
   const backlogAll = issues.filter((i) => !i.sprintId).sort((a, b) => a.order - b.order || keyNum(a) - keyNum(b));
   const q = query.trim().toLowerCase();
   const backlog = backlogAll.filter((i) => !q ||
@@ -1778,8 +1790,11 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
             {list.length > 0
               ? <ul className="mt-3 divide-y" style={{ borderColor: "var(--border)" }}>
                   {list.slice(0, 12).map((i) => <li key={i.id} draggable={canEdit}
-                    onDragStart={(e) => e.dataTransfer.setData("text/issue-id", i.id)}
-                    className="apex-row flex items-center gap-2.5 py-2 px-1 rounded-md">
+                    onDragStart={(e) => { e.dataTransfer.setData("text/issue-id", i.id); e.dataTransfer.effectAllowed = "move"; setDragId(i.id); }}
+                    onDragEnd={() => { setDragId(null); setDropSprint(null); setOverBacklog(false); }}
+                    title={canEdit ? "Drag to another sprint or back to the backlog" : undefined}
+                    className={`apex-row ${canEdit ? "apex-draggable" : ""} ${dragId === i.id ? "apex-dragging" : ""} flex items-center gap-2.5 py-2 px-1 rounded-md`}>
+                    {canEdit && <span aria-hidden="true" className="apex-grip shrink-0">⠿</span>}
                     <span className="mono text-xs w-14 shrink-0" style={{ color: "var(--dim)" }}>{i.key}</span>
                     <button type="button" className="flex-1 text-left text-sm min-w-0" onClick={() => openIssue(i.id)}
                       aria-label={`Open ${i.key}: ${i.title}`}>
@@ -1797,8 +1812,8 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                     +{list.length - 12} more in this sprint · {donePts}/{planned} pts done
                   </li>}
                 </ul>
-              : <p className="text-sm mt-3 rounded-[10px] px-3 py-3 text-center" style={{ color: "var(--dim)", border: "1px dashed var(--border)" }}>
-                  Empty — drag backlog issues here{capacity !== null ? `, aiming near ${capacity} pts` : ""}.
+              : <p className={`text-sm mt-3 rounded-[10px] px-3 py-3 text-center ${dropSprint === sprint.id ? "apex-drop-hint" : ""}`} style={{ color: "var(--dim)", border: "1px dashed var(--border)" }}>
+                  {dropSprint === sprint.id ? `Drop to plan into ${sprint.name}` : `Empty — drag backlog issues here${capacity !== null ? `, aiming near ${capacity} pts` : ""}.`}
                 </p>}
           </section>;
         })}
@@ -1845,9 +1860,11 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSelected([])}>Clear selection</button>
         </div>}
 
-      <div className="glass mt-3 divide-y" style={{ borderColor: "var(--border)" }}
-        onDragOver={(e) => e.preventDefault()}
+      <div className={`glass mt-3 divide-y ${overBacklog ? "col-over" : ""}`} style={{ borderColor: "var(--border)" }}
+        onDragOver={(e) => { e.preventDefault(); setOverBacklog(true); }}
+        onDragLeave={() => setOverBacklog(false)}
         onDrop={(e) => {
+          e.preventDefault(); setOverBacklog(false); setDragId(null);
           const id = e.dataTransfer.getData("text/issue-id");
           const issue = issues.find((i) => i.id === id);
           if (issue && issue.sprintId) patchIssue(id, { sprintId: null }, `${issue.key} returned to backlog`);
@@ -1862,10 +1879,13 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
               {header} · {backlog.filter((i) => groupKey(i) === header).length}
             </p>}
             <div draggable={canEdit}
-              onDragStart={(e) => e.dataTransfer.setData("text/issue-id", issue.id)}
+              onDragStart={(e) => { e.dataTransfer.setData("text/issue-id", issue.id); e.dataTransfer.effectAllowed = "move"; setDragId(issue.id); }}
+              onDragEnd={() => { setDragId(null); setDropSprint(null); setOverBacklog(false); }}
               onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => { e.preventDefault(); e.stopPropagation(); reorder(e.dataTransfer.getData("text/issue-id"), issue.id); }}
-              className="apex-row flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2.5">
+              onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setDragId(null); const did = e.dataTransfer.getData("text/issue-id"); const dragged = issues.find((i) => i.id === did); if (dragged && dragged.sprintId) patchIssue(did, { sprintId: null }, `${dragged.key} returned to backlog`); else reorder(did, issue.id); }}
+              title={canEdit ? "Drag to reprioritise, or up into a sprint to plan it" : undefined}
+              className={`apex-row ${canEdit ? "apex-draggable" : ""} ${dragId === issue.id ? "apex-dragging" : ""} flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2.5`}>
+              {canEdit && <span aria-hidden="true" className="apex-grip shrink-0">⠿</span>}
               <input type="checkbox" aria-label={`Select ${issue.key}`} checked={selected.includes(issue.id)}
                 onChange={() => toggle(issue.id)} className="w-4 h-4 shrink-0" />
               <span className="mono text-xs w-14 shrink-0" style={{ color: "var(--dim)" }}>{issue.key}</span>

@@ -28,7 +28,7 @@ const PAGE_LIMIT = 100;
 const PAGE_BODY_CAP = 8000;
 const SUITE_LIMIT = 500;
 const TRANSITION_RECENT_LIMIT = 450; // ~28 days of history for 5 projects
-const DEMO_SEED_MARKER = "demo_seeded_v5"; // keep in sync with app/api/demo/seed
+const DEMO_SEED_MARKER = "demo_seeded_v6"; // keep in sync with app/api/demo/seed
 
 // Optional tables (pages/suite) may not exist yet on a fresh database.
 async function optional(promise, fallback) {

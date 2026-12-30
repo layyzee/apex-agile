@@ -22,11 +22,11 @@ export const dynamic = "force-dynamic";
 // Writes are bulk jsonb_to_recordset inserts with deterministic ids
 // (derived from workspace + natural key) and ON CONFLICT DO NOTHING, so a
 // reset is a handful of queries and two tabs seeding at once converge
-// instead of duplicating. Marker demo_seeded_v5: a v2 workspace auto-
+// instead of duplicating. Marker demo_seeded_v6: a v2 workspace auto-
 // upgrades on next demo boot (bootstrap flags demoNeedsSeed, client posts
 // here once).
 const DEMO_WORKSPACE_NAME = "Apex Demo — 5 projects";
-const SEED_MARKER = "demo_seeded_v5"; // keep in sync with app/api/bootstrap
+const SEED_MARKER = "demo_seeded_v6"; // keep in sync with app/api/bootstrap
 const PEOPLE = ["Priya Nair", "Arjun Mehta", "Sara Thomas", "Dev Patel", "Balaji Palani", "Meera Iyer", "Kavya Reddy"];
 const PROJECTS = [
  {
@@ -837,7 +837,7 @@ export async function POST(req) {
   const ws = await ensureDemoWorkspace(user);
   const seeded = await sql`select count(*)::int as n from audit_log where workspace_id=${ws.id} and action=${SEED_MARKER}`;
   if (seeded[0].n > 0 && !reset) {
-    return Response.json({ ok: true, seeded: 0, reason: "already_seeded", seedVersion: 4, workspace_id: ws.id, role: "admin", ...(await counts(ws)) });
+    return Response.json({ ok: true, seeded: 0, reason: "already_seeded", seedVersion: 6, workspace_id: ws.id, role: "admin", ...(await counts(ws)) });
   }
   if (reset) {
     const recent = await sql`select count(*)::int as n from audit_log where workspace_id=${ws.id} and action='demo_reset' and created_at>now()-interval '60 seconds'`;
@@ -853,7 +853,7 @@ export async function POST(req) {
             where not exists (select 1 from audit_log where workspace_id=${ws.id} and action=${SEED_MARKER})`;
   const totals = await counts(ws);
   return Response.json({
-    ok: true, seeded: totals.issues, seedVersion: 4, ...totals,
+    ok: true, seeded: totals.issues, seedVersion: 6, ...totals,
     workspace_id: ws.id, role: "admin", reset, upgraded: !reset,
     seedMs: Date.now() - t0, stats: data.stats,
   }, { status: 201 });
