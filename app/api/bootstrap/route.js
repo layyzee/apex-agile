@@ -27,8 +27,8 @@ const ISSUE_LIMIT = 1200;
 const PAGE_LIMIT = 100;
 const PAGE_BODY_CAP = 8000;
 const SUITE_LIMIT = 500;
-const TRANSITION_RECENT_LIMIT = 700; // ~28 days of history for 5 projects
-const DEMO_SEED_MARKER = "demo_seeded_v4"; // keep in sync with app/api/demo/seed
+const TRANSITION_RECENT_LIMIT = 450; // ~28 days of history for 5 projects
+const DEMO_SEED_MARKER = "demo_seeded_v5"; // keep in sync with app/api/demo/seed
 
 // Optional tables (pages/suite) may not exist yet on a fresh database.
 async function optional(promise, fallback) {
@@ -106,7 +106,6 @@ export async function GET(req) {
              coalesce(i.points, 0)::int as points, i.blocked, i.labels,
              i.sprint_id, i.project_id, p.key as project_key,
              p.name as project_name, e.title as epic,
-             i.assignee_user_id, i.reporter_user_id,
              i.created_at, i.updated_at
       from issues i
       join projects p on p.id = i.project_id
@@ -151,21 +150,12 @@ export async function GET(req) {
       from workspace_suite_items
       where workspace_id = ${wsId} and kind = 'transition'
         and (data->>'at')::timestamptz >= now() - interval '28 days'
+        and (data->>'sprintId' in (select id::text from sprints where workspace_id = ${wsId} and state = 'active')
+             or data->>'to' = 'done')
       order by (data->>'at') desc nulls last
       limit ${TRANSITION_RECENT_LIMIT}`, []),
     // CFD input: transitions into each status, per project per day.
-    optional(sql`
-      select to_char(date_trunc('day', (data->>'at')::timestamptz), 'YYYY-MM-DD') as day,
-             data->>'projectKey' as project_key,
-             data->>'to' as to_status,
-             count(*)::int as count,
-             coalesce(sum((data->>'points')::int), 0)::int as points
-      from workspace_suite_items
-      where workspace_id = ${wsId} and kind = 'transition'
-        and (data->>'at')::timestamptz >= now() - interval '35 days'
-      group by 1, 2, 3
-      order by 1
-      limit 2000`, []),
+    Promise.resolve([]), // daily aggregate unused by UI; dropped for payload
     // Control-chart input: started -> done per completed issue.
     optional(sql`
       select data->>'issueId' as issue_id, data->>'issueKey' as issue_key,
@@ -179,7 +169,7 @@ export async function GET(req) {
       group by 1, 2, 3
       having max((data->>'at')::timestamptz) filter (where data->>'to' = 'done') is not null
       order by done_at desc
-      limit 800`, []),
+      limit 150`, []),
     sql`
       select
         exists(select 1 from audit_log
