@@ -402,3 +402,63 @@ input,select,textarea{border-radius:12px}
 html[data-theme="dark"] .card-issue{background:#242837!important;box-shadow:0 2px 8px rgba(0,0,0,.4),0 16px 30px -20px rgba(0,0,0,.8)}
 html[data-theme="dark"] .board-column{background:color-mix(in srgb,#fff 4%,#171a24)}
 @media(max-width:640px){.board-surface{padding:12px;border-radius:18px}.board-toolbar{border-radius:18px}.board-toolbar .segmented{margin-left:0;width:100%}.sprint-hero{padding:14px}}
+
+/* Collapsible sidebar: 208px labels/groups <-> 64px icon rail (Balaji 2026-12-30) */
+.apex-sidebar{transition:width .22s ease,padding .22s ease}
+.apex-layout>.apex-main{transition:max-width .22s ease}
+.apex-sidebar-toggle-row{display:none}
+@media(min-width:768px){
+ .apex-sidebar-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 10px}
+ .apex-sidebar-toggle-label{font-size:10.5px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);padding-left:8px}
+ .apex-sidebar-toggle{display:grid;place-items:center;width:32px;height:32px;border-radius:999px;border:1px solid var(--border);background:color-mix(in srgb,var(--surface-solid) 80%,transparent);color:var(--dim);cursor:pointer;flex:0 0 auto}
+ .apex-sidebar-toggle:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--border))}
+ .apex-sidebar-toggle:focus-visible,.apex-sidebar .navitem:focus-visible,.apex-sidebar-shortcuts:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ /* collapsed rail */
+ .apex-sidebar.is-collapsed{width:64px;padding:10px 8px}
+ .apex-sidebar.is-collapsed .apex-sidebar-toggle-row{justify-content:center}
+ .apex-sidebar.is-collapsed .apex-sidebar-toggle-label{display:none}
+ .apex-sidebar.is-collapsed .apex-nav-label{display:none}
+ .apex-sidebar.is-collapsed .apex-nav-group{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+ .apex-sidebar.is-collapsed .apex-nav-group:last-child{border-bottom:0;padding-bottom:0}
+ .apex-sidebar.is-collapsed .navitem{justify-content:center;padding:8px 0;min-height:38px;position:relative}
+ .apex-sidebar.is-collapsed .apex-nav-text,.apex-sidebar.is-collapsed .apex-nav-lock{display:none}
+ .apex-sidebar.is-collapsed .apex-sidebar-foot{margin-top:10px;padding:10px 0 2px;text-align:center}
+ .apex-sidebar-shortcuts{display:grid;place-items:center;width:32px;height:32px;margin:0 auto;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--dim);font-weight:650;cursor:pointer;position:relative}
+ .apex-sidebar-shortcuts:hover{color:var(--accent)}
+ /* tooltips: hover + keyboard focus, rail only */
+ .apex-sidebar.is-collapsed .navitem::after,.apex-sidebar.is-collapsed .apex-sidebar-shortcuts::after{content:attr(data-tip);position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%) translateX(-3px);padding:5px 10px;border-radius:999px;background:var(--text);color:var(--bg);font-size:12px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s ease,transform .15s ease;z-index:60;box-shadow:0 8px 20px -8px rgba(0,0,0,.45)}
+ .apex-sidebar.is-collapsed .navitem:hover::after,.apex-sidebar.is-collapsed .navitem:focus-visible::after,.apex-sidebar.is-collapsed .apex-sidebar-shortcuts:hover::after,.apex-sidebar.is-collapsed .apex-sidebar-shortcuts:focus-visible::after{opacity:1;transform:translateY(-50%) translateX(0)}
+}
+@media(prefers-reduced-motion:reduce){.apex-sidebar,.apex-layout>.apex-main,.apex-sidebar.is-collapsed .navitem::after{transition:none}}
+
+/* Creative every-page pass: one peak identity, per-view moment, no dead controls */
+::selection{background:color-mix(in srgb,var(--accent) 28%,transparent)}
+.apex-main h1{position:relative;padding-bottom:10px}
+.apex-main h1::after{content:"";position:absolute;left:0;bottom:0;width:44px;height:3px;border-radius:999px;background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 35%,transparent))}
+.apex-main[data-view="board"] h1::after,.apex-main[data-view="dashboard"] h1::after{width:64px}
+.apex-main[data-view="incidents"] h1::after{background:linear-gradient(90deg,var(--danger),transparent)}
+.apex-main[data-view="service"] h1::after{background:linear-gradient(90deg,var(--ok),transparent)}
+.apex-main[data-view="reports"] h1::after{background:linear-gradient(90deg,var(--warn),transparent)}
+.apex-main section.glass,.apex-main article.glass,.apex-main form.glass{transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.apex-main section.glass:hover,.apex-main article.glass:hover{border-color:color-mix(in srgb,var(--accent) 26%,var(--border));box-shadow:0 14px 32px -24px color-mix(in srgb,var(--accent) 65%,transparent)}
+.btn{transition:transform .12s ease,background .15s ease,border-color .15s ease,color .15s ease}
+.btn:not(:disabled):hover{transform:translateY(-1px)}
+.btn:not(:disabled):active{transform:translateY(0) scale(.98)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{transition:border-color .15s ease,box-shadow .15s ease}
+input:focus,select:focus,textarea:focus{border-color:color-mix(in srgb,var(--accent) 55%,var(--border));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.apex-sidebar .navitem{position:relative;transition:background .15s ease,color .15s ease,transform .12s ease}
+.apex-sidebar .navitem:not(.active):hover{transform:translateX(2px)}
+@media(max-width:767px){.apex-sidebar .navitem:not(.active):hover{transform:none}}
+.apex-sidebar .navitem.active::before{content:"";position:absolute;left:4px;top:50%;width:3px;height:16px;border-radius:999px;background:var(--accent);transform:translateY(-50%)}
+.apex-sidebar.is-collapsed .navitem.active::before{left:2px}
+.apex-empty{background:radial-gradient(420px 180px at 50% -40px,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%),var(--surface)}
+.apex-empty-peak{display:grid;place-items:center;width:64px;height:64px;border-radius:999px;background:color-mix(in srgb,var(--accent) 12%,var(--surface-solid));border:1px solid color-mix(in srgb,var(--accent) 28%,var(--border));box-shadow:0 14px 28px -18px color-mix(in srgb,var(--accent) 80%,transparent)}
+.apex-row{transition:background .14s ease}
+.apex-row:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.pill{transition:transform .12s ease}
+button.pill:hover{transform:translateY(-1px)}
+.apex-toast{border-radius:999px!important;box-shadow:0 18px 36px -18px rgba(0,0,0,.45)}
+html[data-theme="dark"] .apex-empty{background:radial-gradient(420px 180px at 50% -40px,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%),var(--surface)}
+@media(prefers-reduced-motion:reduce){.btn,.apex-main section.glass,.apex-main article.glass,.apex-sidebar .navitem{transition:none}.btn:not(:disabled):hover,.apex-sidebar .navitem:not(.active):hover{transform:none}}
