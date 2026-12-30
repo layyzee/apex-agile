@@ -483,7 +483,7 @@ function Shell({ state, setState, bootNotice }) {
             <CreateWorkspace canCreate={synced ? true : canEdit} onCreate={createWorkspace} setToast={setToast} />
             <select aria-label="Project" value={effectiveProjectId} onChange={(e)=>{setSelectedProjectId(e.target.value); setPeekId(null);}} className="header-select project-select !py-1.5 font-medium" title={effectiveProjectId === "all" ? "All projects · portfolio" : projects.find((p) => p.id === effectiveProjectId) ? `${projects.find((p) => p.id === effectiveProjectId).key} · ${projects.find((p) => p.id === effectiveProjectId).name}` : "Pick a project"}>
               <option value="all">All projects · portfolio ({projects.length})</option>
-              {projects.map(p=><option key={p.id} value={p.id}>{p.key} · {p.name}</option>)}
+              {projectOptions(projects).map(p=><option key={p.id} value={p.id}>{p.key} · {p.name}</option>)}
             </select>
           </div>
           <div className="apex-header-actions flex items-center gap-2 ml-auto flex-wrap">
@@ -974,13 +974,84 @@ function sprintProjectKey(sprint, issues) {
 }
 const sprintInProject = (sprint, proj, issues) =>
   !!proj && (sprint.projectId === proj.id || sprintProjectKey(sprint, issues) === proj.key);
+
+// Dropdown hygiene: one canonical list for people/projects/sprints.
+// Demo seed people live on issue labels, real members live in memberships,
+// and every project reuses sprint names (Sprint 12 exists in NW and MOB),
+// so raw merges duplicate people and sprint labels. Dedupe by stable id
+// first, then normalised name, and always scope sprints to one project.
+const normName = (v) => String(v || "").trim().replace(/\s+/g, " ").toLowerCase();
+function peopleOptions(state, extra = []) {
+  const byKey = new Map();
+  const add = (raw, identity = "") => {
+    const name = String(raw || "").trim().replace(/\s+/g, " ");
+    if (!name) return;
+    const key = normName(name);
+    if (!byKey.has(key)) byKey.set(key, { name, identity: String(identity || key) });
+  };
+  (state?.members || []).forEach((m) => add(m.name, m.id || m.email));
+  add(state?.user?.name, state?.user?.id || state?.user?.email);
+  (state?.issues || []).forEach((i) => { add(i.assignee); add(i.reporter); });
+  (extra || []).forEach((name) => add(name));
+  return [...byKey.values()].map((x) => x.name)
+    .sort((a, b) => (a === "Unassigned") - (b === "Unassigned") || a.localeCompare(b));
+}
+function projectOptions(projects) {
+  const seen = new Set();
+  return (projects || []).filter((proj) => {
+    const key = proj.id || normName(`${proj.key} ${proj.name}`);
+    if (!key || seen.has(key)) return false;
+    seen.add(key); return true;
+  });
+}
+const sprintNum = (sp) => { const m = String(sp?.name || "").match(/(\d+)\s*$/); return m ? Number(m[1]) : 0; };
+const sprintDate = (sp) => {
+  const t = Date.parse(sp?.startsOn || sp?.starts_on || "");
+  return Number.isFinite(t) ? t : 0;
+};
+function compareSprints(a, b) {
+  const rank = { active: 0, planned: 1, upcoming: 1, completed: 2 };
+  return (rank[a.state] ?? 3) - (rank[b.state] ?? 3)
+    || sprintDate(a) - sprintDate(b)
+    || sprintNum(a) - sprintNum(b)
+    || String(a.name || "").localeCompare(String(b.name || ""), undefined, { numeric: true })
+    || String(a.id).localeCompare(String(b.id));
+}
+function dedupeSprints(sprints, currentId = null) {
+  const byId = new Map();
+  (sprints || []).forEach((sp) => { if (sp?.id && !byId.has(sp.id)) byId.set(sp.id, sp); });
+  const byLabel = new Map();
+  [...byId.values()].forEach((sp) => {
+    const key = `${sp.projectId || sp.projectKey || ""}|${normName(sp.name)}|${sp.state || ""}`;
+    const prev = byLabel.get(key);
+    if (!prev || sp.id === currentId) byLabel.set(key, sp);
+  });
+  return [...byLabel.values()].sort(compareSprints);
+}
+function sprintOptionsForProject(sprints, project, issues = [], { currentId = null, includeCompleted = false } = {}) {
+  const scoped = (sprints || []).filter((sp) => {
+    if (!includeCompleted && sp.state === "completed" && sp.id !== currentId) return false;
+    if (!project) return true;
+    if (sp.projectId || sp.projectKey) return sprintInProject(sp, project, issues);
+    return true; // legacy unscoped sprint: only option for a single-project workspace
+  });
+  return dedupeSprints(scoped, currentId);
+}
+const sprintOptionLabel = (sp, showProject = false) =>
+  `${showProject && sp.projectKey ? `${sp.projectKey} · ` : ""}${sp.name} · ${sp.state === "active" ? "Active" : sp.state === "completed" ? "Completed" : "Upcoming"}`;
+
 // Capacity = average points done across the last 3 completed sprints.
 function velocityFor(sprints, issues) {
-  const completed = sprints.filter((sp) => sp.state === "completed");
-  const samples = completed.slice(-3).map((sp) => {
+  // One definition everywhere (Backlog, Sprints, Reports, portfolio):
+  // avg done points of the last 3 completed sprints *in this scope*,
+  // chronologically sorted, deduped, and ignoring sprints with no issues
+  // in scope (another project's sprint must not drag capacity to ~40).
+  const completed = dedupeSprints(sprints.filter((sp) => sp.state === "completed"))
+    .sort((a, b) => sprintDate(a) - sprintDate(b) || sprintNum(a) - sprintNum(b));
+  const samples = completed.map((sp) => {
     const list = issues.filter((i) => i.sprintId === sp.id);
     return { sprint: sp, committed: sumPts(list), done: sumPts(list.filter((i) => i.status === "done")) };
-  });
+  }).filter((x) => x.committed > 0).slice(-3);
   return {
     samples,
     completedCount: completed.length,
@@ -1255,7 +1326,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
       sub: `${backlog.reduce((a, i) => a + i.points, 0)} points unplanned`,
       onClick: () => portfolio ? go("backlog") : go("backlog") },
   ];
-  const workload = [...new Set([...state.members.map(m=>m.name),...open.map(i=>i.assignee)])].map((name) => ({
+  const workload = peopleOptions(state, open.map(i=>i.assignee)).map((name) => ({
     name,
     open: open.filter((i) => i.assignee === name).length,
     points: open.filter((i) => i.assignee === name).reduce((a, i) => a + i.points, 0)
@@ -1492,7 +1563,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
     onChange={(e) => setFAssignee(e.target.value)}
   >
               <option value="">Everyone</option>
-              {[...new Set([...state.members.map(m=>m.name),...(state.issues||[]).map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
+              {peopleOptions(state).map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Priority
@@ -1567,10 +1638,12 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
         : String(groupKey(a)).localeCompare(String(groupKey(b))) || a.order - b.order || keyNum(a) - keyNum(b));
   const shown = ordered.slice(0, visible);
   // Planning stack: active + planned (upcoming) sprints above the backlog.
-  const stack = state.sprints
-    .filter((sp) => sp.workspaceId === state.workspaceId && sp.state !== "completed")
-    .sort((a, b) => (a.state === "active" ? 0 : 1) - (b.state === "active" ? 0 : 1));
-  const vel = velocityFor(state.sprints.filter((sp) => sp.workspaceId === state.workspaceId), issues);
+  const backlogProject = (state.projects || []).find((p) => p.id === state.selectedProjectId) || null;
+  const stack = sprintOptionsForProject(
+    state.sprints.filter((sp) => sp.workspaceId === state.workspaceId), backlogProject, issues);
+  const vel = velocityFor(
+    sprintOptionsForProject(state.sprints.filter((sp) => sp.workspaceId === state.workspaceId),
+      backlogProject, issues, { includeCompleted: true }), issues);
   const capacity = vel.avg;
   const toggle = (id) => setSelected((sel) => sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
   const reorder = (dragId, targetId) => {
@@ -1757,12 +1830,12 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
           <select aria-label="Bulk plan into sprint" defaultValue="" disabled={!canEdit} className="max-w-full"
             onChange={(e) => { const sp = stack.find((x) => x.id === e.target.value); if (sp) planInto(selected, sp); }}>
             <option value="">Plan into sprint…</option>
-            {stack.map((sp) => <option key={sp.id} value={sp.id}>{sp.name} ({sp.state === "active" ? "active" : "upcoming"})</option>)}
+            {stack.map((sp) => <option key={sp.id} value={sp.id}>{sprintOptionLabel(sp)}</option>)}
           </select>
           <select aria-label="Bulk assign to" defaultValue="" disabled={!canEdit}
             onChange={(e) => { if (e.target.value) bulk({ assignee: e.target.value }, `assigned to ${e.target.value}`); }}>
             <option value="">Assign to…</option>
-            {[...new Set([...state.members.map(m=>m.name),...(state.issues||[]).map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
+            {peopleOptions(state).map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
           <select aria-label="Bulk set priority" defaultValue="" disabled={!canEdit}
             onChange={(e) => { if (e.target.value) bulk({ priority: e.target.value }, `set to ${e.target.value} priority`); }}>
@@ -1813,7 +1886,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                 className="!py-1 text-xs max-w-[130px] shrink-0"
                 onChange={(e) => { const sp = stack.find((x) => x.id === e.target.value); if (sp) planInto([issue.id], sp); }}>
                 <option value="">To sprint…</option>
-                {stack.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+                {stack.map((sp) => <option key={sp.id} value={sp.id}>{sprintOptionLabel(sp)}</option>)}
               </select>
             </div>
           </div>;
@@ -1881,7 +1954,7 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
     onChange={(e) => setFilter({ ...filter, assignee: e.target.value || void 0 })}
   >
             <option value="">Everyone</option>
-            {[...new Set([...state.members.map(m=>m.name),...(state.issues||[]).map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
+            {peopleOptions(state).map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </label>
         <label className="text-xs font-medium">Priority
@@ -1958,7 +2031,10 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
 function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, sprintApi }) {
   const [name, setName] = useState("");
   const [goal, setGoal] = useState("");
-  const sprints = state.sprints.filter((sp) => sp.workspaceId === state.workspaceId);
+  const sprintProject = (state.projects || []).find((p) => p.id === state.selectedProjectId) || null;
+  const sprints = sprintOptionsForProject(
+    state.sprints.filter((sp) => sp.workspaceId === state.workspaceId),
+    sprintProject, issues, { includeCompleted: true });
   const bucket = (sp) => sp.state === "active" ? "active"
     : sp.state === "completed" ? "completed" : "upcoming";
   const [tab, setTab] = useState(() =>
@@ -2146,7 +2222,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
   const allSprints = portfolioSprints || state.sprints.filter((sp) => sp.workspaceId === state.workspaceId);
   const scopeProject = scope === "all" ? null : projects.find((p) => p.id === scope) || null;
   const scopeIssues = scopeProject ? allIssues.filter((i) => issueInProject(i, scopeProject)) : allIssues;
-  const scopeSprints = scopeProject ? allSprints.filter((sp) => sprintInProject(sp, scopeProject, allIssues)) : allSprints;
+  const scopeSprints = dedupeSprints(scopeProject ? allSprints.filter((sp) => sprintInProject(sp, scopeProject, allIssues)) : allSprints);
   const todayIdx = state.todayIdx ?? 6;
   const activeList = scopeSprints.filter((sp) => sp.state === "active");
   const activeIds = activeList.map((sp) => sp.id);
@@ -2195,14 +2271,14 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
   }));
 
   // Sprint report
-  const completedSprints = scopeSprints.filter((sp) => sp.state === "completed");
+  const completedSprints = scopeSprints.filter((sp) => sp.state === "completed").sort((a, b) => sprintDate(a) - sprintDate(b) || sprintNum(a) - sprintNum(b));
   const sprintReport = completedSprints.find((sp) => sp.id === sprintReportId)
     || completedSprints[completedSprints.length - 1] || null;
   const srIssues = sprintReport ? scopeIssues.filter((i) => i.sprintId === sprintReport.id) : [];
   const srDone = srIssues.filter((i) => i.status === "done");
 
   // Velocity
-  const velocityRows = scopeSprints.map((sp) => {
+  const velocityRows = [...scopeSprints].sort((a, b) => sprintDate(a) - sprintDate(b) || sprintNum(a) - sprintNum(b)).map((sp) => {
     const list = scopeIssues.filter((i) => i.sprintId === sp.id);
     return { name: `${sp.projectKey ? `${sp.projectKey} ` : ""}${sp.name.replace("Sprint ", "S")}`,
       committed: sumPts(list), done: sumPts(list.filter((i) => i.status === "done")),
@@ -3192,7 +3268,12 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
 function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDelete }) {
   const [comment, setComment] = useState("");
   useEffect(()=>{let live=true;if(state.mode==="synced"&&!issue.desc){issueDetailRemote(issue.id).then(row=>{if(live&&row?.description)update(st=>({...st,issues:st.issues.map(i=>i.id===issue.id?{...i,desc:row.description}:i)}));}).catch(()=>null);}return()=>{live=false};},[issue.id]);
-  const sprints = state.sprints.filter((s) => s.workspaceId === issue.workspaceId);
+  const peekProject = (state.projects || []).find((p) => p.id === issue.projectId || p.key === issue.projectKey)
+    || { id: issue.projectId, key: issue.projectKey };
+  const sprints = sprintOptionsForProject(
+    state.sprints.filter((s) => s.workspaceId === issue.workspaceId),
+    peekProject, state.issues || [], { currentId: issue.sprintId });
+  const people = peopleOptions(state, [issue.assignee, issue.reporter]);
   return <div className="fixed inset-0 z-40" role="dialog" aria-label={`Issue ${issue.key}`}>
       <button
     type="button"
@@ -3269,8 +3350,14 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
       `${issue.key} assigned to ${e.target.value}`
     )}
   >
-              {[...new Set([...state.members.map(m=>m.name),...(state.issues||[]).map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
-              {!state.members.some((m) => m.name === issue.assignee) && <option value={issue.assignee}>{issue.assignee}</option>}
+              {people.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-medium">Reporter
+            <select aria-label="Issue reporter" className="block w-full mt-1"
+              value={issue.reporter || issue.assignee} disabled={!canEdit}
+              onChange={(e) => patchIssue(issue.id, { reporter: e.target.value }, `${issue.key} reporter set to ${e.target.value}`)}>
+              {people.map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Priority
@@ -3319,7 +3406,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
     onChange={(e) => patchIssue(issue.id, { sprintId: e.target.value || null })}
   >
               <option value="">Backlog</option>
-              {sprints.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {sprints.map((s) => <option key={s.id} value={s.id}>{sprintOptionLabel(s)}</option>)}
             </select>
           </label>
         </div>
@@ -3385,6 +3472,7 @@ function CreateIssue({ state, close, onCreate }) {
   const [priority, setPriority] = useState("medium");
   const [points, setPoints] = useState(3);
   const [assignee, setAssignee] = useState(state.user?.name ?? state.members[0]?.name ?? "");
+  const [reporter, setReporter] = useState(state.user?.name ?? state.members[0]?.name ?? "");
   const [projectId, setProjectId] = useState(state.selectedProjectId && state.selectedProjectId!=="all" ? state.selectedProjectId : state.projects?.[0]?.id || "");
   const project = (state.projects||[]).find(p=>p.id===projectId);
   const [sprintId, setSprintId] = useState("");
@@ -3422,10 +3510,11 @@ function CreateIssue({ state, close, onCreate }) {
         type,
         points,
         assignee,
+        reporter,
         sprintId: sprintId || null,
         workspaceId: state.workspaceId,
         projectId: project?.id || null, projectKey: project?.key || null, projectName: project?.name || "",
-        labels: project ? [project.name] : [],
+        labels: [...(project ? [project.name] : []), `assignee:${assignee}`, `reporter:${reporter}`],
         order: 2e3 + state.nextKey,
         createdDay: 6,
         completedDay: status === "done" ? 6 : null,
@@ -3466,9 +3555,11 @@ function CreateIssue({ state, close, onCreate }) {
   />
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
-          <label className="text-xs font-medium">Project
-            <select aria-label="New issue project" className="block w-full mt-1" value={projectId} onChange={(e)=>{setProjectId(e.target.value); setSprintId("");}}>
-              {(state.projects||[]).map(p=><option key={p.id} value={p.id}>{p.key} · {p.name}</option>)}
+          <label className="text-xs font-medium col-span-2 sm:col-span-2 min-w-0">Project
+            <select aria-label="New issue project" className="block w-full mt-1 min-w-0" value={projectId}
+              title={project ? `${project.key} · ${project.name}` : "Project"}
+              onChange={(e)=>{setProjectId(e.target.value); setSprintId("");}}>
+              {projectOptions(state.projects).map(p=><option key={p.id} value={p.id}>{p.key} · {p.name}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Type
@@ -3509,7 +3600,13 @@ function CreateIssue({ state, close, onCreate }) {
     value={assignee}
     onChange={(e) => setAssignee(e.target.value)}
   >
-              {[...new Set([...state.members.map(m=>m.name),...(state.issues||[]).map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
+              {peopleOptions(state).map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-medium">Reporter
+            <select aria-label="New issue reporter" className="block w-full mt-1" value={reporter}
+              onChange={(e) => setReporter(e.target.value)}>
+              {peopleOptions(state, [reporter]).map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Sprint
@@ -3520,7 +3617,8 @@ function CreateIssue({ state, close, onCreate }) {
     onChange={(e) => setSprintId(e.target.value)}
   >
               <option value="">Backlog</option>
-              {state.sprints.filter((s) => s.workspaceId === state.workspaceId && s.state !== "completed" && (!projectId || s.projectId===projectId)).map((s) => <option key={s.id} value={s.id}>{s.projectKey?`${s.projectKey} · `:""}{s.name}</option>)}
+              {sprintOptionsForProject(state.portfolioSprints || state.sprints, project, state.portfolioIssues || state.issues || [])
+                .map((s) => <option key={s.id} value={s.id}>{sprintOptionLabel(s)}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Status
