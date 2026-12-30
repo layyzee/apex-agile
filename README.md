@@ -22,13 +22,22 @@ A sprint workspace for Scrum teams, built by a Scrum Master. Board, backlog, spr
 - **Accounts & workspaces** — sign in and your workspace syncs to Neon; signed out, a labelled demo runs in your browser only
 - **Public demo account** — `demo@apexagile.app` / `demo12345`, seeded with 5 projects, 25 sprints and 130 issues plus pages, service, incidents and automation in its own demo workspace (resettable from Settings)
 
+## Public pages
+
+- [`/pricing`](https://apex-agile.vercel.app/pricing) — Free today; planned India-first packaging for IT-services teams, agencies and startups (Starter ₹299 / Growth ₹599 / Business ₹999 per user/month, annual estimate, + GST; client viewer guests free). **No checkout exists:** Razorpay/Stripe are planned, not connected, no card is collected and plan limits are not enforced yet.
+- [`/docs`](https://apex-agile.vercel.app/docs) — getting started, roles, backlog/sprints, reports, service, incidents, automation, Jira CSV import, export/backup guidance (self-serve export is roadmap; request via email today) and support.
+- [`/status`](https://apex-agile.vercel.app/status) — live browser probe of `/api/health` showing the raw result; no third-party uptime monitor or SLA yet.
+- [`/privacy`](https://apex-agile.vercel.app/privacy) · [`/terms`](https://apex-agile.vercel.app/terms) — plain-language **drafts, labelled not legal advice**, pending legal review before any paid launch.
+
+Support: workspace admin first for access/roles, then balajinia@gmail.com (best-effort email, no SLA).
+
 ## Honest status
 
 Working product, still hardening — not a finished SaaS yet.
 
 - Signed-in issues, pages, invites and roles sync to Neon and are enforced server-side.
 - Sprint assignment, WIP settings, comments and notifications still use a browser-local overlay in places; they are not yet shared across devices.
-- No invented metrics, no customer logos we don't have, no fake integrations.
+- No invented metrics, no customer logos we don't have, no fake integrations, no fake checkout.
 - Zero budget by design: Vercel Hobby + Neon Free + Neon Auth. No card on file.
 
 ## Stack

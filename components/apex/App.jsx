@@ -35,7 +35,8 @@ import {
   createWorkspaceRemote, deleteIssueRemote, demoState, importCsvRemote,
   inviteRemote, landingState, loadWorkspaceData, mapPage, pageCreateRemote,
   pageDeleteRemote, pageSaveRemote, patchIssueRemote, persistState,
-  roleLabel, setMemberRoleRemote, issueDetailRemote, createSprintRemote, patchSprintRemote, suiteCreateRemote, suiteDeleteRemote, suiteListRemote, suitePatchRemote
+  roleLabel, setMemberRoleRemote, issueDetailRemote, createSprintRemote, patchSprintRemote, suiteCreateRemote, suiteDeleteRemote, suiteListRemote, suitePatchRemote,
+  loadLocalSettings, saveWorkspaceSettings, fetchWorkspaceSettings, exportWorkspaceRemote, auditLogRemote, searchRemote, deleteWorkspaceRemote, importPreviewRemote, attachmentsRemote, attachmentCreateRemote, attachmentDeleteRemote
 } from "./api";
 import {
   PRIORITIES,
@@ -116,6 +117,7 @@ function Shell({ state, setState, bootNotice }) {
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [standupOpen, setStandupOpen] = useState(false);
+  const [requestedPageId, setRequestedPageId] = useState(null);
   const [issueFilter, setIssueFilter] = useState({});
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState(() => {
@@ -129,7 +131,7 @@ function Shell({ state, setState, bootNotice }) {
   const pendingPatches = useRef({});
   const creatingRef = useRef(false);
   const synced = state.mode === "synced";
-  const canEdit = state.role !== "viewer";
+  const canEdit = !["viewer", "guest"].includes(state.role) && !["viewer", "guest"].includes(state.realRole);
   const isAdmin = state.role === "owner" || state.role === "admin";
   const ws = state.workspaces.find((w) => w.id === state.workspaceId) ?? state.workspaces[0];
   const projects = useMemo(() => {
@@ -193,8 +195,8 @@ function Shell({ state, setState, bootNotice }) {
   const patchIssue = (id, patch, activity) => {
     if (!canEdit) {
       setToast(synced
-        ? "Viewer role is read-only."
-        : "Viewer role is read-only. Switch the preview role to make changes.");
+        ? "Viewer/guest role is read-only."
+        : "Viewer/guest role is read-only. Switch the preview role to make changes.");
       return;
     }
     const prev = state.issues.find((i) => i.id === id);
@@ -230,7 +232,7 @@ function Shell({ state, setState, bootNotice }) {
           } : i)
         }));
         setToast(e.status === 403
-          ? "The server refused that change (viewer is read-only). Rolled back."
+          ? "The server refused that change (viewer/guest is read-only). Rolled back."
           : `Could not save ${p.key} to the server. Change rolled back.`);
       }
     }, 500);
@@ -390,6 +392,31 @@ function Shell({ state, setState, bootNotice }) {
     setIssueFilter(f);
     setView("issues");
   };
+  // Palette server-search hits may not be in the loaded issue list yet:
+  // fetch the row and insert it before opening, instead of a dead click.
+  const openIssueById = async (id) => {
+    if (state.issues.some((i) => i.id === id)) { setPeekId(id); return; }
+    try {
+      const row = await issueDetailRemote(id);
+      if (!row) throw new Error("not found");
+      const issue = {
+        id: row.id, key: row.key, title: row.title, desc: row.description || "",
+        status: normStatus(row.status),
+        priority: row.priority === "critical" ? "urgent" : (row.priority || "medium"),
+        type: row.type || "story", points: row.points ?? 0, blocked: !!row.blocked,
+        assignee: state.user?.name || "You", reporter: state.user?.name || "You",
+        projectId: row.project_id || null, projectKey: row.project_key || "",
+        projectName: row.project_name || "", sprintId: row.sprint_id ?? null,
+        workspaceId: state.workspaceId, order: 0, createdDay: 6,
+        completedDay: normStatus(row.status) === "done" ? 6 : null,
+        comments: [], attachments: [],
+      };
+      update((st) => st.issues.some((i) => i.id === id) ? st : { ...st, issues: [...st.issues, issue] });
+      setPeekId(id);
+    } catch {
+      setToast("Could not open that issue from search. Try the Issues list.");
+    }
+  };
   useEffect(() => {
     const onKey = (e) => {
       const t = e.target;
@@ -400,16 +427,21 @@ function Shell({ state, setState, bootNotice }) {
         return;
       }
       if (e.key === "Escape") {
-        setPaletteOpen(false);
-        setShortcutsOpen(false);
-        setCreateOpen(false);
-        setPeekId(null);
-        setNoticesOpen(false);
-        setStandupOpen(false);
+        // Close only the topmost layer, so Esc in search does not also
+        // throw away the issue panel or a half-written create form.
+        if (paletteOpen) setPaletteOpen(false);
+        else if (shortcutsOpen) setShortcutsOpen(false);
+        else if (standupOpen) setStandupOpen(false);
+        else if (createOpen) setCreateOpen(false);
+        else if (peekId) setPeekId(null);
+        else if (userMenuOpen) setUserMenuOpen(false);
+        else if (noticesOpen) setNoticesOpen(false);
         return;
       }
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
       if (!state.user) return;
+      // Single-key shortcuts must not stack dialogs on top of each other.
+      if (paletteOpen || shortcutsOpen || createOpen || peekId || standupOpen) return;
       if (e.key === "c" || e.key === "C") {
         if (canEdit) setCreateOpen(true);
       } else if (e.key === "/") {
@@ -419,7 +451,7 @@ function Shell({ state, setState, bootNotice }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state.user, canEdit]);
+  }, [state.user, canEdit, paletteOpen, shortcutsOpen, createOpen, peekId, standupOpen, userMenuOpen, noticesOpen]);
   useEffect(() => {
     if (state.loadWarning) setToast(state.loadWarning);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -470,14 +502,15 @@ function Shell({ state, setState, bootNotice }) {
   }
         <header className="apex-header">
           <div className="apex-header-left">
-            <span className="apex-brand"><ApexMark size={30} /><span className="apex-brand-name">Apex</span></span>
+            <button type="button" className="apex-brand" onClick={() => setView("dashboard")} aria-label="Apex — go to dashboard" title="Dashboard"><ApexMark size={30} /><span className="apex-brand-name">Apex</span></button>
             <span aria-hidden="true" className="apex-crumb-sep">/</span>
             <select
     aria-label="Workspace"
     value={state.workspaceId}
     disabled={wsBusy}
+    title={wsBusy ? "Loading workspace…" : ws?.name}
     onChange={(e) => switchWorkspace(e.target.value)}
-    className="header-select workspace-select !py-1.5 font-semibold" title={ws?.name}
+    className="header-select workspace-select !py-1.5 font-semibold"
   >
               {state.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
@@ -508,7 +541,7 @@ function Shell({ state, setState, bootNotice }) {
                 <span className="header-user-chip mono text-xs px-2 py-1.5 rounded-full whitespace-nowrap" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--dim)" }}>
                   Demo workspace
                 </span>
-                <label className="flex items-center gap-1.5 text-xs" style={{ color: "var(--dim)" }}>
+                <label className="preview-role flex items-center gap-1.5 text-xs" style={{ color: "var(--dim)" }}>
                   Preview role
                   <select
                     aria-label="Preview role switcher (demo only)"
@@ -517,17 +550,17 @@ function Shell({ state, setState, bootNotice }) {
                     onChange={(e) => {
                       const role = e.target.value;
                       update((s) => ({ ...s, role }));
-                      setToast(role === "viewer" ? "Viewer preview: read-only. Create and edit are off." : `Preview role: ${role}. ${role === "member" ? "Admin stays locked." : "Admin is open."}`);
-                      if (role === "member" || role === "viewer") setView((v) => v === "admin" ? "board" : v);
+                      setToast(["viewer","guest"].includes(role) ? `${role} preview: read-only. Create and edit are off.` : `Preview role: ${role}. ${role === "member" ? "Admin stays locked." : "Admin is open."}`);
+                      if (["member","viewer","guest"].includes(role)) setView((v) => v === "admin" ? "board" : v);
                     }}
                   >
-                    {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                    {[...ROLES, "guest"].map((r) => <option key={r} value={r}>{r === "guest" ? "guest (client, free)" : r}</option>)}
                   </select>
                 </label>
               </>}
             <button type="button" className="apex-icon-btn theme-toggle" aria-label="Toggle light or dark theme" title="Toggle light / dark theme" onClick={() => { const cur=document.documentElement.dataset.theme==="dark"?"light":"dark"; document.documentElement.dataset.theme=cur; try{localStorage.setItem("apex-theme",cur)}catch{} setTheme(cur); setToast(`Theme: ${cur}`); }}>{theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}</button>
             <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canEdit}
-              onClick={() => setCreateOpen(true)} title="Create issue (C)" aria-label="Create issue, shortcut C">
+              onClick={() => setCreateOpen(true)} title={canEdit ? "Create issue (C)" : "Viewer/guest role is read-only — creating is off"} aria-label={canEdit ? "Create issue, shortcut C" : "Create issue (disabled: viewer/guest role is read-only)"}>
               <Plus size={14} aria-hidden="true" /> Create
               <kbd className="hidden lg:inline shortcut-hint" aria-hidden="true">C</kbd>
             </button>
@@ -538,7 +571,8 @@ function Shell({ state, setState, bootNotice }) {
                 onClick={() => setUserMenuOpen((v) => !v)} onKeyDown={(e) => { if (e.key === "Escape") setUserMenuOpen(false); }}>
                 {initials(state.user.name || state.user.email)}
               </button>
-              {userMenuOpen && <div className="user-menu glass" role="menu" onKeyDown={(e) => { if (e.key === "Escape") setUserMenuOpen(false); }} aria-label="Account">
+              {userMenuOpen && <button type="button" aria-label="Close account menu" className="fixed inset-0 z-40 cursor-default" style={{ background: "transparent" }} onClick={() => setUserMenuOpen(false)} />}
+              {userMenuOpen && <div className="user-menu glass z-50" role="menu" onKeyDown={(e) => { if (e.key === "Escape") setUserMenuOpen(false); }} aria-label="Account">
                 <div className="px-3 py-2 min-w-0">
                   <p className="text-sm font-semibold truncate" title={state.user.name}>{state.user.name}</p>
                   <p className="text-xs truncate" style={{ color: "var(--dim)" }} title={state.user.email}>{state.user.email}</p>
@@ -546,6 +580,10 @@ function Shell({ state, setState, bootNotice }) {
                     {synced ? `${roleLabel(state.realRole)} · Synced to Neon` : "Demo workspace"}
                   </p>
                 </div>
+                <button type="button" role="menuitem" className="user-menu-item"
+                  onClick={() => { setUserMenuOpen(false); setView("settings"); }}>Settings &amp; billing</button>
+                <a role="menuitem" className="user-menu-item block" href="/docs">Docs</a>
+                <a role="menuitem" className="user-menu-item block" href="/pricing">Pricing</a>
                 <button type="button" role="menuitem" className="user-menu-item"
                   onClick={() => { setUserMenuOpen(false); signOut(); }}>
                   {synced ? "Sign out" : "Exit demo"}
@@ -558,18 +596,25 @@ function Shell({ state, setState, bootNotice }) {
         {noticesOpen && <section className="glass p-4 mb-3" aria-label="Notifications panel">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">Notifications</h2>
-              <button type="button" className="btn btn-sm" onClick={() => update((s) => ({ ...s, notices: s.notices.map((n) => ({ ...n, read: true })) }))}>
+              <span className="flex gap-2">
+              <button type="button" className="btn btn-sm" disabled={unread === 0}
+                title={unread === 0 ? "Nothing unread" : `Mark ${unread} notification(s) read`}
+                onClick={() => update((s) => ({ ...s, notices: s.notices.map((n) => ({ ...n, read: true })) }))}>
                 Mark all read
               </button>
+              <button type="button" className="btn btn-sm btn-ghost" aria-label="Close notifications" onClick={() => setNoticesOpen(false)}><X size={15} /></button>
+              </span>
             </div>
             <ul className="mt-2 divide-y" style={{ borderColor: "var(--border)" }}>
-              {state.notices.slice(0, 8).map((n) => <li key={n.id} className="py-2 flex gap-2 text-sm">
-                  <span
-    className="mt-1.5 w-2 h-2 rounded-full shrink-0"
-    style={{ background: n.read ? "transparent" : "var(--accent)" }}
-  />
-                  <span className="flex-1">{n.text}</span>
+              {state.notices.slice(0, 8).map((n) => <li key={n.id}>
+                  <button type="button" className="w-full py-2 flex gap-2 text-sm text-left apex-row rounded-lg px-1"
+                    aria-label={`${n.text}${n.read ? "" : " (unread — activate to mark read)"}`}
+                    onClick={() => update((s) => ({ ...s, notices: s.notices.map((x) => x.id === n.id ? { ...x, read: true } : x) }))}>
+                  <span aria-hidden="true" className="mt-1.5 w-2 h-2 rounded-full shrink-0"
+                    style={{ background: n.read ? "transparent" : "var(--accent)" }} />
+                  <span className="flex-1" style={n.read ? { color: "var(--dim)" } : undefined}>{n.text}</span>
                   <span className="mono text-xs" style={{ color: "var(--dim)" }}>{n.when}</span>
+                  </button>
                 </li>)}
               {state.notices.length === 0 && <li className="py-2 text-sm" style={{ color: "var(--dim)" }}>Nothing yet.</li>}
             </ul>
@@ -604,6 +649,12 @@ function Shell({ state, setState, bootNotice }) {
             <div className="hidden md:block mt-4 px-2 text-xs leading-relaxed" style={{ color: "var(--dim)" }}>
               <p className="mono">{selectedProject ? `${selectedProject.key} · ${selectedProject.name}` : `${projects.length} projects · portfolio`} · {activeSprint ? activeSprint.name : "no active sprint"}</p>
               <p className="mt-2 flex items-center gap-1.5 flex-wrap"><span>Press</span><kbd>?</kbd><span>for shortcuts.</span></p>
+              <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+                <a href="/docs" style={{ color: "var(--accent)" }}>Docs</a>
+                <a href="/pricing" style={{ color: "var(--accent)" }}>Pricing</a>
+                <a href="/privacy" style={{ color: "var(--accent)" }}>Privacy</a>
+                <a href="/terms" style={{ color: "var(--accent)" }}>Terms</a>
+              </p>
               <p className="mt-2">{synced
                 ? "Synced to Neon. Issues, pages and roles are enforced by the server."
                 : "Demo workspace: sample data stays in this browser. The role switcher is a preview."}</p>
@@ -628,6 +679,7 @@ function Shell({ state, setState, bootNotice }) {
     view={view}
     onSelect={(id)=>{setSelectedProjectId(id); setPeekId(null);}}
     go={setView}
+    drill={drill}
   />}
             {view === "board" && (!isPortfolio || projects.length === 0) && <Board
     state={viewState}
@@ -637,6 +689,7 @@ function Shell({ state, setState, bootNotice }) {
     patchIssue={patchIssue}
     openIssue={setPeekId}
     onCreate={() => setCreateOpen(true)}
+    go={setView}
     onStandup={() => setStandupOpen(true)}
     setToast={setToast}
   />}
@@ -647,7 +700,7 @@ function Shell({ state, setState, bootNotice }) {
     update={update}
     patchIssue={patchIssue}
     openIssue={setPeekId}
-    setToast={setToast} sprintApi={sprintApi}
+    setToast={setToast} sprintApi={sprintApi} drill={drill}
   />}
             {view === "issues" && <Issues
     state={viewState}
@@ -678,16 +731,30 @@ function Shell({ state, setState, bootNotice }) {
     selectedProjectId={effectiveProjectId}
     onSelectProject={(id)=>{setSelectedProjectId(id); setPeekId(null);}}
     onOpenProject={(id)=>{setSelectedProjectId(id); setView("board");}}
+    openIssue={setPeekId}
   />}
-            {view === "pages" && <Pages state={viewState} canEdit={canEdit} update={update} openIssue={setPeekId} setToast={setToast} pageApi={pageApi} />}
-            {view === "admin" && isAdmin && <Admin state={state} update={update} setToast={setToast} log={log} adminApi={adminApi} />}
+            {view === "pages" && <Pages state={viewState} canEdit={canEdit} update={update} openIssue={setPeekId} setToast={setToast} pageApi={pageApi} requestedPageId={requestedPageId} />}
+            {view === "admin" && isAdmin && <Admin state={state} update={update} setToast={setToast} log={log} adminApi={adminApi} go={setView} />}
+            {view === "admin" && !isAdmin && <div className="glass p-6 text-center apex-rise">
+              <div className="flex justify-center opacity-70"><Lock size={28} /></div>
+              <h1 className="font-semibold mt-3">Admin is for owners and admins</h1>
+              <p className="text-sm mt-1 max-w-md mx-auto" style={{ color: "var(--dim)" }}>
+                {synced ? "Your role in this workspace cannot open Admin. Ask an owner or admin to change your role."
+                  : "Switch the preview role in the header to owner or admin to see Admin in this demo."}
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => setView("board")}>Back to board</button>
+                <button type="button" className="btn btn-sm" onClick={() => setView("settings")}>Open Settings</button>
+              </div>
+            </div>}
             {["service","incidents","automation","workflows","types","triage"].includes(view) && <SuiteView kind={view} state={viewState} update={update} canEdit={canEdit} setToast={setToast} issues={wsIssues} patchIssue={patchIssue} openIssue={setPeekId} />}
-            {view === "settings" && <SettingsView state={state} update={update} isAdmin={isAdmin} setToast={setToast} resetDemo={resetDemo} />}
+            {view === "settings" && <SettingsView state={state} update={update} isAdmin={isAdmin} setToast={setToast} resetDemo={resetDemo} go={setView} />}
           </main>
         </div>
       </div>
 
       {peek && <Peek
+    key={peek.id}
     issue={peek}
     state={state}
     canEdit={canEdit}
@@ -703,6 +770,9 @@ function Shell({ state, setState, bootNotice }) {
     onCreate={createIssue}
   />}
       {paletteOpen && <Palette
+    canEdit={canEdit}
+    isAdmin={isAdmin}
+    openPage={(id) => { setRequestedPageId(id); setView("pages"); setPaletteOpen(false); }}
     state={viewState}
     issues={wsIssues}
     close={() => setPaletteOpen(false)}
@@ -711,8 +781,8 @@ function Shell({ state, setState, bootNotice }) {
       setPaletteOpen(false);
     }}
     openIssue={(id) => {
-      setPeekId(id);
       setPaletteOpen(false);
+      openIssueById(id);
     }}
     onCreate={() => {
       setPaletteOpen(false);
@@ -730,9 +800,11 @@ function Shell({ state, setState, bootNotice }) {
       setPeekId(id);
     }}
   />}
-      {toast && <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-6 z-50 glass px-4 py-2.5 text-sm font-medium max-w-[92vw] text-center">
+      {toast && <button type="button" role="status" aria-label={`${toast} (activate to dismiss)`} title="Dismiss"
+        onClick={() => setToast("")}
+        className="apex-toast fixed left-1/2 -translate-x-1/2 bottom-6 z-[70] glass px-4 py-2.5 text-sm font-medium max-w-[92vw] text-center">
           {toast}
-        </div>}
+        </button>}
     </div>;
 }
 function CreateWorkspace({ canCreate, onCreate, setToast }) {
@@ -740,7 +812,7 @@ function CreateWorkspace({ canCreate, onCreate, setToast }) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   if (!open) {
-    return <button type="button" className="apex-icon-btn" disabled={!canCreate} aria-label="Create workspace" title="Create workspace" onClick={() => setOpen(true)}>
+    return <button type="button" className="apex-icon-btn" disabled={!canCreate} aria-label={canCreate ? "Create workspace" : "Create workspace (disabled: viewer/guest role is read-only)"} title={canCreate ? "Create workspace" : "Viewer/guest role is read-only"} onClick={() => setOpen(true)}>
         <Plus size={16} />
       </button>;
   }
@@ -821,9 +893,14 @@ function Landing({ state, onExplore, bootNotice }) {
           <ApexMark />
           <span className="font-semibold tracking-tight whitespace-nowrap">Apex Agile</span>
           <span className="mono text-xs ml-1 hidden sm:inline whitespace-nowrap" style={{ color: "var(--dim)" }}>sprint workspace</span>
-          <button type="button" className="btn btn-sm ml-auto" onClick={onExplore}>
-            Explore demo
-          </button>
+          <nav className="ml-auto flex items-center gap-1.5 flex-wrap justify-end" aria-label="Public pages">
+            <a className="btn btn-sm btn-ghost" href="/pricing">Pricing</a>
+            <a className="btn btn-sm btn-ghost" href="/docs">Docs</a>
+            <a className="btn btn-sm btn-ghost" href="/status">Status</a>
+            <button type="button" className="btn btn-sm btn-primary apex-create" onClick={onExplore}>
+              Explore demo
+            </button>
+          </nav>
         </header>
 
         <div className="grid lg:grid-cols-2 gap-10 mt-8 lg:mt-14 items-start">
@@ -842,7 +919,7 @@ function Landing({ state, onExplore, bootNotice }) {
               {[
                 "Client guests are free: invite the client as a viewer and they follow progress themselves — no paid seat just to see status.",
                 "One project at a time for the board and backlog; All projects is a portfolio view across every client, not one giant board.",
-                "Reports are derived from your issues — burndown, velocity, flow. Click any chart to see the work behind it.",
+                "Reports are derived from your issues — burndown, velocity, flow, each with a drill-in to the work behind it.",
                 "Owner, admin, scrum master, developer, QA and viewer roles, enforced on the server.",
                 "Keyboard first: ⌘K search, C to create, j/k to move, ? for the full list. Import your backlog from Jira CSV."
               ].map((line) => <li key={line} className="flex gap-2.5">
@@ -853,7 +930,7 @@ function Landing({ state, onExplore, bootNotice }) {
             
             <div className="glass p-4 mt-8" aria-label="Demo board preview">
               <p className="mono text-xs mb-3" style={{ color: "var(--dim)" }}>
-                Sample demo data (Northwind) — not a real customer workspace · {active?.name} · {active?.goal}
+                Sample demo data (Northwind) — not a real customer workspace · {active?.name} · {active?.goal} · tap a card to open the demo
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {STATUSES.map((col) => <div key={col.id}>
@@ -861,12 +938,16 @@ function Landing({ state, onExplore, bootNotice }) {
                       {col.label} · {preview.filter((i) => i.status === col.id).length}
                     </p>
                     <div className="space-y-2">
-                      {preview.filter((i) => i.status === col.id).slice(0, 2).map((i) => <div key={i.id} className="rounded-[10px] p-2.5 text-[13px] leading-snug" style={{ background: "var(--surface-solid)", border: "1px solid var(--border)" }}>
-                          {i.title}
-                          <p className="mono text-[11px] mt-1.5" style={{ color: "var(--dim)" }}>
+                      {preview.filter((i) => i.status === col.id).slice(0, 2).map((i) => <button key={i.id} type="button" onClick={onExplore}
+                        aria-label={`Open the demo board (${i.key}: ${i.title})`} title="Open the demo board"
+                        className="preview-card w-full text-left rounded-[12px] p-2.5 text-[13px] leading-snug">
+                          <span className="block">{i.title}</span>
+                          <span className="mono text-[11px] mt-1.5 block" style={{ color: "var(--dim)" }}>
                             {i.key} · {ptsLabel(i.points)}
-                          </p>
-                        </div>)}
+                          </span>
+                        </button>)}
+                      {preview.filter((i) => i.status === col.id).length === 0 &&
+                        <p className="text-xs px-1 py-2" style={{ color: "var(--dim)" }}>Nothing here in the sample.</p>}
                     </div>
                   </div>)}
               </div>
@@ -874,9 +955,9 @@ function Landing({ state, onExplore, bootNotice }) {
           </div>
 
           <section className="glass p-6" aria-label="Sign in">
-            <div className="flex gap-2" role="tablist" aria-label="Auth mode">
-              <button type="button" role="tab" aria-selected={mode === "in"} className={`btn btn-sm ${mode === "in" ? "btn-primary" : ""}`} onClick={() => setMode("in")}>Sign in</button>
-              <button type="button" role="tab" aria-selected={mode === "up"} className={`btn btn-sm ${mode === "up" ? "btn-primary" : ""}`} onClick={() => setMode("up")}>Create account</button>
+            <div className="flex gap-2" role="group" aria-label="Auth mode">
+              <button type="button" aria-pressed={mode === "in"} className={`btn btn-sm ${mode === "in" ? "btn-primary" : ""}`} onClick={() => setMode("in")}>Sign in</button>
+              <button type="button" aria-pressed={mode === "up"} className={`btn btn-sm ${mode === "up" ? "btn-primary" : ""}`} onClick={() => setMode("up")}>Create account</button>
             </div>
             {invite && <p className="text-sm mt-4" style={{ color: "var(--dim)" }}>
                 You have a workspace invite. Sign in with the invited email and
@@ -921,6 +1002,10 @@ function Landing({ state, onExplore, bootNotice }) {
               <p className="mono text-xs mt-2 leading-relaxed" style={{ color: "var(--dim)" }}>
                 {DEMO_EMAIL}<br />password: {DEMO_PASSWORD}
               </p>
+              <button type="button" className="btn btn-sm mt-3" onClick={async () => {
+                try { await navigator.clipboard.writeText(`${DEMO_EMAIL} / ${DEMO_PASSWORD}`); setNotice("Demo credentials copied."); }
+                catch { setError("Copy failed — the credentials are shown above."); }
+              }}>Copy demo credentials</button>
               <button type="button" className="btn w-full justify-center mt-3" onClick={demoLogin} disabled={busy}>
                 {busy ? "Working…" : "Sign in to demo workspace"}
               </button>
@@ -1226,11 +1311,14 @@ function Chart({ kind = "line", data, series, xKey = "day", xLabel, yLabel = "Po
     <Root data={data} layout={layout} margin={{ top: 6, right: 14, bottom: 24, left: 6 }}>
       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
       {vertical
-        ? <><XAxis type="number" tick={{ fontSize: 12 }} allowDecimals={false}><Label value={xLabel} position="insideBottom" offset={-14} fontSize={12} /></XAxis>
-            <YAxis type="category" dataKey={xKey} tick={{ fontSize: 12 }} width={72}><Label value={yLabel} angle={-90} position="insideLeft" fontSize={12} /></YAxis></>
-        : <><XAxis dataKey={xKey} tick={{ fontSize: 12 }} interval="preserveStartEnd"><Label value={xLabel} position="insideBottom" offset={-14} fontSize={12} /></XAxis>
-            <YAxis tick={{ fontSize: 12 }} width={52} allowDecimals={false}><Label value={yLabel} angle={-90} position="insideLeft" fontSize={12} /></YAxis></>}
-      <Tooltip /><Legend verticalAlign="top" align="right" wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
+        ? <><XAxis type="number" tick={{ fontSize: 12, fill: "var(--dim)" }} stroke="var(--border)" allowDecimals={false}><Label value={xLabel} position="insideBottom" offset={-14} fontSize={12} fill="var(--dim)" /></XAxis>
+            <YAxis type="category" dataKey={xKey} tick={{ fontSize: 12, fill: "var(--dim)" }} stroke="var(--border)" width={72}><Label value={yLabel} angle={-90} position="insideLeft" fontSize={12} fill="var(--dim)" /></YAxis></>
+        : <><XAxis dataKey={xKey} tick={{ fontSize: 12, fill: "var(--dim)" }} stroke="var(--border)" interval="preserveStartEnd"><Label value={xLabel} position="insideBottom" offset={-14} fontSize={12} fill="var(--dim)" /></XAxis>
+            <YAxis tick={{ fontSize: 12, fill: "var(--dim)" }} stroke="var(--border)" width={52} allowDecimals={false}><Label value={yLabel} angle={-90} position="insideLeft" fontSize={12} fill="var(--dim)" /></YAxis></>}
+      <Tooltip cursor={{ fill: "color-mix(in srgb, var(--accent) 10%, transparent)" }}
+        contentStyle={{ background: "var(--surface-solid)", border: "1px solid var(--border)", borderRadius: 12, color: "var(--text)", fontSize: 13, boxShadow: "0 16px 40px -18px rgba(16,18,24,.45)" }}
+        labelStyle={{ color: "var(--text)", fontWeight: 650 }} itemStyle={{ color: "var(--dim)" }} />
+      <Legend verticalAlign="top" align="right" wrapperStyle={{ fontSize: 12, paddingBottom: 8, color: "var(--dim)" }} />
       {series.map((s) => {
         if (kind === "area" || s.type === "area") return <Area key={s.key} isAnimationActive={false} type="monotone"
           dataKey={s.key} name={s.name} stackId={s.stack ? "1" : undefined}
@@ -1251,14 +1339,14 @@ function Chart({ kind = "line", data, series, xKey = "day", xLabel, yLabel = "Po
 
 /* ---- Portfolio: All projects = summary + project cards, never one
    giant board. Selecting a card opens that project in the same view. ---- */
-function Portfolio({ projects, issues, sprints, view, onSelect, go }) {
+function Portfolio({ projects, issues, sprints, view, onSelect, go, drill }) {
   const viewLabel = { board: "Board", backlog: "Backlog", sprints: "Sprints" }[view] || "Board";
   const open = issues.filter((i) => i.status !== "done");
   const stats = [
-    { label: "Projects", value: String(projects.length) },
-    { label: "Open issues", value: String(open.length) },
-    { label: "Blocked", value: String(open.filter((i) => i.blocked).length) },
-    { label: "Backlog points", value: String(sumPts(issues.filter((i) => !i.sprintId && i.status !== "done"))) },
+    { label: "Projects", value: String(projects.length), hint: "Portfolio dashboard", onClick: () => go("dashboard") },
+    { label: "Open issues", value: String(open.length), hint: "View issues", onClick: () => drill({}) },
+    { label: "Blocked", value: String(open.filter((i) => i.blocked).length), hint: "View blocked", onClick: () => drill({ blocked: true }) },
+    { label: "Backlog points", value: String(sumPts(issues.filter((i) => !i.sprintId && i.status !== "done"))), hint: "Pick a project below to plan", onClick: () => go("backlog") },
   ];
   return <div className="apex-rise">
     <ApexStyles />
@@ -1275,10 +1363,13 @@ function Portfolio({ projects, issues, sprints, view, onSelect, go }) {
       <button type="button" className="btn btn-sm" onClick={() => go("dashboard")}>Portfolio dashboard</button>
     </div>
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
-      {stats.map((m) => <div key={m.label} className="glass p-4">
-        <p className="text-xs font-medium" style={{ color: "var(--dim)" }}>{m.label}</p>
-        <p className="text-3xl font-semibold tracking-tight mt-1">{m.value}</p>
-      </div>)}
+      {stats.map((m) => <button key={m.label} type="button" onClick={m.onClick}
+        aria-label={`${m.label}: ${m.value}. ${m.hint}`}
+        className="glass p-4 text-left card-issue apex-lift min-w-0">
+        <span className="block text-xs font-medium" style={{ color: "var(--dim)" }}>{m.label}</span>
+        <span className="block text-3xl font-semibold tracking-tight mt-1">{m.value}</span>
+        <span className="block text-xs mt-1" style={{ color: "var(--accent)" }}>{m.hint} →</span>
+      </button>)}
     </div>
     {projects.length === 0
       ? <div className="mt-4"><EmptyState title="No projects yet"
@@ -1323,20 +1414,20 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
   const totalPts = sprintIssues.reduce((a, i) => a + i.points, 0);
   const donePts = sprintIssues.filter((i) => i.status === "done").reduce((a, i) => a + i.points, 0);
   const open = issues.filter((i) => i.status !== "done");
-  const urgent = open.filter((i) => i.priority === "high");
+  const urgent = open.filter((i) => i.priority === "urgent" || i.priority === "high");
   const backlog = issues.filter((i) => !i.sprintId && i.status !== "done");
   const pct = totalPts ? Math.round(donePts / totalPts * 100) : 0;
   const metrics = [
     { label: portfolio ? "Active sprints progress" : "Sprint progress", value: `${pct}%`,
       sub: `${donePts} of ${totalPts} points done${state.mode === "synced" || portfolio ? "" : " · day 6 of 10"}`,
-      onClick: () => drill({ sprintId: activeSprint?.id, sprintIds: activeSprint?.ids }) },
+      onClick: () => activeSprint ? drill({ sprintId: activeSprint.id, sprintIds: activeSprint.ids }) : go("sprints") },
     { label: "In progress", value: String(issues.filter((i) => i.status === "inprogress").length),
       sub: "issues being worked now", onClick: () => drill({ status: "inprogress" }) },
-    { label: "High priority open", value: String(urgent.length),
-      sub: "high priority, not done", onClick: () => drill({ priority: "high" }) },
+    { label: "Urgent / high open", value: String(urgent.length),
+      sub: "urgent or high, not done", onClick: () => drill({ priorities: ["urgent", "high"] }) },
     { label: "Backlog", value: String(backlog.length),
       sub: `${backlog.reduce((a, i) => a + i.points, 0)} points unplanned`,
-      onClick: () => portfolio ? go("backlog") : go("backlog") },
+      onClick: () => go("backlog") },
   ];
   const workload = peopleOptions(state, open.map(i=>i.assignee)).map((name) => ({
     name,
@@ -1421,10 +1512,14 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
                 { key: "ideal", name: "Ideal", color: "#9aa1b1", dashed: true },
               ]} />
           </div>
-          <button type="button" className="btn btn-sm mt-2"
-            onClick={() => drill({ sprintId: activeSprint?.id, sprintIds: activeSprint?.ids })}>
-            See the issues behind this chart
-          </button>
+          {activeSprint
+            ? <button type="button" className="btn btn-sm mt-2"
+                onClick={() => drill({ sprintId: activeSprint.id, sprintIds: activeSprint.ids })}>
+                See the issues behind this chart
+              </button>
+            : <button type="button" className="btn btn-sm mt-2" onClick={() => go("sprints")}>
+                Start a sprint to light this up
+              </button>}
         </section>
 
         <section className="glass p-4 min-w-0" aria-label="Workload by person">
@@ -1454,8 +1549,9 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">
           {sprintIssues.filter((i) => i.priority === "urgent" && i.status !== "done").map((i) =>
-            <button key={i.id} type="button" className="btn btn-sm" onClick={() => openIssue(i.id)}>
-              Urgent: {i.key} — {i.title}
+            <button key={i.id} type="button" className="btn btn-sm max-w-full" onClick={() => openIssue(i.id)}
+              aria-label={`Open urgent issue ${i.key}: ${i.title}`} title={i.title}>
+              <span className="truncate">Urgent: {i.key} — {i.title}</span>
             </button>)}
         </div>
       </section>
@@ -1495,19 +1591,23 @@ function IssueCard({ issue, canEdit, openIssue, patchIssue, columns=STATUSES }) 
       </button>
       <button
     type="button"
-    aria-label={`More actions for ${issue.key}`}
+    aria-label={`Move ${issue.key} to another column`}
+    aria-expanded={menu}
+    title="Move to another column"
     className="absolute top-1.5 right-1.5 btn btn-sm btn-ghost !px-1.5 !min-h-7"
     onClick={() => setMenu((v) => !v)}
   >
         <MoreHorizontal size={15} />
       </button>
-      {menu && <div className="mt-2 pt-2 flex flex-wrap gap-1.5" style={{ borderTop: "1px solid var(--border)" }}>
+      {menu && <div className="mt-2 pt-2 flex flex-wrap gap-1.5" style={{ borderTop: "1px solid var(--border)" }}
+        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setMenu(false); } }}>
+          {!canEdit && <span className="w-full text-xs" style={{ color: "var(--dim)" }}>Read-only role — moving is off.</span>}
           {columns.filter((s) => s.id !== issue.status).map((s) => <button
     key={s.id}
     type="button"
     className="btn btn-sm"
-    disabled={!canEdit}
-    aria-label={`Move ${issue.key} to ${s.label}`}
+    disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
+    aria-label={`Move ${issue.key} to ${s.label}${canEdit ? "" : " (disabled: read-only role)"}`}
     onClick={() => {
       patchIssue(issue.id, { status: s.id }, `${issue.key} moved to ${s.label}`);
       setMenu(false);
@@ -1518,7 +1618,7 @@ function IssueCard({ issue, canEdit, openIssue, patchIssue, columns=STATUSES }) 
         </div>}
     </article>;
 }
-function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, onCreate, onStandup, setToast }) {
+function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, onCreate, go, onStandup, setToast }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [fAssignee, setFAssignee] = useState("");
   const [fPriority, setFPriority] = useState("");
@@ -1531,11 +1631,18 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
   const laneOrder=swim==="priority"?["urgent","high","medium","low"]:null;
   const lanes=swim==="off"?[{id:"all",label:"All work",issues:sprintIssues}]:[...new Set(sprintIssues.map(laneValue))].sort((a,b)=>laneOrder?laneOrder.indexOf(a)-laneOrder.indexOf(b):String(a).localeCompare(String(b))).map(label=>({id:label,label:swim==="priority"?label[0].toUpperCase()+label.slice(1):label,issues:sprintIssues.filter(i=>laneValue(i)===label)}));
   if (!activeSprint) {
-    return <div className="glass p-6">
-        <h1 className="text-xl font-semibold">No active sprint</h1>
-        <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
-          This workspace has no sprint running. Plan one from Sprints, or pull work from the backlog.
+    return <div className="glass p-6 text-center apex-rise">
+        <div className="flex justify-center opacity-70"><ApexMark size={36} /></div>
+        <h1 className="text-xl font-semibold mt-3">No active sprint</h1>
+        <p className="text-sm mt-1 max-w-md mx-auto" style={{ color: "var(--dim)" }}>
+          This project has no sprint running, so the board has nothing to show yet.
+          Start a sprint, or plan work from the backlog first.
         </p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => go("sprints")}>Go to Sprints</button>
+          <button type="button" className="btn btn-sm" onClick={() => go("backlog")}>Open backlog</button>
+          <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={onCreate}>Create issue</button>
+        </div>
       </div>;
   }
   return <div>
@@ -1544,7 +1651,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
           <h1 className="text-2xl font-semibold tracking-tight">{activeSprint.name}</h1>
           <p className="text-sm" style={{ color: "var(--dim)" }}>
             {activeSprint.goal} · {activeSprint.startLabel} – {activeSprint.endLabel}
-            {!canEdit && " \xB7 read-only (viewer)"}
+            {!canEdit && " \xB7 read-only (viewer/guest)"}
           </p>
         </div>
         <button
@@ -1556,6 +1663,9 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
           Filters{activeFilters ? ` (${activeFilters})` : ""}
         </button>
         <button type="button" className="btn btn-sm" onClick={onStandup}>Standup</button>
+        <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? "Create issue (C)" : "Viewer/guest role is read-only"} onClick={onCreate}>
+          <Plus size={14} aria-hidden="true" /> Add issue
+        </button>
         <div className="segmented" role="group" aria-label="Swimlanes">
           <span className="segmented-label" aria-hidden="true">Swimlanes</span>
           {[["off","None"],["assignee","Assignee"],["epic","Epic"],["priority","Priority"]].map(([value,label]) => (
@@ -1601,6 +1711,8 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
           <button
     type="button"
     className="btn btn-sm"
+    disabled={activeFilters === 0}
+    title={activeFilters === 0 ? "No filters are on" : undefined}
     onClick={() => {
       setFAssignee("");
       setFPriority("");
@@ -1618,19 +1730,22 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
             {columns.map((col)=>{const colIssues=lane.issues.filter(i=>i.status===col.id).sort((a,b)=>a.order-b.order);const limit=state.wip[col.id]??99;const over=swim==="off"&&colIssues.length>limit;const dropKey=`${lane.id}:${col.id}`;return <section key={col.id} aria-label={`${col.label} column${swim!=="off"?` in ${lane.label}`:""}`} className={`glass p-3 board-column ${overCol===dropKey?"col-over":""}`} onDragOver={(e)=>{e.preventDefault();setOverCol(dropKey);}} onDragLeave={()=>setOverCol(null)} onDrop={(e)=>{e.preventDefault();setOverCol(null);const id=e.dataTransfer.getData("text/issue-id");const issue=issues.find(i=>i.id===id);if(issue&&issue.status!==col.id){patchIssue(id,{status:col.id},`${issue.key} moved to ${col.label}`);if(swim==="off"&&colIssues.length+1>limit)setToast(`${col.label} is over its WIP limit of ${limit}. Finish before starting more.`);}}}>
               <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pb-2.5 min-h-8"><h2 className="text-sm font-semibold truncate">{col.label}</h2><span className="mono text-xs shrink-0" style={{color:over?"var(--warn)":"var(--dim)"}}>{colIssues.length}{swim==="off"&&limit<99?` / ${limit}`:""}</span>{over&&<span className="pill text-xs font-semibold shrink-0" style={{color:"var(--warn)"}}>over WIP</span>}<span className="mono text-xs ml-auto shrink-0" style={{color:"var(--dim)"}}>{ptsLabel(colIssues.reduce((a,i)=>a+i.points,0))}</span></header>
               <div className="space-y-2">{colIssues.map(i=><IssueCard key={i.id} issue={i} canEdit={canEdit} openIssue={openIssue} patchIssue={patchIssue} columns={columns}/>)}
-              {colIssues.length===0&&<p className="text-xs px-1 py-3" style={{color:"var(--dim)"}}>Nothing here{activeFilters?" with these filters":""}.</p>}</div>
+              {colIssues.length===0&&<div className="px-1 py-2">
+                <p className="text-xs" style={{color:"var(--dim)"}}>Nothing here{activeFilters?" with these filters":""}.</p>
+                {!activeFilters&&canEdit&&<button type="button" className="btn btn-sm btn-ghost mt-1" onClick={onCreate} aria-label={`Add an issue (it starts in To do, drag it to ${col.label})`}>+ Add issue</button>}
+              </div>}</div>
             </section>;})}
           </div>}
         </section>;})}
         {lanes.length===0&&<p className="glass p-4 text-sm" style={{color:"var(--dim)"}}>No issues match these filters.</p>}
       </div>
       <p className="text-xs mt-3" style={{ color: "var(--dim)" }}>
-        <span className="inline-flex items-center gap-1.5 flex-wrap"><span>Drag cards between columns, or use the ··· menu on a card to move it. Press</span><kbd>C</kbd><span>to create.</span></span>
+        <span className="inline-flex items-center gap-1.5 flex-wrap"><span>Drag cards between columns (desktop), or use the ··· menu on a card to move it — that is the touch-friendly way. Press</span><kbd>C</kbd><span>to create.</span></span>
       </p>
     </div>;
 }
 
-function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToast, sprintApi }) {
+function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToast, sprintApi, drill }) {
   const [selected, setSelected] = useState([]);
   const [query, setQuery] = useState("");
   const [groupBy, setGroupBy] = useState("order");
@@ -1732,17 +1847,17 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
       <form className="glass p-4 mt-4 flex flex-wrap gap-2 items-end" aria-label="Create sprint" onSubmit={createSprint}>
         <div className="w-full sm:w-auto">
           <h2 className="font-semibold">Create sprint</h2>
-          <p className="text-xs" style={{ color: "var(--dim)" }}>Adds an upcoming sprint to the stack below.</p>
+          <p className="text-xs" style={{ color: "var(--dim)" }}>Adds an upcoming sprint to the stack below.{!canEdit && " Read-only role — creating sprints is off."}</p>
         </div>
         <label className="text-xs font-medium flex-1 min-w-[140px]">Sprint name
           <input aria-label="New sprint name" className="block mt-1 w-full" value={sprintName}
-            onChange={(e) => setSprintName(e.target.value)} placeholder={nextSprintName(state.sprints.filter((sp) => sp.workspaceId === state.workspaceId))} disabled={!canEdit} />
+            onChange={(e) => setSprintName(e.target.value)} placeholder={nextSprintName(state.sprints.filter((sp) => sp.workspaceId === state.workspaceId))} disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} />
         </label>
         <label className="text-xs font-medium flex-[2] min-w-[180px]">Goal
           <input aria-label="New sprint goal" className="block mt-1 w-full" value={sprintGoal}
-            onChange={(e) => setSprintGoal(e.target.value)} placeholder="What does done look like?" disabled={!canEdit} />
+            onChange={(e) => setSprintGoal(e.target.value)} placeholder="What does done look like?" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} />
         </label>
-        <button type="submit" className="btn btn-primary w-full sm:w-auto justify-center" disabled={!canEdit}>
+        <button type="submit" className="btn btn-primary w-full sm:w-auto justify-center" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}>
           <Plus size={14} /> Create sprint
         </button>
       </form>
@@ -1784,7 +1899,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                 </p>
               </div>
               <CapacityDial planned={planned} capacity={capacity} />
-              {selected.length > 0 && <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canEdit}
+              {selected.length > 0 && <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
                 onClick={() => planInto(selected, sprint)}>
                 Plan {selected.length} selected here
               </button>}
@@ -1804,14 +1919,17 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                     </button>
                     <span className="pill text-xs shrink-0 hidden sm:inline-flex">{statusLabel(i.status)}</span>
                     <span className="mono text-xs shrink-0" style={{ color: "var(--dim)" }}>{ptsLabel(i.points)}</span>
-                    <button type="button" className="btn btn-sm btn-ghost shrink-0" disabled={!canEdit}
+                    <button type="button" className="btn btn-sm btn-ghost shrink-0" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
                       aria-label={`Move ${i.key} back to backlog`}
                       onClick={() => patchIssue(i.id, { sprintId: null }, `${i.key} returned to backlog`)}>
                       To backlog
                     </button>
                   </li>)}
-                  {list.length > 12 && <li className="py-2 text-xs" style={{ color: "var(--dim)" }}>
-                    +{list.length - 12} more in this sprint · {donePts}/{planned} pts done
+                  {list.length > 12 && <li className="py-2">
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => drill?.({ sprintId: sprint.id })}
+                      aria-label={`View all ${list.length} issues in ${sprint.name}`}>
+                      +{list.length - 12} more in this sprint · {donePts}/{planned} pts done — view all
+                    </button>
                   </li>}
                 </ul>
               : <p className={`text-sm mt-3 rounded-[10px] px-3 py-3 text-center ${dropSprint === sprint.id ? "apex-drop-hint" : ""}`} style={{ color: "var(--dim)", border: "1px dashed var(--border)" }}>
@@ -1844,17 +1962,17 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
 
       {selected.length > 0 && <div className="glass p-3 mt-3 flex flex-wrap gap-2 items-center apex-rise" aria-label="Bulk edit bar">
           <span className="text-sm font-semibold">{selected.length} selected · {ptsLabel(sumPts(backlogAll.filter((i) => selected.includes(i.id))))}</span>
-          <select aria-label="Bulk plan into sprint" defaultValue="" disabled={!canEdit} className="max-w-full"
+          <select aria-label="Bulk plan into sprint" defaultValue="" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} className="max-w-full"
             onChange={(e) => { const sp = stack.find((x) => x.id === e.target.value); if (sp) planInto(selected, sp); }}>
             <option value="">Plan into sprint…</option>
             {stack.map((sp) => <option key={sp.id} value={sp.id}>{sprintOptionLabel(sp)}</option>)}
           </select>
-          <select aria-label="Bulk assign to" defaultValue="" disabled={!canEdit}
+          <select aria-label="Bulk assign to" defaultValue="" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
             onChange={(e) => { if (e.target.value) bulk({ assignee: e.target.value }, `assigned to ${e.target.value}`); }}>
             <option value="">Assign to…</option>
             {peopleOptions(state).map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
-          <select aria-label="Bulk set priority" defaultValue="" disabled={!canEdit}
+          <select aria-label="Bulk set priority" defaultValue="" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
             onChange={(e) => { if (e.target.value) bulk({ priority: e.target.value }, `set to ${e.target.value} priority`); }}>
             <option value="">Priority…</option>
             {PRIORITIES.map((pr) => <option key={pr} value={pr}>{pr}</option>)}
@@ -1900,11 +2018,11 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
               </button>
               <span className="mono text-xs hidden sm:inline" style={{ color: priColor[issue.priority] }}>{issue.priority}</span>
               <span className="mono text-xs shrink-0" style={{ color: "var(--dim)" }}>{issue.points ? ptsLabel(issue.points) : "Unestimated"}</span>
-              <button type="button" className="btn btn-sm btn-ghost !px-2 shrink-0" disabled={!canEdit || idx === 0}
+              <button type="button" className="btn btn-sm btn-ghost !px-2 shrink-0" disabled={!canEdit || idx === 0} title={!canEdit ? "Viewer/guest role is read-only" : idx === 0 ? "Already at the top" : "Move up"}
                 aria-label={`Move ${issue.key} up`} onClick={() => moveBy(issue.id, -1)}>↑</button>
-              <button type="button" className="btn btn-sm btn-ghost !px-2 shrink-0" disabled={!canEdit || idx === backlogAll.length - 1}
+              <button type="button" className="btn btn-sm btn-ghost !px-2 shrink-0" disabled={!canEdit || idx === backlogAll.length - 1} title={!canEdit ? "Viewer/guest role is read-only" : idx === backlogAll.length - 1 ? "Already at the bottom" : "Move down"}
                 aria-label={`Move ${issue.key} down`} onClick={() => moveBy(issue.id, 1)}>↓</button>
-              <select aria-label={`Plan ${issue.key} into sprint`} value="" disabled={!canEdit}
+              <select aria-label={`Plan ${issue.key} into sprint`} value="" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
                 className="!py-1 text-xs max-w-[130px] shrink-0"
                 onChange={(e) => { const sp = stack.find((x) => x.id === e.target.value); if (sp) planInto([issue.id], sp); }}>
                 <option value="">To sprint…</option>
@@ -1931,7 +2049,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
 
 function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIssue }) {
   const [cursor, setCursor] = useState(0);
-  const rows = issues.filter((i) => !filter.status || i.status === filter.status).filter((i) => !filter.assignee || i.assignee === filter.assignee).filter((i) => !filter.priority || i.priority === filter.priority).filter((i) => filter.sprintIds ? filter.sprintIds.includes(i.sprintId) : filter.sprintId === void 0 || i.sprintId === filter.sprintId).filter((i) => !filter.text || `${i.key} ${i.title}`.toLowerCase().includes(filter.text.toLowerCase())).sort((a, b) => a.order - b.order);
+  const rows = issues.filter((i) => !filter.status || i.status === filter.status).filter((i) => !filter.assignee || i.assignee === filter.assignee).filter((i) => !filter.priority || i.priority === filter.priority).filter((i) => !filter.priorities?.length || filter.priorities.includes(i.priority)).filter((i) => !filter.blocked || i.blocked).filter((i) => filter.sprintIds ? filter.sprintIds.includes(i.sprintId) : filter.sprintId === void 0 || i.sprintId === filter.sprintId).filter((i) => !filter.text || `${i.key} ${i.title}`.toLowerCase().includes(filter.text.toLowerCase())).sort((a, b) => a.order - b.order);
   useEffect(() => {
     setCursor(0);
   }, [filter]);
@@ -1939,6 +2057,7 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
     const onKey = (e) => {
       const t = e.target;
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return;
+      if (document.querySelector('[role="dialog"]')) return; // peek/palette owns keys
       if (e.key === "j") setCursor((c) => Math.min(c + 1, rows.length - 1));
       else if (e.key === "k") setCursor((c) => Math.max(c - 1, 0));
       else if (e.key === "Enter") {
@@ -1955,6 +2074,9 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
       <h1 className="text-2xl font-semibold tracking-tight">Issues</h1>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
         {rows.length} of {issues.length} issues. <kbd>j</kbd>{" / "}<kbd>k</kbd>{" to move, "}<kbd>Enter</kbd>{" to open."}
+        {filter.priorities?.length ? ` Showing ${filter.priorities.join(" + ")} priority.` : ""}
+        {filter.blocked ? " Showing blocked work only." : ""}
+        {filter.sprintId || filter.sprintIds ? " Showing one sprint's work." : ""}
       </p>
       <div className="glass p-3 mt-3 flex flex-wrap gap-2 items-end" aria-label="Issue filters">
         <label className="text-xs font-medium">Status
@@ -2030,9 +2152,10 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
             </span>
             <span className="mono text-xs" style={{ color: "var(--dim)" }}>{ptsLabel(issue.points)}</span>
             <select
-    aria-label={`Status of ${issue.key}`}
+    aria-label={`Status of ${issue.key}${canEdit ? "" : " (read-only role)"}`}
+    title={canEdit ? undefined : "Viewer/guest role is read-only"}
     value={issue.status}
-    disabled={!canEdit}
+    disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
     className="!py-1 text-xs"
     onChange={(e) => patchIssue(
       issue.id,
@@ -2040,6 +2163,8 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
       `${issue.key} moved to ${statusLabel(e.target.value)}`
     )}
   >
+              {!STATUSES.some((s) => s.id === issue.status) &&
+                <option value={issue.status}>{statusLabel(issue.status)}</option>}
               {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </div>)}
@@ -2113,13 +2238,13 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
         }}>
         <label className="text-xs font-medium flex-1 min-w-[140px]">Sprint name
           <input aria-label="New sprint name" className="block mt-1 w-full" value={name}
-            onChange={(e) => setName(e.target.value)} placeholder={nextSprintName(sprints)} disabled={!canEdit} />
+            onChange={(e) => setName(e.target.value)} placeholder={nextSprintName(sprints)} disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} />
         </label>
         <label className="text-xs font-medium flex-[2] min-w-[180px]">Goal
           <input aria-label="New sprint goal" className="block mt-1 w-full" value={goal}
-            onChange={(e) => setGoal(e.target.value)} placeholder="What does done look like?" disabled={!canEdit} />
+            onChange={(e) => setGoal(e.target.value)} placeholder="What does done look like?" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} />
         </label>
-        <button type="submit" className="btn btn-primary w-full sm:w-auto justify-center" disabled={!canEdit}>
+        <button type="submit" className="btn btn-primary w-full sm:w-auto justify-center" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}>
           <Plus size={14} /> Create sprint
         </button>
       </form>
@@ -2163,14 +2288,14 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
                     onClick={() => openIssue(i.id)} aria-label={`Open ${i.key}: ${i.title}, ${statusLabel(i.status)}`}>
                     <span className="mono text-xs">{i.key}</span> {bucket(sprint) === "completed" && i.status !== "done" ? "Carried over" : statusLabel(i.status)}
                   </button>)}
-                {list.length > 24 && <span className="pill text-xs">+{list.length - 24} more — View issues</span>}
+                {list.length > 24 && <button type="button" className="btn btn-sm btn-ghost" onClick={() => drill({ sprintId: sprint.id })}>+{list.length - 24} more — view all</button>}
                 {list.length === 0 && <span className="text-sm" style={{ color: "var(--dim)" }}>
                     No issues yet — plan some from the backlog.
                   </span>}
               </div>
               <div className="flex flex-wrap gap-2 mt-3">
                 <button type="button" className="btn btn-sm" onClick={() => drill({ sprintId: sprint.id })}>View issues</button>
-                {bucket(sprint) === "upcoming" && <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canEdit}
+                {bucket(sprint) === "upcoming" && <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
                   onClick={async () => {
                     if (sprintApi && !String(sprint.id).startsWith("sp-")) { try { await sprintApi.patch(sprint.id,{state:"active"}); } catch { setToast("Could not start sprint on server."); return; } }
                     update((st) => ({
@@ -2181,7 +2306,7 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
                     setTab("active");
                     setToast(`${sprint.name} is now the active sprint.`);
                   }}>Start sprint</button>}
-                {sprint.state === "active" && <button type="button" className="btn btn-sm" disabled={!canEdit}
+                {sprint.state === "active" && <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
                   onClick={async () => {
                     const unfinished = list.filter((i) => i.status !== "done").length;
                     if (sprintApi && !String(sprint.id).startsWith("sp-")) { try { await sprintApi.patch(sprint.id,{state:"completed"}); } catch { setToast("Could not complete sprint on server."); return; } }
@@ -2234,7 +2359,7 @@ function transitionDay(at, todayIdx) {
   const n = Number(at);
   return Number.isFinite(n) ? n : null;
 }
-function Reports({ state, issues, activeSprint, drill, projects = [], portfolioIssues, portfolioSprints, selectedProjectId, onSelectProject, onOpenProject }) {
+function Reports({ state, issues, activeSprint, drill, projects = [], portfolioIssues, portfolioSprints, selectedProjectId, onSelectProject, onOpenProject, openIssue }) {
   const [report, setReport] = useState("burndown");
   const [scope, setScope] = useState(selectedProjectId || "all");
   const [sprintReportId, setSprintReportId] = useState("");
@@ -2382,7 +2507,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
       <p className="text-sm mt-1 max-w-xl" style={{ color: "var(--dim)" }}>
         Counted live from the same issues as the board
         {hasTransitions ? ", using recorded status transitions where available" : ""}.
-        Pick a scope, then a report — every chart drills into the work behind it.
+        Pick a scope, then a report — use the drill-in button under each chart (velocity bars are clickable too) to see the work behind it.
       </p>
 
       <div className="flex flex-wrap items-center gap-1.5 mt-4" role="group" aria-label="Report scope">
@@ -2504,10 +2629,11 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
               data={[{ name: sprintReport.name, Committed: sumPts(srIssues), Done: sumPts(srDone),
                 "Not done": sumPts(srIssues) - sumPts(srDone) }]}
               series={[
-                { key: "Committed", name: "Committed", color: "#9aa1b1" },
-                { key: "Done", name: "Done", color: "var(--accent)" },
-                { key: "Not done", name: "Not done", color: "#b45309" },
+                { key: "Committed", name: "Committed", color: "#9aa1b1", onClick: () => drill({ sprintId: sprintReport.id }) },
+                { key: "Done", name: "Done", color: "var(--accent)", onClick: () => drill({ sprintId: sprintReport.id, status: "done" }) },
+                { key: "Not done", name: "Not done", color: "#b45309", onClick: () => drill({ sprintId: sprintReport.id }) },
               ]} />)}
+            <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>Click a bar to drill in. Click an issue title below to open it.</p>
             <div className="overflow-x-auto mt-2">
               <table className="w-full min-w-[520px] text-sm">
                 <thead><tr className="text-left text-xs" style={{ color: "var(--dim)" }}>
@@ -2518,7 +2644,8 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
                 <tbody>
                   {srIssues.slice(0, 50).map((i) => <tr key={i.id} className="apex-row" style={{ borderTop: "1px solid var(--border)" }}>
                     <td className="py-1.5 pr-2 mono text-xs">{i.key}</td>
-                    <td className="py-1.5 pr-2">{i.title}</td>
+                    <td className="py-1.5 pr-2"><button type="button" className="text-left font-medium apex-row rounded px-1 -ml-1"
+                      onClick={() => openIssue?.(i.id)} aria-label={`Open ${i.key}: ${i.title}`}>{i.title}</button></td>
                     <td className="py-1.5 pr-2"><span className="pill text-xs">{statusLabel(i.status)}</span></td>
                     <td className="py-1.5 pr-2 mono text-xs">{i.points}</td>
                     <td className="py-1.5">{i.assignee}</td>
@@ -2576,7 +2703,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
               bars far above it are worth a retro conversation.
             </p>
             {chartBox(<Chart kind="bar" data={controlRows} xKey="name" xLabel="Completed issue" yLabel="Cycle days" series={[
-              { key: "cycle", name: "Cycle days", color: "var(--accent)" },
+              { key: "cycle", name: "Cycle days", color: "var(--accent)", onClick: (d) => { if (d?.id) openIssue?.(d.id); } },
               { key: "avg", name: "Average", color: "#b45309", type: "line", dashed: true },
             ]} />)}
             {drillBtn("Drill into completed work", { status: "done" })}
@@ -2590,16 +2717,17 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
               : " Completion is keeping up with intake."}
           </p>
           {chartBox(<Chart kind="bar" data={createdRows} xLabel="Day" yLabel="Issues" series={[
-            { key: "Created", name: "Created", color: "#9aa1b1" },
-            { key: "Resolved", name: "Resolved", color: "var(--accent)" },
+            { key: "Created", name: "Created", color: "#9aa1b1", onClick: () => drill({}) },
+            { key: "Resolved", name: "Resolved", color: "var(--accent)", onClick: () => drill({ status: "done" }) },
           ]} />)}
-          {drillBtn("Drill into open work", { status: "todo" })}
+          <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>Click a bar: Created opens all issues, Resolved opens completed work.</p>
+          {drillBtn("Drill into To do work", { status: "todo" })}
         </>}
       </section>
     </div>;
 }
 
-function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
+function Pages({ state, canEdit, update, openIssue, setToast, pageApi, requestedPageId }) {
   const pages = state.pages.filter((p) => p.workspaceId === state.workspaceId);
   const [selectedId, setSelectedId] = useState(pages[0]?.id ?? null);
   const page = pages.find((p) => p.id === selectedId) ?? pages[0];
@@ -2613,6 +2741,14 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
     setDraftBody(page.body);
     setEditing(true);
   };
+  useEffect(() => {
+    if (requestedPageId && pages.some((p) => p.id === requestedPageId)) {
+      setSelectedId(requestedPageId);
+      setEditing(false);
+      setConfirmDelete(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedPageId]);
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -2719,7 +2855,7 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
             Docs beside the work — planning notes, retros, how we run things.
           </p>
         </div>
-        <button type="button" className="btn btn-sm btn-primary" disabled={!canEdit || creating} onClick={createPage}>
+        <button type="button" className="btn btn-sm btn-primary" disabled={!canEdit || creating} title={!canEdit ? "Viewer/guest role is read-only" : creating ? "Creating…" : undefined} onClick={createPage}>
           <Plus size={14} /> {creating ? "Creating…" : "New page"}
         </button>
       </div>
@@ -2732,6 +2868,10 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
     className={`navitem page-tree-item ${page?.id === p.id ? "active" : ""}`}
     aria-label={`Open page ${p.title}`}
     onClick={() => {
+      if (editing && page && (draftTitle !== page.title || draftBody !== page.body)) {
+        setToast("You have unsaved edits — save or cancel before switching pages.");
+        return;
+      }
       setSelectedId(p.id);
       setEditing(false);
       setConfirmDelete(false);
@@ -2776,7 +2916,7 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
                       {page.author} · updated {page.updatedLabel}
                     </p>
                   </div>
-                  <button type="button" className="btn btn-sm" disabled={!canEdit} onClick={startEdit}>
+                  <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={startEdit}>
                     Edit page
                   </button>
                   {confirmDelete ? <>
@@ -2790,7 +2930,7 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
                   </> : <button
     type="button"
     className="btn btn-sm btn-ghost"
-    disabled={!canEdit}
+    disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
     aria-label={`Delete page ${page.title}`}
     onClick={() => setConfirmDelete(true)}
   >
@@ -2815,7 +2955,8 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
       onClick={() => openIssue(id)}
       aria-label={`Open linked issue ${issue.key}: ${issue.title}`}
     >
-                        <span className="mono text-xs">{issue.key}</span> {issue.title}
+                        <span className="mono text-xs shrink-0">{issue.key}</span>
+                        <span className="truncate max-w-[220px] sm:max-w-[340px]">{issue.title}</span>
                       </button>
                       {canEdit && <button
       type="button"
@@ -2850,39 +2991,73 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
       </div>
     </div>;
 }
-function Admin({ state, update, setToast, log, adminApi }) {
+function Admin({ state, update, setToast, log, adminApi, go }) {
   const synced = !!adminApi;
   const [email, setEmail] = useState("");
   const [role, setRole] = useState(synced ? "developer" : "member");
   const [csv, setCsv] = useState("");
   const [csvError, setCsvError] = useState("");
   const [inviteLink, setInviteLink] = useState("");
+  const [serverPreview, setServerPreview] = useState("");
   const [busy, setBusy] = useState(false);
-  const parseCsv = (text) => {
-    const lines = text.trim().split(/\r?\n/).filter(Boolean);
-    if (lines.length < 2) return [];
-    const header = (lines[0] ?? "").split(",").map((h) => h.trim().toLowerCase());
-    const col = (names) => header.findIndex((h) => names.includes(h));
-    const iTitle = col(["summary", "title", "name"]);
-    const iPri = col(["priority"]);
-    const iPts = col(["points", "story points", "estimate"]);
-    const iAssignee = col(["assignee", "owner"]);
-    const iStatus = col(["status"]);
-    if (iTitle < 0) return null;
-    return lines.slice(1).map((line) => {
-      const cells = line.split(",").map((c) => c.trim());
-      const priRaw = (cells[iPri] ?? "").toLowerCase();
-      const statusRaw = (cells[iStatus] ?? "").toLowerCase().replace(/\s+/g, "");
-      return {
-        title: cells[iTitle] ?? "",
-        priority: PRIORITIES.includes(priRaw) ? priRaw : "medium",
-        points: Math.max(0, parseInt(cells[iPts] ?? "3", 10) || 3),
-        assignee: cells[iAssignee] || state.user?.name || "You",
-        status: statusRaw === "done" ? "done" : statusRaw === "inprogress" ? "inprogress" : statusRaw === "inreview" ? "inreview" : "todo"
-      };
-    }).filter((r) => r.title);
+  const [mapping, setMapping] = useState({});
+  const splitCsv = (text) => {
+    const rows = []; let row = [], cell = "", quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += c; }
+      else if (c === '"') quoted = true;
+      else if (c === ",") { row.push(cell); cell = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); cell = ""; if (row.some((x) => x.trim())) rows.push(row); row = []; }
+      else cell += c;
+    }
+    row.push(cell); if (row.some((x) => x.trim())) rows.push(row);
+    return rows;
   };
-  const preview = csv.trim() ? parseCsv(csv) : [];
+  const FIELD_SYNONYMS = {
+    title: ["summary", "title", "name", "issue summary"],
+    priority: ["priority"], points: ["points", "story points", "estimate", "story point estimate"],
+    status: ["status"], assignee: ["assignee", "owner", "reporter"], type: ["issue type", "type"]
+  };
+  const csvRows = csv.trim() ? splitCsv(csv.trim()) : [];
+  const headers = (csvRows[0] || []).map((h) => h.trim());
+  const autoMap = {};
+  for (const [field, names] of Object.entries(FIELD_SYNONYMS)) {
+    const idx = headers.findIndex((h) => names.includes(h.toLowerCase()));
+    autoMap[field] = idx >= 0 ? idx : -1;
+  }
+  const colFor = (field) => (mapping[field] !== undefined ? mapping[field] : autoMap[field]);
+  const PRI_MAP = { highest: "urgent", critical: "urgent", urgent: "urgent", high: "high", medium: "medium", low: "low", lowest: "low" };
+  const STATUS_MAP = { "to do": "todo", todo: "todo", backlog: "todo", "selected for development": "todo", "in progress": "inprogress", inprogress: "inprogress", "in review": "inreview", inreview: "inreview", done: "done", resolved: "done", closed: "done" };
+  const parsed = csvRows.slice(1).map((cells, rIdx) => {
+    const get = (f) => { const i = colFor(f); return i >= 0 ? String(cells[i] ?? "").trim() : ""; };
+    const errors = [], warnings = [];
+    const title = get("title");
+    if (!title) errors.push(`Row ${rIdx + 2}: missing title/summary`);
+    const ptsRaw = get("points");
+    const points = ptsRaw === "" ? 3 : Number(ptsRaw);
+    if (!Number.isFinite(points) || points < 0) errors.push(`Row ${rIdx + 2}: points "${ptsRaw}" is not a number`);
+    const priRaw = get("priority").toLowerCase();
+    if (priRaw && !PRI_MAP[priRaw]) warnings.push(`Row ${rIdx + 2}: unknown priority "${priRaw}" → medium`);
+    const statusRaw = get("status").toLowerCase();
+    if (statusRaw && !STATUS_MAP[statusRaw]) warnings.push(`Row ${rIdx + 2}: unknown status "${statusRaw}" → To do`);
+    const typeRaw = get("type").toLowerCase();
+    return {
+      title, errors, warnings,
+      priority: PRI_MAP[priRaw] || "medium",
+      points: Number.isFinite(points) ? Math.max(0, Math.round(points)) : 3,
+      assignee: get("assignee") || state.user?.name || "You",
+      status: STATUS_MAP[statusRaw] || "todo",
+      type: ["story", "task", "bug"].includes(typeRaw) ? typeRaw : "task"
+    };
+  });
+  const preview = parsed.filter((r) => !r.errors.length);
+  const importErrors = parsed.flatMap((r) => r.errors);
+  const importWarnings = parsed.flatMap((r) => r.warnings);
+  const normalizedCsv = ["Summary,Priority,Story Points,Status,Issue Type",
+    ...preview.map((r) => [r.title, r.priority === "urgent" ? "Highest" : r.priority, r.points,
+      { todo: "To Do", inprogress: "In Progress", inreview: "In Review", done: "Done" }[r.status], r.type]
+      .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))].join("\n");
   return <div>
       <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
@@ -2941,7 +3116,7 @@ function Admin({ state, update, setToast, log, adminApi }) {
     className="capitalize"
     onChange={(e) => setRole(e.target.value)}
   >
-              {(synced ? SERVER_ROLES : ROLES).filter((r) => r !== "owner").map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
+              {(synced ? SERVER_ROLES : [...ROLES, "guest"]).filter((r) => r !== "owner").map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
             </select>
             <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Working…" : synced ? "Create invite link" : "Send invite"}</button>
           </form>
@@ -2959,6 +3134,7 @@ function Admin({ state, update, setToast, log, adminApi }) {
               }}>Copy invite link</button>
             </div>}
           
+          <p className="text-xs mt-3" style={{ color: "var(--dim)" }}>Guest (client) and viewer seats are free on every plan and read-only — invite clients to follow progress without a paid seat or edit access.</p>
           <ul className="mt-4 space-y-2">
             {state.invites.map((inv) => <li key={inv.id} className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-medium">{inv.email}</span>
@@ -3001,6 +3177,9 @@ function Admin({ state, update, setToast, log, adminApi }) {
                 </span>}
               </li>)}
             {state.invites.length === 0 && <li className="text-sm" style={{ color: "var(--dim)" }}>No pending invites.</li>}
+            {synced && state.invites.length > 0 && <li className="text-xs" style={{ color: "var(--dim)" }}>
+              Invite links expire after 7 days. Revoking a sent link from here is not available yet — if one leaks, ask the invitee not to use it and create a fresh invite.
+            </li>}
           </ul>
         </section>
 
@@ -3021,6 +3200,7 @@ function Admin({ state, update, setToast, log, adminApi }) {
     value={m.role}
     className="capitalize !py-1"
     disabled={synced ? m.role === "owner" || m.isSelf : m.role === "owner" && state.role !== "owner"}
+    title={synced && m.isSelf ? "You cannot change your own role" : m.role === "owner" ? "The owner's role cannot be changed here" : undefined}
     onChange={async (e) => {
       const next = e.target.value;
       const prev = m.role;
@@ -3044,7 +3224,7 @@ function Admin({ state, update, setToast, log, adminApi }) {
       }
     }}
   >
-                  {(synced ? SERVER_ROLES : ROLES).map((r) => <option key={r} value={r} disabled={synced && r === "owner"}>{roleLabel(r)}</option>)}
+                  {(synced ? SERVER_ROLES : [...ROLES, "guest"]).map((r) => <option key={r} value={r} disabled={synced && r === "owner"}>{roleLabel(r)}</option>)}
                 </select>
               </li>)}
           </ul>
@@ -3054,6 +3234,14 @@ function Admin({ state, update, setToast, log, adminApi }) {
         </section>
       </div>
 
+      <section className="glass p-4 mt-3" aria-label="Billing integrations data and audit">
+        <h2 className="font-semibold">Billing, integrations, data &amp; audit</h2>
+        <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>Plan &amp; GST profile, GitHub/Slack status, JSON/CSV export, audit log and workspace deletion live in Settings.</p>
+        <div className="help-links mt-3">
+          <button type="button" className="btn btn-sm" onClick={() => go && go("settings")}>Open Settings</button>
+          <a className="btn btn-sm" href="/pricing">Pricing</a><a className="btn btn-sm" href="/docs">Docs</a>
+        </div>
+      </section>
       <section className="glass p-4 mt-3" aria-label="Jira CSV import">
         <h2 className="font-semibold">Import from Jira (CSV)</h2>
         <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
@@ -3079,6 +3267,17 @@ function Admin({ state, update, setToast, log, adminApi }) {
     }}
   />
           </label>
+          {synced && csv.trim() && <button type="button" className="btn btn-sm" disabled={busy} onClick={async () => {
+            setBusy(true);
+            try {
+              const mapping = {};
+              for (const f of Object.keys(FIELD_SYNONYMS)) { const i = colFor(f); if (i >= 0 && headers[i]) mapping[f] = headers[i]; }
+              const r = await importPreviewRemote(state.workspaceId, csv, mapping);
+              setServerPreview(`Server preview (${r.source}): ${r.total_rows} rows = ${r.valid_rows} valid + ${r.invalid_rows} invalid${r.missing_required?.length ? ` · missing: ${r.missing_required.join(", ")}` : ""}${r.unmapped_columns?.length ? ` · unmapped: ${r.unmapped_columns.join(", ")}` : ""}. Nothing imported yet.`);
+            } catch (e) {
+              setServerPreview(e.status === 403 ? "Server preview refused: viewer/guest is read-only." : "Server preview unavailable — local mapping preview above still applies.");
+            } finally { setBusy(false); }
+          }}>Validate mapping on server</button>}
           <button type="button" className="btn btn-sm" onClick={() => {
     setCsv("Summary,Priority,Story Points,Assignee,Status\nMigrate board filters,High,5,Priya Nair,To Do\nFix login redirect loop,High,3,Arjun Mehta,In Progress\nWrite release notes,Low,2,Sara Thomas,To Do");
     setCsvError("");
@@ -3099,14 +3298,36 @@ function Admin({ state, update, setToast, log, adminApi }) {
   />
         </label>
         {csvError && <p role="alert" className="text-sm mt-2" style={{ color: "var(--danger)" }}>{csvError}</p>}
-        {csv.trim() && preview === null && <p role="alert" className="text-sm mt-2" style={{ color: "var(--danger)" }}>
-            No Summary column found — check the header row.
-          </p>}
-        {preview && preview.length > 0 && <div className="mt-3">
+        {serverPreview && <p role="status" className="text-sm mt-2" style={{ color: "var(--dim)" }}>{serverPreview}</p>}
+        {csv.trim() && headers.length > 0 && <div className="mt-3">
+            <h3 className="text-sm font-semibold">Column mapping</h3>
+            <p className="text-xs mt-0.5" style={{ color: "var(--dim)" }}>Check each field points at the right CSV column before importing. Counts reconcile below.</p>
+            <div className="mapping-grid mt-2">
+              {Object.keys(FIELD_SYNONYMS).map((field) => <label key={field} className="text-xs font-medium capitalize">{field}
+                <select aria-label={`Map ${field} column`} className="block w-full mt-1" value={colFor(field)}
+                  onChange={(e) => setMapping((m) => ({ ...m, [field]: Number(e.target.value) }))}>
+                  <option value={-1}>Not mapped</option>
+                  {headers.map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
+                </select>
+              </label>)}
+            </div>
+            <p className="text-sm mt-3 font-medium">
+              {parsed.length} data row(s) = {preview.length} ready + {parsed.length - preview.length} with errors
+              {importWarnings.length ? ` · ${importWarnings.length} warning(s)` : ""}
+            </p>
+            {importErrors.length > 0 && <ul role="alert" className="text-sm mt-1.5 space-y-1" style={{ color: "var(--danger)" }}>
+              {importErrors.slice(0, 8).map((e) => <li key={e}>{e}</li>)}
+              {importErrors.length > 8 && <li>…and {importErrors.length - 8} more error(s). Rows with errors are not imported.</li>}
+            </ul>}
+            {importWarnings.length > 0 && <ul className="text-sm mt-1.5 space-y-1" style={{ color: "var(--warn)" }}>
+              {importWarnings.slice(0, 5).map((w) => <li key={w}>{w}</li>)}
+            </ul>}
+          </div>}
+        {preview.length > 0 && <div className="mt-3">
             <p className="text-sm font-medium">{preview.length} issue(s) ready to import:</p>
             <ul className="text-sm mt-1.5 space-y-1" style={{ color: "var(--dim)" }}>
               {preview.slice(0, 6).map((r, idx) => <li key={idx} className="mono text-xs">
-                  {r.title} · {r.priority} · {ptsLabel(r.points)}{synced ? "" : ` · ${r.assignee}`} · {statusLabel(r.status)}
+                  {r.title} · {r.type} · {r.priority} · {ptsLabel(r.points)}{synced ? "" : ` · ${r.assignee}`} · {statusLabel(r.status)}
                 </li>)}
             </ul>
             <button type="button" className="btn btn-primary mt-3" disabled={busy} onClick={async () => {
@@ -3114,7 +3335,7 @@ function Admin({ state, update, setToast, log, adminApi }) {
     if (synced) {
       setBusy(true);
       try {
-        const res = await adminApi.importCsv(csv);
+        const res = await adminApi.importCsv(normalizedCsv);
         setCsv("");
         setToast(`${res.imported} issue(s) imported into the backlog.`);
       } catch (err) {
@@ -3134,7 +3355,7 @@ function Admin({ state, update, setToast, log, adminApi }) {
         desc: "Imported from Jira CSV.",
         status: r.status,
         priority: r.priority,
-        type: "task",
+        type: r.type,
         points: r.points,
         assignee: r.assignee,
         sprintId: null,
@@ -3152,16 +3373,364 @@ function Admin({ state, update, setToast, log, adminApi }) {
     setCsv("");
     setToast(`${preview.length} issue(s) imported into the backlog.`);
   }}>
-              Import {preview.length} issue(s)
+              Import {preview.length} valid issue(s)
             </button>
           </div>}
       </section>
     </div>;
 }
-function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
+/* ---- P2: billing, integrations, data, audit, onboarding, help ---- */
+const PLANS = [
+  { id: "free", name: "Free", price: 0, blurb: "For a small team getting started. Guests/viewers always free.", limits: { seats: 5, guests: 10, projects: 3, issues: 500, pages: 50, attachments: 50 } },
+  { id: "starter", name: "Starter", price: 299, blurb: "Estimate per user / month, billed annually. More room for a growing team.", limits: { seats: 15, guests: 50, projects: 10, issues: 5000, pages: 500, attachments: 1000 } },
+  { id: "growth", name: "Growth", price: 599, blurb: "Estimate per user / month, billed annually. Service, incidents and automation.", limits: { seats: 50, guests: 200, projects: 50, issues: 25000, pages: 5000, attachments: 10000 } },
+  { id: "business", name: "Business", price: 999, blurb: "Estimate per user / month, billed annually. Highest soft limits, priority support.", limits: { seats: 200, guests: 1000, projects: 200, issues: 100000, pages: 25000, attachments: 50000 } }
+];
+const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+function HelpLinks() {
+  return <section className="glass p-4" aria-label="Help and docs">
+    <h2 className="font-semibold">Help &amp; docs</h2>
+    <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>Guides, pricing and the legal pages — no login needed.</p>
+    <div className="help-links mt-3">
+      {[["/docs", "Docs"], ["/pricing", "Pricing"], ["/status", "Status"], ["/privacy", "Privacy"], ["/terms", "Terms"]].map(([href, label]) =>
+        <a key={href} className="btn btn-sm" href={href}>{label}</a>)}
+    </div>
+  </section>;
+}
+function OnboardingChecklist({ state, go, isAdmin = true }) {
+  const wsId = state.workspaceId;
+  const items = [
+    { label: "Workspace created", done: !!state.workspaces?.length, view: "settings" },
+    { label: "First project ready", done: (state.projects || []).some((p) => !p.workspaceId || p.workspaceId === wsId), view: "board" },
+    { label: "First issue created", done: state.issues.some((i) => i.workspaceId === wsId), view: "board" },
+    { label: "A sprint is active", done: state.sprints.some((s) => s.workspaceId === wsId && s.state === "active"), view: "sprints" },
+    { label: "Teammate or free guest invited", done: state.members.length > 1 || state.invites.length > 0, view: "admin" },
+    { label: "First page written", done: state.pages.some((p) => p.workspaceId === wsId), view: "pages" },
+    { label: "Automation rule added", done: (state.suite || []).some((i) => i.kind === "automation"), view: "automation" },
+    { label: "Billing profile filled (optional)", done: !!(state.settings?.gst?.legalName || state.settings?.billingEmail), view: "settings" }
+  ];
+  const done = items.filter((i) => i.done).length;
+  return <section className="glass p-4" aria-label="Onboarding checklist">
+    <div className="flex flex-wrap items-center gap-2">
+      <h2 className="font-semibold">Getting started</h2>
+      <span className="pill">{done} of {items.length} done</span>
+    </div>
+    <div className="usage-bar mt-3" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={items.length} aria-label="Onboarding progress">
+      <span style={{ width: `${items.length ? Math.round((done / items.length) * 100) : 0}%` }} />
+    </div>
+    <ul className="mt-3 space-y-1.5">
+      {items.map((i) => <li key={i.label} className="check-row">
+        <span aria-hidden="true" className="check-dot" data-done={i.done ? "yes" : "no"}>{i.done ? "✓" : ""}</span>
+        <span className="flex-1 text-sm" style={i.done ? { color: "var(--dim)" } : undefined}>{i.label}</span>
+        {!i.done && go && (i.view === "admin" && !isAdmin
+          ? <span className="text-xs shrink-0" style={{ color: "var(--dim)" }} title="Inviting needs owner/admin">Admin only</span>
+          : <button type="button" className="btn btn-sm btn-ghost" onClick={() => go(i.view)}>Open</button>)}
+      </li>)}
+    </ul>
+  </section>;
+}
+function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
+  const synced = state.mode === "synced";
+  const ws = state.workspaces.find((w) => w.id === state.workspaceId);
+  const settingsItem = (state.suite || []).find((i) => i.kind === "settings");
+  const [form, setForm] = useState(() => state.settings || loadLocalSettings(state.workspaceId) || {});
+  const [source, setSource] = useState(state.settings ? "server" : loadLocalSettings(state.workspaceId) ? "local" : "");
+  const [saving, setSaving] = useState(false);
+  const [audit, setAudit] = useState(null);
+  const [auditNote, setAuditNote] = useState("");
+  const [confirmName, setConfirmName] = useState("");
+  const [exporting, setExporting] = useState("");
+  const [serverUsage, setServerUsage] = useState(null);
+  useEffect(() => {
+    setForm(state.settings || loadLocalSettings(state.workspaceId) || {});
+    setSource(state.settings ? "server" : loadLocalSettings(state.workspaceId) ? "local" : "");
+    setConfirmName("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.workspaceId]);
+  const plan = PLANS.find((p) => p.id === (form.plan || "free")) || PLANS[0];
+  const wsIssues = state.issues.filter((i) => i.workspaceId === state.workspaceId);
+  const guests = state.members.filter((m) => ["guest", "viewer"].includes(m.role)).length;
+  const usage = [
+    ["Seats (paid roles)", serverUsage?.members ?? Math.max(0, state.members.length - guests), plan.limits.seats],
+    ["Guests/viewers (free)", serverUsage?.guests ?? guests, plan.limits.guests],
+    ["Projects", serverUsage?.projects ?? (state.projects || []).filter((p) => !p.workspaceId || p.workspaceId === state.workspaceId).length, plan.limits.projects],
+    ["Issues", serverUsage?.issues ?? wsIssues.length, plan.limits.issues],
+    ["Pages", serverUsage?.pages ?? state.pages.filter((p) => p.workspaceId === state.workspaceId).length, plan.limits.pages],
+    ["Attachments (metadata records)", serverUsage?.attachments ?? wsIssues.reduce((a, i) => a + (i.attachments?.length || 0), 0), plan.limits.attachments]
+  ];
+  const gst = form.gst || {};
+  const setField = (path, value) => setForm((f) => {
+    if (!path.includes(".")) return { ...f, [path]: value };
+    const [a, b] = path.split(".");
+    return { ...f, [a]: { ...(f[a] || {}), [b]: value } };
+  });
+  const save = async (next = form) => {
+    if (!isAdmin) { setToast("Only owners and admins can change workspace settings."); return; }
+    const badUrl = ["slackWebhook", "webhookUrl"].find((k) => next[k] && !/^https?:\/\/\S+$/.test(String(next[k]).trim()));
+    if (badUrl) { setToast("Fix the webhook URL first — it does not look like a valid http(s) URL. Nothing was saved."); return; }
+    if (next.gst?.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(next.gst.gstin).trim().toUpperCase())) {
+      setToast("That GSTIN does not match the 15-character format. Nothing was saved."); return;
+    }
+    setSaving(true);
+    try {
+      if (!synced) {
+        try { localStorage.setItem(`apex-settings-${state.workspaceId}`, JSON.stringify(next)); } catch { /* ignore */ }
+        setSource("local");
+        update((s) => ({ ...s, settings: next }));
+        setToast("Saved in this browser (demo workspace).");
+        return;
+      }
+      const res = await saveWorkspaceSettings(state.workspaceId, next, settingsItem?.id || null);
+      setSource(res.source);
+      update((s) => ({ ...s, settings: next, suite: res.item ? [res.item, ...(s.suite || []).filter((i) => i.id !== res.item.id)] : s.suite }));
+      if (res.usage) setServerUsage(res.usage);
+      setToast("Settings saved to the server. Webhook URLs stay in this browser only.");
+    } catch (e) {
+      setToast(e.status === 403 ? "Read-only role cannot save settings." : e.status === 400 ? "Server rejected a field (check GSTIN/PAN/email format)." : "Could not save settings.");
+    } finally { setSaving(false); }
+  };
+  const loadAudit = async () => {
+    if (!synced) { setAudit(null); setAuditNote("Demo workspace: showing this browser's activity, not a server audit log."); return; }
+    try {
+      const rows = await auditLogRemote(state.workspaceId);
+      setAudit(rows); setAuditNote(rows.length ? "" : "Server audit log is empty for this workspace.");
+    } catch {
+      setAudit(null);
+      setAuditNote("Audit endpoint unavailable — showing local activity from this browser instead.");
+    }
+  };
+  useEffect(() => { loadAudit(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [state.workspaceId]);
+  useEffect(() => {
+    if (!synced) return;
+    let live = true;
+    fetchWorkspaceSettings(state.workspaceId).then((r) => {
+      if (!live) return;
+      setServerUsage(r.usage || null); setSource("server");
+      setForm((f) => ({
+        ...f, plan: r.plan || f.plan || "free",
+        billingEmail: r.billing_profile?.billing_email ?? f.billingEmail ?? "",
+        gst: { ...(f.gst || {}), legalName: r.billing_profile?.legal_name ?? f.gst?.legalName ?? "",
+          gstin: r.billing_profile?.gstin ?? f.gst?.gstin ?? "", pan: r.billing_profile?.pan ?? f.gst?.pan ?? "",
+          address: r.billing_profile?.address_line1 ?? f.gst?.address ?? "", state: r.billing_profile?.state ?? f.gst?.state ?? "",
+          city: r.billing_profile?.city ?? f.gst?.city ?? "", pincode: r.billing_profile?.pincode ?? f.gst?.pincode ?? "" },
+        githubOrg: r.integrations?.github?.org ?? f.githubOrg ?? "", githubRepo: r.integrations?.github?.repo ?? f.githubRepo ?? "",
+        githubBranch: r.integrations?.github?.default_branch ?? f.githubBranch ?? "",
+        slackWorkspace: r.integrations?.slack?.workspace ?? f.slackWorkspace ?? "",
+        slackChannel: r.integrations?.slack?.channel ?? f.slackChannel ?? ""
+      }));
+    }).catch(() => { /* local form remains, labelled */ });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.workspaceId]);
+  const localExport = (format) => {
+    if (format === "csv") {
+      const head = ["key", "title", "status", "priority", "type", "points", "assignee", "project", "sprint_id"];
+      const lines = [head.join(","), ...wsIssues.map((i) => [i.key, i.title, i.status, i.priority, i.type, i.points, i.assignee, i.projectKey || "", i.sprintId || ""].map(csvCell).join(","))];
+      downloadBlob(new Blob([lines.join("\n")], { type: "text/csv" }), "apex-issues-local.csv");
+    } else {
+      const snapshot = {
+        exportedAt: new Date().toISOString(), source: synced ? "local-snapshot" : "demo-local",
+        workspace: { id: state.workspaceId, name: ws?.name },
+        counts: { issues: wsIssues.length, sprints: state.sprints.filter((s) => s.workspaceId === state.workspaceId).length, pages: state.pages.filter((p) => p.workspaceId === state.workspaceId).length, members: state.members.length },
+        issues: wsIssues, sprints: state.sprints.filter((s) => s.workspaceId === state.workspaceId),
+        pages: state.pages.filter((p) => p.workspaceId === state.workspaceId),
+        members: state.members.map((m) => ({ name: m.name, role: m.role }))
+      };
+      downloadBlob(new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" }), "apex-workspace-local.json");
+    }
+  };
+  const doExport = async (format) => {
+    setExporting(format);
+    try {
+      if (!synced) { localExport(format); setToast(`Demo ${format.toUpperCase()} export downloaded (this browser's data).`); return; }
+      const { blob, filename } = await exportWorkspaceRemote(state.workspaceId, format);
+      downloadBlob(blob, filename);
+      setToast(`${format.toUpperCase()} export downloaded from the server.`);
+    } catch (e) {
+      if (e.status === 403) { setToast("Viewer/guest roles cannot export (server-enforced read-only)."); return; }
+      localExport(format);
+      setToast(`Server export unavailable — downloaded a labelled local ${format.toUpperCase()} snapshot instead.`);
+    } finally { setExporting(""); }
+  };
+  const isOwner = synced ? state.realRole === "owner" : state.role === "owner";
+  const deleteWorkspace = async () => {
+    if (!isOwner || confirmName !== ws?.name) return;
+    if (!synced) {
+      if (state.workspaces.length < 2) { setToast("This is your only demo workspace — reset demo data instead."); return; }
+      const rest = state.workspaces.filter((w) => w.id !== state.workspaceId);
+      update((s) => ({
+        ...s, workspaceId: rest[0].id, workspaces: rest,
+        issues: s.issues.filter((i) => i.workspaceId !== s.workspaceId),
+        sprints: s.sprints.filter((x) => x.workspaceId !== s.workspaceId),
+        pages: s.pages.filter((x) => x.workspaceId !== s.workspaceId)
+      }));
+      setToast(`Demo workspace “${ws.name}” deleted from this browser.`);
+      return;
+    }
+    try {
+      await deleteWorkspaceRemote(state.workspaceId, ws.name);
+      window.location.href = "/";
+    } catch (e) {
+      setToast(e.status === 403 ? "Only the workspace owner can delete it (server refused)." : "Delete is not available on the server yet — nothing was deleted.");
+    }
+  };
+  const gstinOk = !gst.gstin || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(gst.gstin).trim().toUpperCase());
+  const urlOk = (v) => !v || /^https?:\/\/\S+$/.test(String(v).trim());
+  const auditRows = audit ?? (state.activity || []).map((text, idx) => ({ id: idx, action: text }));
+  return <div className="mt-3 space-y-3">
+    <div className="grid lg:grid-cols-2 gap-3 items-start">
+      <OnboardingChecklist state={{ ...state, settings: form }} go={go} isAdmin={isAdmin} />
+      <HelpLinks />
+    </div>
+
+    <section className="glass p-4" aria-label="Billing and plan">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">Billing &amp; plan</h2>
+        <span className="pill">Current: {plan.name}</span>
+        <span className="pill">Payments not connected</span>
+        {source && <span className="pill">{source === "server" ? "Settings on server" : "Settings local to this browser"}</span>}
+      </div>
+      <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
+        Prices are estimates in INR per workspace per month, before GST. Choosing a plan here only records your
+        preference — Razorpay and Stripe are <strong>not connected</strong>, so nothing is charged and no card is collected.
+        Client guests and viewers are free on every plan and never use a seat.
+      </p>
+      <div className="plan-grid mt-3">
+        {PLANS.map((p) => <button key={p.id} type="button" disabled={!isAdmin || saving} title={!isAdmin ? "Only owners and admins can change this" : saving ? "Saving…" : undefined}
+          className={`plan-card ${plan.id === p.id ? "active" : ""}`} aria-pressed={plan.id === p.id}
+          onClick={() => { const next = { ...form, plan: p.id }; setForm(next); save(next); }}>
+          <span className="flex items-center gap-2"><strong>{p.name}</strong>{plan.id === p.id && <span className="pill">selected</span>}</span>
+          <span className="plan-price">{p.price === 0 ? "₹0" : `${inr(p.price)} / mo`}</span>
+          <span className="text-xs" style={{ color: "var(--dim)" }}>{p.blurb}</span>
+          <span className="text-xs mono" style={{ color: "var(--dim)" }}>{p.limits.seats} seats · {p.limits.projects} projects · {p.limits.issues.toLocaleString("en-IN")} issues</span>
+        </button>)}
+      </div>
+      <p className="text-sm mt-3">
+        Estimate for {plan.name}: <strong>{inr(plan.price)}</strong> + GST 18% ({inr(Math.round(plan.price * 0.18))}) = <strong>{inr(Math.round(plan.price * 1.18))}/month</strong>.
+        <span style={{ color: "var(--dim)" }}> Estimate only — no invoice is generated.</span>
+      </p>
+      <h3 className="font-semibold mt-5">Usage vs soft limits</h3>
+      <p className="text-xs" style={{ color: "var(--dim)" }}>Soft limits warn, they never block work or delete data. Counts are for this whole workspace.</p>
+      <ul className="mt-2 space-y-2.5">
+        {usage.map(([label, used, limit]) => {
+          const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+          return <li key={label}>
+            <div className="flex flex-wrap gap-2 text-sm"><span className="flex-1 min-w-40">{label}</span>
+              <span className="mono text-xs" style={{ color: used > limit ? "var(--warn)" : "var(--dim)" }}>{used} / {limit}{used > limit ? " · over soft limit" : ""}</span></div>
+            <div className="usage-bar mt-1" role="progressbar" aria-valuenow={used} aria-valuemax={limit} aria-label={label}><span style={{ width: `${pct}%` }} /></div>
+          </li>;
+        })}
+      </ul>
+      <h3 className="font-semibold mt-5">GST / billing profile</h3>
+      <div className="grid sm:grid-cols-2 gap-3 mt-2">
+        {[["gst.legalName", "Legal / business name", gst.legalName || ""], ["gst.gstin", "GSTIN", gst.gstin || ""],
+          ["billingEmail", "Billing email", form.billingEmail || ""], ["gst.state", "State (place of supply)", gst.state || ""],
+          ["gst.city", "City", gst.city || ""], ["gst.pincode", "PIN code", gst.pincode || ""],
+          ["gst.pan", "PAN (optional)", gst.pan || ""]].map(([path, label, value]) =>
+          <label key={path} className="text-xs font-medium">{label}
+            <input aria-label={label} className="block w-full mt-1" value={value} disabled={!isAdmin} title={isAdmin ? undefined : "Only owners and admins can edit billing"} title={isAdmin ? undefined : "Only owners and admins can change this"}
+              onChange={(e) => setField(path, e.target.value)} />
+          </label>)}
+        <label className="text-xs font-medium sm:col-span-2">Billing address
+          <textarea aria-label="Billing address" className="block w-full mt-1" rows={2} value={gst.address || ""} disabled={!isAdmin} title={isAdmin ? undefined : "Only owners and admins can edit billing"} title={isAdmin ? undefined : "Only owners and admins can change this"}
+            onChange={(e) => setField("gst.address", e.target.value)} />
+        </label>
+      </div>
+      {!gstinOk && <p role="alert" className="text-sm mt-2" style={{ color: "var(--warn)" }}>That GSTIN does not look like the standard 15-character format — check it before saving.</p>}
+      <div className="flex flex-wrap gap-2 mt-3">
+        <button type="button" className="btn btn-primary" disabled={!isAdmin || saving} title={!isAdmin ? "Only owners and admins can change this" : saving ? "Saving…" : undefined} onClick={() => save()}>{saving ? "Saving…" : "Save billing profile"}</button>
+        <button type="button" className="btn" disabled title="Razorpay is not connected yet">Razorpay — not connected</button>
+        <button type="button" className="btn" disabled title="Stripe is not connected yet">Stripe — not connected</button>
+      </div>
+      {!isAdmin && <p className="text-xs mt-2" style={{ color: "var(--dim)" }}>Viewer/guest and member roles can see the plan but cannot change billing.</p>}
+    </section>
+
+    <section className="glass p-4" aria-label="Integrations">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">Integrations</h2><span className="pill">GitHub: not connected</span><span className="pill">Slack: not connected</span>
+      </div>
+      <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
+        Honest status: no GitHub or Slack app is connected and no events are sent. You can record the repo and
+        webhook URLs here so they are ready when the backend integration is switched on — saving a URL does not connect anything.
+      </p>
+      <div className="grid sm:grid-cols-2 gap-3 mt-3">
+        {[["githubOrg", "GitHub org", "your-org"],
+          ["githubRepo", "GitHub repository", "repo-name"],
+          ["githubBranch", "GitHub default branch", "main"],
+          ["slackWorkspace", "Slack workspace", "your-workspace"],
+          ["slackChannel", "Slack channel", "#apex-updates"],
+          ["slackWebhook", "Slack webhook URL (local only, never sent to server)", "https://hooks.slack.com/services/…"],
+          ["webhookUrl", "Generic webhook URL (local only)", "https://example.com/apex-hook"]].map(([key, label, ph]) =>
+          <label key={key} className="text-xs font-medium">{label}
+            <input aria-label={label} className="block w-full mt-1 mono !text-xs" value={form[key] || ""} placeholder={ph}
+              disabled={!isAdmin} title={isAdmin ? undefined : "Only owners and admins can edit integrations"} onChange={(e) => setField(key, e.target.value)} />
+            {form[key] && !urlOk(form[key]) && <span className="block mt-1" style={{ color: "var(--warn)" }}>That does not look like a valid URL.</span>}
+          </label>)}
+      </div>
+      <div className="flex flex-wrap gap-2 mt-3">
+        <button type="button" className="btn btn-primary" disabled={!isAdmin || saving} title={!isAdmin ? "Only owners and admins can change this" : saving ? "Saving…" : undefined} onClick={() => save()}>{saving ? "Saving…" : "Save integration URLs"}</button>
+        <button type="button" className="btn" disabled title="Nothing is connected, so there is nothing to test">Send test event — unavailable</button>
+      </div>
+      <p className="text-xs mt-2" style={{ color: "var(--dim)" }}>
+        {"Org/repo/channel labels save on the server; webhook URLs are secrets and stay in this browser only — the server refuses secret fields. Do not share screenshots of webhook URLs."}
+      </p>
+    </section>
+
+    <div className="grid lg:grid-cols-2 gap-3 items-start">
+      <section className="glass p-4" aria-label="Export and delete workspace">
+        <h2 className="font-semibold">Data</h2>
+        <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
+          Export this workspace ({wsIssues.length} issues).{["viewer","guest"].includes(state.realRole || state.role) ? " Viewer/guest export is disabled (read-only)." : ""} {synced ? "Tries the server export first; if unavailable, a clearly labelled local snapshot downloads instead." : "Demo export uses this browser's data."}
+        </p>
+        <div className="flex flex-wrap gap-2 mt-3">
+          <button type="button" className="btn" disabled={!!exporting || ["viewer","guest"].includes(state.realRole || state.role)} title={["viewer","guest"].includes(state.realRole || state.role) ? "Viewer/guest export is disabled (read-only)" : exporting ? "Exporting…" : undefined} onClick={() => doExport("json")}>{exporting === "json" ? "Exporting…" : "Export JSON"}</button>
+          <button type="button" className="btn" disabled={!!exporting || ["viewer","guest"].includes(state.realRole || state.role)} title={["viewer","guest"].includes(state.realRole || state.role) ? "Viewer/guest export is disabled (read-only)" : exporting ? "Exporting…" : undefined} onClick={() => doExport("csv")}>{exporting === "csv" ? "Exporting…" : "Export CSV (issues)"}</button>
+        </div>
+        <h3 className="font-semibold mt-6" style={{ color: "var(--danger)" }}>Delete workspace</h3>
+        {isOwner ? <>
+          <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>Owner only. Type the workspace name exactly to enable deletion. Export first — this cannot be undone.</p>
+          <label className="block text-xs font-medium mt-2">Type “{ws?.name}” to confirm
+            <input aria-label="Type workspace name to confirm deletion" className="block w-full mt-1" value={confirmName}
+              onChange={(e) => setConfirmName(e.target.value)} placeholder={ws?.name} />
+          </label>
+          <button type="button" className="btn mt-3" style={{ color: "var(--danger)" }}
+            disabled={confirmName !== ws?.name} title={confirmName !== ws?.name ? "Type the workspace name exactly to enable deletion" : undefined} onClick={deleteWorkspace}>Delete this workspace</button>
+        </> : <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>Only the workspace owner can delete this workspace. Your role: {synced ? roleLabel(state.realRole) : state.role}.</p>}
+      </section>
+
+      <section className="glass p-4" aria-label="Audit log">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold">Audit log</h2>
+          <span className="pill">{audit ? "server" : "local activity"}</span>
+          <button type="button" className="btn btn-sm ml-auto" onClick={loadAudit}>Refresh</button>
+        </div>
+        {auditNote && <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>{auditNote}</p>}
+        <ul className="mt-2 space-y-1.5 max-h-72 overflow-y-auto">
+          {auditRows.slice(0, 50).map((r, idx) => <li key={r.id ?? idx} className="text-sm flex flex-wrap gap-x-2">
+            <span className="mono text-xs" style={{ color: "var(--dim)" }}>{r.created_at ? new Date(r.created_at).toLocaleString("en-IN") : r.at || ""}</span>
+            <span className="flex-1 min-w-40">{r.action || r.event || r.text || "event"}{r.entity ? ` · ${r.entity}` : ""}{r.actor || r.actor_user_id ? ` · ${r.actor || String(r.actor_user_id).slice(0, 8)}` : ""}</span>
+          </li>)}
+          {auditRows.length === 0 && <li className="text-sm" style={{ color: "var(--dim)" }}>Nothing recorded yet.</li>}
+        </ul>
+      </section>
+    </div>
+  </div>;
+}
+
+function SettingsView({ state, update, isAdmin, setToast, resetDemo, go }) {
   const ws = state.workspaces.find((w) => w.id === state.workspaceId);
   const [wsName, setWsName] = useState(ws?.name ?? "");
   const [yourName, setYourName] = useState(state.user?.name ?? "");
+  useEffect(() => { setWsName(ws?.name ?? ""); }, [state.workspaceId, ws?.name]);
+  useEffect(() => { setYourName(state.user?.name ?? ""); }, [state.user?.name]);
+  const [confirmReset, setConfirmReset] = useState(false);
   const synced = state.mode === "synced";
   return <div>
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
@@ -3193,13 +3762,15 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
     onChange={(e) => setWsName(e.target.value)}
   />
             </label>
-            {!synced && <button type="submit" className="btn btn-primary" disabled={!isAdmin}>Save workspace</button>}
+            {!synced && <button type="submit" className="btn btn-primary" disabled={!isAdmin} title={isAdmin ? undefined : "Only owners and admins can rename the workspace"}>Save workspace</button>}
             {synced && <p className="text-xs" style={{ color: "var(--dim)" }}>Renaming a synced workspace is not available yet.</p>}
           </form>
 
           <h3 className="font-semibold mt-6">WIP limits</h3>
           <p className="text-xs mt-0.5" style={{ color: "var(--dim)" }}>
-            The board warns when a column passes its limit. Changes apply immediately.
+            The board warns when a column passes its limit. Changes apply immediately
+            {synced ? " in this browser (WIP limits are not synced yet)." : "."}
+            {!isAdmin && " Only owners and admins can change them."}
           </p>
           <div className="grid grid-cols-3 gap-2 mt-3">
             {STATUSES.filter((s) => s.id !== "done").map((s) => <label key={s.id} className="text-xs font-medium">{s.label}
@@ -3210,7 +3781,7 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
     max={50}
     className="block w-full mt-1"
     value={state.wip[s.id]}
-    disabled={!isAdmin}
+    disabled={!isAdmin} title={isAdmin ? undefined : "Only owners and admins can change this"}
     onChange={(e) => {
       const v = Math.max(1, parseInt(e.target.value, 10) || 1);
       update((st) => ({ ...st, wip: { ...st.wip, [s.id]: v } }));
@@ -3237,19 +3808,21 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
     aria-label="Your display name"
     className="block w-full mt-1"
     value={yourName}
-    disabled={synced}
+    disabled={synced || ["viewer","guest"].includes(state.role)}
     onChange={(e) => setYourName(e.target.value)}
   />
               </label>
               <p className="text-xs mono" style={{ color: "var(--dim)" }}>
                 {state.user?.email} · role: {synced ? roleLabel(state.realRole) : `${state.role} (preview)`}
               </p>
-              {!synced && <button type="submit" className="btn btn-primary">Save profile</button>}
+              {!synced && <button type="submit" className="btn btn-primary"
+                disabled={["viewer","guest"].includes(state.role)}
+                title={["viewer","guest"].includes(state.role) ? "Viewer/guest preview is read-only" : undefined}>Save profile</button>}
               {synced && <p className="text-xs" style={{ color: "var(--dim)" }}>Your name comes from your sign-in account.</p>}
             </form>
           </section>
 
-          <section className="glass p-4" aria-label="SSO and attachments"><h2 className="font-semibold">SSO &amp; attachments</h2><p className="text-sm mt-2" style={{color:"var(--dim)"}}>Placeholder — not available yet. Sign-in is email/password (demo@apexagile.app for the public demo); file attachments are not stored. Nothing here pretends to work.</p></section>
+          <section className="glass p-4" aria-label="SSO and attachments"><h2 className="font-semibold">SSO &amp; attachments</h2><p className="text-sm mt-2" style={{color:"var(--dim)"}}>Not available yet. Sign-in is email/password; attachment files are not stored (link/metadata only in the issue panel — see Integrations below for GitHub/Slack status). Nothing here pretends to work.</p></section>
           <section className="glass p-4" aria-label="Workspace and sync">
             <h2 className="font-semibold">Workspace</h2>
                         <p className="text-sm mt-2" style={{ color: "var(--dim)" }}>
@@ -3257,15 +3830,25 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
                 ? "Synced to Neon: issues, pages, members and roles live on the server. Sprint planning, WIP limits and notifications are kept in this browser for now."
                 : "Demo workspace: sample data is stored only in this browser. Sign in to sync a real workspace to Neon."}
             </p>
-            {!synced && <button type="button" className="btn mt-4" onClick={resetDemo}>
-              Reset demo data
-            </button>}
+            {!synced && (confirmReset
+              ? <span className="mt-4 flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium" style={{ color: "var(--danger)" }}>Reset all demo data in this browser?</span>
+                  <button type="button" className="btn" style={{ color: "var(--danger)" }} onClick={() => { setConfirmReset(false); resetDemo(); }}>Yes, reset</button>
+                  <button type="button" className="btn btn-ghost" onClick={() => setConfirmReset(false)}>Cancel</button>
+                </span>
+              : <button type="button" className="btn mt-4" onClick={() => setConfirmReset(true)}>
+                  Reset demo data
+                </button>)}
             {synced && isDemoEmail(state.user?.email) && <div className="mt-4">
               <p className="text-sm" style={{ color: "var(--dim)" }}>
                 This is the shared public demo workspace. Resetting restores
                 the seeded 5 projects, sprints, issues, pages, service requests, incidents and automation for everyone.
               </p>
-              <button type="button" className="btn mt-3" onClick={async () => {
+              {!confirmReset
+                ? <button type="button" className="btn mt-3" onClick={() => setConfirmReset(true)}>Reset demo workspace</button>
+                : <span className="mt-3 flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium" style={{ color: "var(--danger)" }}>Reset the shared demo for everyone?</span>
+                    <button type="button" className="btn" style={{ color: "var(--danger)" }} onClick={async () => {
                 const res = await fetch("/api/demo/seed", {
                   method: "POST",
                   headers: { "content-type": "application/json" },
@@ -3279,16 +3862,57 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
                 try { localStorage.removeItem(`apex-overlay-${state.workspaceId}`); } catch { /* ignore */ }
                 window.location.href = "/";
               }}>
-                Reset demo workspace
+                Yes, reset for everyone
               </button>
+                    <button type="button" className="btn btn-ghost" onClick={() => setConfirmReset(false)}>Cancel</button>
+                  </span>}
             </div>}
           </section>
         </div>
       </div>
+      <WorkspaceExtras state={state} update={update} isAdmin={isAdmin} setToast={setToast} go={go} />
     </div>;
 }
 function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDelete }) {
   const [comment, setComment] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [attachName, setAttachName] = useState("");
+  const [attachUrl, setAttachUrl] = useState("");
+  const attachments = issue.attachments || [];
+  const [attachSource, setAttachSource] = useState(state.mode === "synced" ? "loading" : "demo");
+  useEffect(() => {
+    if (state.mode !== "synced") return;
+    let live = true;
+    attachmentsRemote(state.workspaceId, issue.id).then((rows) => {
+      if (!live) return;
+      setAttachSource("server");
+      update((st) => ({ ...st, issues: st.issues.map((i) => i.id === issue.id ? { ...i, attachments: rows } : i) }));
+    }).catch(() => { if (live) setAttachSource("local"); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issue.id]);
+  const addAttachment = async (att) => {
+    if (state.mode === "synced") {
+      try {
+        const saved = await attachmentCreateRemote(state.workspaceId, issue.id, att);
+        patchIssue(issue.id, { attachments: [...attachments, saved] }, `${issue.key} attachment added: ${att.name}`);
+        setAttachSource("server");
+        return;
+      } catch (e) {
+        if (e.status === 403) { setToast("Viewer/guest role is read-only."); return; }
+        setAttachSource("local");
+        setToast("Attachment API unavailable — recorded in this browser only.");
+      }
+    }
+    patchIssue(issue.id, { attachments: [...attachments, att] }, `${issue.key} attachment added: ${att.name}`);
+  };
+  const removeAttachment = async (a) => {
+    if (state.mode === "synced" && a.server) {
+      try { await attachmentDeleteRemote(state.workspaceId, a.id); }
+      catch (e) { setToast(e.status === 403 ? "Only the uploader or an owner/admin can remove this attachment." : "Could not remove attachment on the server."); return; }
+    }
+    patchIssue(issue.id, { attachments: attachments.filter((x) => x.id !== a.id) });
+  };
   useEffect(()=>{let live=true;if(state.mode==="synced"&&!issue.desc){issueDetailRemote(issue.id).then(row=>{if(live&&row?.description)update(st=>({...st,issues:st.issues.map(i=>i.id===issue.id?{...i,desc:row.description}:i)}));}).catch(()=>null);}return()=>{live=false};},[issue.id]);
   const peekProject = (state.projects || []).find((p) => p.id === issue.projectId || p.key === issue.projectKey)
     || { id: issue.projectId, key: issue.projectKey };
@@ -3326,17 +3950,18 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
           <textarea
     aria-label="Issue title"
     rows={2}
-    disabled={!canEdit}
+    disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
     className="w-full text-lg font-semibold leading-snug !border-transparent hover:!border-[var(--border)]"
     value={issue.title}
     onChange={(e) => patchIssue(issue.id, { title: e.target.value })}
+    onBlur={(e) => { if (!e.target.value.trim()) { patchIssue(issue.id, { title: issue.key }); setToast("An issue needs a title — restored a placeholder. Rename it."); } }}
   />
         </label>
         <label className="block mt-2 text-xs font-medium">Description
           <textarea
     aria-label="Issue description"
     rows={4}
-    disabled={!canEdit}
+    disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
     className="block w-full mt-1 leading-relaxed"
     value={issue.desc}
     placeholder="What needs to happen, and how will we know it is done?"
@@ -3350,13 +3975,15 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
     aria-label="Issue status"
     className="block w-full mt-1"
     value={issue.status}
-    disabled={!canEdit}
+    disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
     onChange={(e) => patchIssue(
       issue.id,
       { status: e.target.value },
       `${issue.key} moved to ${statusLabel(e.target.value)}`
     )}
   >
+              {!STATUSES.some((s) => s.id === issue.status) &&
+                <option value={issue.status}>{statusLabel(issue.status)}</option>}
               {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </label>
@@ -3365,7 +3992,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
     aria-label="Issue assignee"
     className="block w-full mt-1"
     value={issue.assignee}
-    disabled={!canEdit}
+    disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
     onChange={(e) => patchIssue(
       issue.id,
       { assignee: e.target.value },
@@ -3377,7 +4004,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
           </label>
           <label className="text-xs font-medium">Reporter
             <select aria-label="Issue reporter" className="block w-full mt-1"
-              value={issue.reporter || issue.assignee} disabled={!canEdit}
+              value={issue.reporter || issue.assignee} disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
               onChange={(e) => patchIssue(issue.id, { reporter: e.target.value }, `${issue.key} reporter set to ${e.target.value}`)}>
               {people.map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
@@ -3387,7 +4014,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
     aria-label="Issue priority"
     className="block w-full mt-1 capitalize"
     value={issue.priority}
-    disabled={!canEdit}
+    disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
     onChange={(e) => patchIssue(issue.id, { priority: e.target.value })}
   >
               {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
@@ -3401,7 +4028,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
     max={40}
     className="block w-full mt-1"
     value={issue.points}
-    disabled={!canEdit}
+    disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
     onChange={(e) => patchIssue(
       issue.id,
       { points: Math.max(0, parseInt(e.target.value, 10) || 0) }
@@ -3413,10 +4040,12 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
     aria-label="Issue type"
     className="block w-full mt-1 capitalize"
     value={issue.type}
-    disabled={!canEdit}
+    disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
     onChange={(e) => patchIssue(issue.id, { type: e.target.value })}
   >
-              {TYPES.filter((t) => state.mode !== "synced" || t !== "spike").map((t) => <option key={t} value={t}>{t}</option>)}
+              {[...new Set([...TYPES.filter((t) => state.mode !== "synced" || t !== "spike"),
+                ...(state.mode === "synced" ? [] : (state.suite || []).filter((x) => x.kind === "issue_type").map((x) => x.data?.name).filter(Boolean)),
+                issue.type])].map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Sprint
@@ -3424,7 +4053,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
     aria-label="Issue sprint"
     className="block w-full mt-1"
     value={issue.sprintId ?? ""}
-    disabled={!canEdit}
+    disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
     onChange={(e) => patchIssue(issue.id, { sprintId: e.target.value || null })}
   >
               <option value="">Backlog</option>
@@ -3435,12 +4064,53 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
 
         <label className="flex items-center gap-2 mt-4 text-sm font-medium">
           <input type="checkbox" aria-label="Issue is blocked" className="w-4 h-4"
-            checked={!!issue.blocked} disabled={!canEdit}
+            checked={!!issue.blocked} disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
             onChange={(e) => patchIssue(issue.id, { blocked: e.target.checked },
               e.target.checked ? `${issue.key} marked blocked` : `${issue.key} unblocked`)} />
           Blocked
           {issue.blocked && <span className="text-xs font-semibold" style={{ color: "var(--warn)" }}>needs unblocking</span>}
         </label>
+
+        <div className="mt-6">
+          <h3 className="text-sm font-semibold">Attachments <span className="pill">{attachments.length}</span></h3>
+          <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>File storage is not configured — files are <strong>not uploaded</strong>. Add a link, or record file metadata (name/size) only. {attachSource === "server" ? "Records save on the server." : attachSource === "loading" ? "Loading attachment records…" : "Records are in this browser only right now."}</p>
+          <ul className="mt-2 space-y-2">
+            {attachments.map((a) => <li key={a.id} className="attach-row">
+              <span className="flex-1 min-w-0">
+                {a.url ? <a className="font-medium break-all" href={a.url} target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>{a.name}</a>
+                  : <span className="font-medium break-all">{a.name}</span>}
+                <span className="block text-xs" style={{ color: "var(--dim)" }}>
+                  {a.kind === "link" ? "link" : `file metadata only${a.size ? ` · ${(a.size / 1024).toFixed(1)} KB` : ""}${a.type ? ` · ${a.type}` : ""}`}
+                  {a.addedBy ? ` · ${a.addedBy}` : ""}
+                </span>
+              </span>
+              {canEdit && <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove attachment ${a.name}`}
+                onClick={() => removeAttachment(a)}>Remove</button>}
+            </li>)}
+            {attachments.length === 0 && <li className="text-sm" style={{ color: "var(--dim)" }}>No attachments yet.</li>}
+          </ul>
+          {canEdit && <form className="mt-3 space-y-2" onSubmit={(e) => {
+            e.preventDefault();
+            const url = attachUrl.trim();
+            if (!/^https?:\/\/\S+$/.test(url)) { setToast("Paste a valid http(s) link for the attachment."); return; }
+            addAttachment({ id: uid(), kind: "link", name: attachName.trim() || url, url, addedBy: state.user?.name || "You" });
+            setAttachName(""); setAttachUrl("");
+          }}>
+            <input aria-label="Attachment name" className="block w-full" value={attachName} onChange={(e) => setAttachName(e.target.value)} placeholder="Attachment name (optional)" />
+            <div className="flex flex-wrap gap-2">
+              <input aria-label="Attachment link URL" className="flex-1 min-w-44" value={attachUrl} onChange={(e) => setAttachUrl(e.target.value)} placeholder="https://… link to file/doc" />
+              <button type="submit" className="btn">Add link</button>
+              <label className="btn cursor-pointer">Record file metadata
+                <input type="file" className="hidden" aria-label="Record file metadata (not uploaded)" onChange={(e) => {
+                  const f = e.target.files?.[0]; if (!f) return;
+                  addAttachment({ id: uid(), kind: "file-meta", name: f.name, size: f.size, type: f.type, addedBy: state.user?.name || "You" });
+                  setToast("Metadata recorded — the file itself was not uploaded (storage not configured).");
+                  e.target.value = "";
+                }} />
+              </label>
+            </div>
+          </form>}
+        </div>
 
         <div className="mt-6">
           <h3 className="text-sm font-semibold">Comments</h3>
@@ -3469,18 +4139,27 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
     onChange={(e) => setComment(e.target.value)}
     placeholder="Add a comment…"
   />
-              <button type="submit" className="btn btn-primary">Comment</button>
+              <button type="submit" className="btn btn-primary" disabled={!comment.trim()} title={comment.trim() ? undefined : "Write a comment first"}>Comment</button>
             </form>}
         </div>
 
-        {canEdit && <button
+        {canEdit && (confirmDelete
+          ? <div className="mt-8 flex flex-wrap items-center gap-2" role="group" aria-label={`Confirm deleting ${issue.key}`}>
+              <span className="text-sm font-medium" style={{ color: "var(--danger)" }}>Delete {issue.key} for good?</span>
+              <button type="button" className="btn" style={{ color: "var(--danger)" }}
+                aria-label={`Confirm delete ${issue.key}`} onClick={() => onDelete(issue)}>
+                <Trash2 size={14} /> Yes, delete
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>Cancel</button>
+            </div>
+          : <button
     type="button"
     className="btn mt-8"
     style={{ color: "var(--danger)" }}
     aria-label={`Delete ${issue.key}`}
-    onClick={() => onDelete(issue)}>
+    onClick={() => setConfirmDelete(true)}>
             <Trash2 size={14} /> Delete issue
-          </button>}
+          </button>)}
       </aside>
     </div>;
 }
@@ -3500,6 +4179,7 @@ function CreateIssue({ state, close, onCreate }) {
   const [sprintId, setSprintId] = useState("");
   const [status, setStatus] = useState("todo");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const ws = state.workspaces.find((w) => w.id === state.workspaceId);
   return <div
     className="fixed inset-0 z-40 grid place-items-end sm:place-items-center p-0 sm:p-4"
@@ -3516,13 +4196,15 @@ function CreateIssue({ state, close, onCreate }) {
       <form
     className="relative w-full sm:max-w-lg p-5 pb-8 max-h-[92vh] overflow-y-auto"
     style={{ background: "var(--surface-solid)", borderRadius: "18px 18px 0 0" }}
-    onSubmit={(e) => {
+    onSubmit={async (e) => {
       e.preventDefault();
+      if (submitting) return;
       if (!title.trim()) {
         setError("Give the issue a title \u2014 one clear sentence.");
         return;
       }
-      onCreate({
+      setSubmitting(true);
+      try { await onCreate({
         id: `i-${uid()}`,
         key: `${project?.key ?? ws?.keyPrefix ?? "APX"}-${state.nextKey}`,
         title: title.trim(),
@@ -3541,7 +4223,7 @@ function CreateIssue({ state, close, onCreate }) {
         createdDay: 6,
         completedDay: status === "done" ? 6 : null,
         comments: []
-      });
+      }); } finally { setSubmitting(false); }
     }}
   >
         <div className="flex items-center">
@@ -3591,7 +4273,9 @@ function CreateIssue({ state, close, onCreate }) {
     value={type}
     onChange={(e) => setType(e.target.value)}
   >
-              {TYPES.filter((t) => state.mode !== "synced" || t !== "spike").map((t) => <option key={t} value={t}>{t}</option>)}
+              {[...new Set([...TYPES.filter((t) => state.mode !== "synced" || t !== "spike"),
+                ...(state.mode === "synced" ? [] : (state.suite || []).filter((x) => x.kind === "issue_type").map((x) => x.data?.name).filter(Boolean))])]
+                .map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Priority
@@ -3656,7 +4340,7 @@ function CreateIssue({ state, close, onCreate }) {
         </div>
         {error && <p role="alert" className="text-sm mt-3" style={{ color: "var(--danger)" }}>{error}</p>}
         <div className="flex gap-2 mt-5">
-          <button type="submit" className="btn btn-primary flex-1 justify-center">Create issue</button>
+          <button type="submit" className="btn btn-primary flex-1 justify-center" disabled={submitting} title={submitting ? "Creating…" : undefined}>{submitting ? "Creating…" : "Create issue"}</button>
           <button type="button" className="btn" onClick={close}>Cancel</button>
         </div>
       </form>
@@ -3667,7 +4351,7 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
  const synced=state.mode==="synced";
  const map={service:"service",incidents:"incident",automation:"automation",workflows:"workflow",types:"issue_type"};
  const titles={service:"Service requests",incidents:"Incidents",automation:"Automation — When / If / Then",workflows:"Workflow editor",types:"Issue types",triage:"Triage"};
- const [title,setTitle]=useState(""); const [extra,setExtra]=useState("");
+ const [title,setTitle]=useState(""); const [extra,setExtra]=useState(""); const [confirmId,setConfirmId]=useState(null);
  const [when,setWhen]=useState("issue_created"); const [ifField,setIfField]=useState("priority"); const [ifValue,setIfValue]=useState("critical");
  const [thenAction,setThenAction]=useState("set_blocked"); const [thenValue,setThenValue]=useState("");
  const items=(state.suite||[]).filter(i=>i.kind===map[kind]);
@@ -3677,10 +4361,12 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
  if(kind==="triage"){
    const queue=issues.filter(i=>i.status!=="done"&&(i.priority==="urgent"||i.priority==="high"||i.blocked));
    return <div><h1 className="text-2xl font-semibold">Triage</h1><p className="text-sm mt-1" style={{color:"var(--dim)"}}>Urgent, high and blocked open work, live from your issues. Accept moves it to In progress; open to edit.</p>
-   <div className="space-y-2 mt-4">{queue.map(i=><div key={i.id} className="glass p-3 flex flex-wrap gap-2 items-center"><span className="mono text-xs">{i.key}</span><button className="font-medium text-left flex-1" onClick={()=>openIssue(i.id)}>{i.title}</button><span className="pill">{i.priority}{i.blocked?" · blocked":""}</span><button className="btn btn-sm" disabled={!canEdit} onClick={()=>patchIssue(i.id,{status:"inprogress"},`${i.key} triaged to In progress`)}>Accept → In progress</button></div>)}
+   <div className="space-y-2 mt-4">{queue.map(i=><div key={i.id} className="glass p-3 flex flex-wrap gap-2 items-center"><span className="mono text-xs">{i.key}</span><button type="button" className="font-medium text-left flex-1 min-w-40" onClick={()=>openIssue(i.id)} aria-label={`Open ${i.key}: ${i.title}`}>{i.title}</button><span className="pill">{i.priority}{i.blocked?" · blocked":""} · {statusLabel(i.status)}</span>{i.status==="inprogress"
+     ? <button type="button" className="btn btn-sm" disabled title="Already in progress — open it to unblock or move it">Already in progress</button>
+     : <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={()=>patchIssue(i.id,{status:"inprogress"},`${i.key} triaged to In progress`)}>Accept → In progress</button>}</div>)}
    {queue.length===0&&<p className="glass p-4 text-sm">Triage queue is clear.</p>}</div></div>;
  }
- const create=async(e)=>{ e.preventDefault(); if(!canEdit){setToast("Viewer role is read-only.");return;}
+ const create=async(e)=>{ e.preventDefault(); if(!canEdit){setToast("Viewer/guest role is read-only.");return;}
    let data={title:title.trim(),status:"open",priority:"medium",projectKey:state.selectedProjectKey||state.projects?.[0]?.key||null,projectName:(state.projects||[]).find(p=>p.key===(state.selectedProjectKey||state.projects?.[0]?.key))?.name||""};
    if(kind==="incidents") data={title:title.trim(),severity:extra||"SEV3",status:"investigating",owner:state.user?.name||"",projectKey:data.projectKey,projectName:data.projectName};
    if(kind==="service") data={title:title.trim(),requester:state.user?.name||"",status:"open",priority:extra||"medium",sla:"24h",projectKey:data.projectKey,projectName:data.projectName};
@@ -3692,17 +4378,41 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
    else update(s=>({...s,suite:[{id:uid(),kind:map[kind],data},...(s.suite||[])]}));
    setTitle(""); setExtra("");
  };
- const patch=async(item,data)=>{ if(!canEdit){setToast("Viewer role is read-only.");return;}
+ const patch=async(item,data)=>{ if(!canEdit){setToast("Viewer/guest role is read-only.");return;}
    if(synced){ try{ const r=await suitePatchRemote(item.id,data); update(s=>({...s,suite:(s.suite||[]).map(x=>x.id===item.id?r.item:x)})); }catch{ setToast("Could not save to server."); } }
    else update(s=>({...s,suite:(s.suite||[]).map(x=>x.id===item.id?{...x,data:{...x.data,...data}}:x)}));
  };
+ const TEMPLATES=[
+  {name:"Flag critical work as blocked",desc:"Issue created · priority = critical → mark blocked",when:"issue_created",ifField:"priority",ifValue:"critical",thenAction:"set_blocked",thenValue:""},
+  {name:"Outage in title needs attention",desc:"Issue created · title contains outage → mark blocked",when:"issue_created",ifField:"title",ifValue:"outage",thenAction:"set_blocked",thenValue:""},
+  {name:"Log completed work",desc:"Issue transitioned · status = done → log only",when:"issue_transitioned",ifField:"status",ifValue:"done",thenAction:"log",thenValue:""},
+  {name:"Note new bugs",desc:"Issue created · type = bug → add comment note",when:"issue_created",ifField:"type",ifValue:"bug",thenAction:"add_comment",thenValue:"New bug — please triage"},
+  {name:"Escalate high priority in progress",desc:"Issue transitioned · status = in_progress → set priority high",when:"issue_transitioned",ifField:"status",ifValue:"in_progress",thenAction:"set_priority",thenValue:"high"},
+  {name:"Log new stories",desc:"Issue created · type = story → log only",when:"issue_created",ifField:"type",ifValue:"story",thenAction:"log",thenValue:""}
+ ];
+ const addTemplate=async(t)=>{ if(!canEdit){setToast("Viewer/guest role is read-only.");return;}
+   const data={name:t.name,when:t.when,ifField:t.ifField,ifValue:t.ifValue,thenAction:t.thenAction,thenValue:t.thenValue,enabled:true,projectKey:state.selectedProjectKey||state.projects?.[0]?.key||null,projectName:(state.projects||[]).find(p=>p.key===(state.selectedProjectKey||state.projects?.[0]?.key))?.name||""};
+   if(synced){ try{ const r=await suiteCreateRemote(state.workspaceId,"automation",data); update(s=>({...s,suite:[r.item,...(s.suite||[])]})); setToast(`Template added: ${t.name}`); }catch(err){ setToast(err.status===403?"Viewer/guest is read-only on the server.":"Could not save template to server."); } }
+   else { update(s=>({...s,suite:[{id:uid(),kind:"automation",data},...(s.suite||[])]})); setToast(`Template added: ${t.name}`); } };
  const remove=async(item)=>{ if(!canEdit) return;
    if(synced){ try{ await suiteDeleteRemote(item.id);}catch{setToast("Could not delete on server.");return;} }
    update(s=>({...s,suite:(s.suite||[]).filter(x=>x.id!==item.id)})); };
  return <div><h1 className="text-2xl font-semibold tracking-tight">{titles[kind]}</h1>
- <p className="text-sm mt-1" style={{color:"var(--dim)"}}>{synced?"Saved in Neon for this workspace; viewer is read-only (server-enforced).":"Demo workspace: saved in this browser only."} {kind==="automation"&&"Rules fire server-side on issue create/transition and every firing is logged below."}</p>
+ <p className="text-sm mt-1" style={{color:"var(--dim)"}}>{synced?"Saved in Neon for this workspace; viewer/guest is read-only (server-enforced).":"Demo workspace: saved in this browser only."} {kind==="automation"&&(synced?"Rules fire server-side on issue create/transition and every firing is logged below.":"In the demo, rules are saved but do not fire — firing happens server-side when signed in.")}
+ {kind==="types"&&(synced?" Note: synced issues only accept story/task/bug on the server today, so custom types here are a catalogue, not yet selectable on synced issues.":" Custom types you add here become selectable in the issue panel and create form (demo).")}
+ {kind==="workflows"&&" The first workflow's statuses become the board columns."}
+ {!canEdit&&" Read-only role — adding and editing here is off."}</p>
+ {kind==="automation"&&<section className="glass p-4 mt-4" aria-label="Automation templates">
+   <h2 className="font-semibold">Templates</h2>
+   <p className="text-sm mt-1" style={{color:"var(--dim)"}}>One click adds the rule below; edit or disable it any time. Rules fire server-side when synced.</p>
+   <div className="template-grid mt-3">{TEMPLATES.map(t=><div key={t.name} className="plan-card">
+     <strong className="text-sm">{t.name}</strong>
+     <span className="text-xs" style={{color:"var(--dim)"}}>{t.desc}</span>
+     <span><button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={()=>addTemplate(t)}>Add template</button></span>
+   </div>)}</div>
+ </section>}
  <form className="glass p-4 mt-4 flex flex-wrap gap-2 items-end" onSubmit={create}>
-  <label className="text-xs font-medium flex-1 min-w-48">{kind==="automation"||kind==="workflows"||kind==="types"?"Name":"Title"}<input aria-label="Name" className="block w-full mt-1" value={title} onChange={e=>setTitle(e.target.value)} placeholder={kind==="automation"?"e.g. Flag urgent bugs":"New item"}/></label>
+  <label className="text-xs font-medium flex-1 min-w-48">{kind==="automation"||kind==="workflows"||kind==="types"?"Name":"Title"}<input aria-label="Name" className="block w-full mt-1" disabled={!canEdit} title={canEdit?undefined:"Viewer/guest role is read-only"} value={title} onChange={e=>setTitle(e.target.value)} placeholder={kind==="automation"?"e.g. Flag urgent bugs":"New item"}/></label>
   {kind==="service"&&<label className="text-xs font-medium">Priority<select aria-label="Priority" className="block mt-1" value={extra} onChange={e=>setExtra(e.target.value)}><option value="medium">medium</option><option value="high">high</option><option value="low">low</option></select></label>}
   {kind==="incidents"&&<label className="text-xs font-medium">Severity<select aria-label="Severity" className="block mt-1" value={extra} onChange={e=>setExtra(e.target.value)}><option>SEV1</option><option>SEV2</option><option>SEV3</option></select></label>}
   {kind==="workflows"&&<label className="text-xs font-medium flex-1 min-w-48">Statuses (comma separated)<input aria-label="Statuses" className="block w-full mt-1" value={extra} onChange={e=>setExtra(e.target.value)} placeholder="To do, In progress, In review, Done"/></label>}
@@ -3711,25 +4421,43 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
   <label className="text-xs font-medium">equals<input aria-label="If value" className="block mt-1" value={ifValue} onChange={e=>setIfValue(e.target.value)}/></label>
   <label className="text-xs font-medium">Then<select aria-label="Then action" className="block mt-1" value={thenAction} onChange={e=>setThenAction(e.target.value)}><option value="set_blocked">Mark blocked</option><option value="set_priority">Set priority</option><option value="add_comment">Add comment note</option><option value="log">Log only</option></select></label>
   <label className="text-xs font-medium">Value<input aria-label="Then value" className="block mt-1" value={thenValue} onChange={e=>setThenValue(e.target.value)} placeholder="critical / note"/></label></>}
-  <button className="btn btn-primary" disabled={!canEdit}>Add</button>
+  <button className="btn btn-primary" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}>Add</button>
  </form>
  <div className="space-y-2 mt-4">{items.map(item=>{const d=item.data||{};return <div key={item.id} className="glass p-3 flex flex-wrap gap-2 items-center">
    <span className="font-medium flex-1 min-w-40">{d.title||d.name||"Untitled"}</span>
    {d.projectKey&&<span className="pill mono">{d.projectKey}</span>}{d.category&&<span className="pill">{d.category}</span>}{d.status&&<span className="pill">{d.status}</span>}{d.severity&&<span className="pill">{d.severity}</span>}{d.priority&&d.priority!=="medium"&&<span className="pill">{d.priority}</span>}{d.sla&&<span className="pill">{`SLA: ${d.sla}`}</span>}
    {kind==="automation"&&<span className="text-xs mono" style={{color:"var(--dim)"}}>{`When ${d.when} · If ${d.ifField} = ${d.ifValue} · Then ${d.thenAction}${d.thenValue?` ${d.thenValue}`:""}`}</span>}
    {kind==="workflows"&&<span className="text-xs">{(d.statuses||[]).join(" → ")} · board columns</span>}
-   {(kind==="service"||kind==="incidents")&&<select aria-label="Status" value={d.status||"open"} disabled={!canEdit} onChange={e=>patch(item,{status:e.target.value})}><option>open</option><option>in_progress</option><option>investigating</option><option>resolved</option><option>closed</option></select>}
-   {kind==="automation"&&<button className="btn btn-sm" disabled={!canEdit} onClick={()=>patch(item,{enabled:d.enabled===false})}>{d.enabled===false?"Enable":"Disable"}</button>}
-   <button className="btn btn-sm" disabled={!canEdit} onClick={()=>remove(item)}>Delete</button>
+   {(kind==="service"||kind==="incidents")&&<select aria-label="Status" value={d.status||"open"} disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onChange={e=>patch(item,{status:e.target.value})}><option>open</option><option>in_progress</option><option>investigating</option><option>resolved</option><option>closed</option></select>}
+   {kind==="automation"&&<button className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={()=>patch(item,{enabled:d.enabled===false})}>{d.enabled===false?"Enable":"Disable"}</button>}
+   {confirmId===item.id
+     ? <><button type="button" className="btn btn-sm" style={{color:"var(--danger)"}} onClick={()=>{setConfirmId(null);remove(item);}}>Confirm delete</button>
+       <button type="button" className="btn btn-sm btn-ghost" onClick={()=>setConfirmId(null)}>Cancel</button></>
+     : <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={()=>setConfirmId(item.id)}>Delete</button>}
  </div>;})}
  {items.length===0&&<p className="glass p-4 text-sm" style={{color:"var(--dim)"}}>Nothing here yet — add the first one above.</p>}</div>
  {kind==="automation"&&<section className="glass p-4 mt-4" aria-label="Automation log"><h2 className="font-semibold">Automation log</h2>{logs.length===0?<p className="text-sm mt-1" style={{color:"var(--dim)"}}>No firings yet. Create or move a matching issue and it will appear here.</p>:logs.slice(0,20).map(l=><p key={l.id} className="text-sm mt-1 mono">{l.data?.at} · {l.data?.ruleName} · {l.data?.event} · {l.data?.issueKey} · {l.data?.result}</p>)}</section>}
  </div>;
 }
 
-function Palette({ state, issues, close, go, openIssue, onCreate }) {
+function Palette({ state, issues, close, go, openIssue, onCreate, canEdit = true, isAdmin = false, openPage }) {
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
+  const [serverRows, setServerRows] = useState([]);
+  const [serverNote, setServerNote] = useState("");
+  useEffect(() => {
+    if (state.mode !== "synced" || q.trim().length < 2) { setServerRows([]); setServerNote(""); return; }
+    let live = true;
+    const t = setTimeout(async () => {
+      try {
+        const rows = await searchRemote(state.workspaceId, q.trim());
+        if (live) { setServerRows(rows); setServerNote(rows.length ? "Includes server search results." : ""); }
+      } catch {
+        if (live) { setServerRows([]); setServerNote("Server search unavailable — showing local matches only."); }
+      }
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, state.mode, state.workspaceId]);
   const pages = state.pages.filter((p) => p.workspaceId === state.workspaceId);
   const navItems = [
     { label: "Go to Dashboard", view: "dashboard" },
@@ -3739,19 +4467,32 @@ function Palette({ state, issues, close, go, openIssue, onCreate }) {
     { label: "Go to Sprints", view: "sprints" },
     { label: "Go to Reports", view: "reports" },
     { label: "Go to Pages", view: "pages" },
-    { label: "Go to Admin", view: "admin" },
+    { label: "Go to Service requests", view: "service" },
+    { label: "Go to Incidents", view: "incidents" },
+    { label: "Go to Triage", view: "triage" },
+    { label: "Go to Automation", view: "automation" },
+    { label: "Go to Workflows", view: "workflows" },
+    { label: "Go to Issue types", view: "types" },
+    ...(isAdmin ? [{ label: "Go to Admin", view: "admin" }] : []),
     { label: "Go to Settings", view: "settings" }
   ];
+  useEffect(() => { setCursor(0); }, [serverRows.length]);
+  const localKeys = new Set(issues.map((i) => i.key));
+  const serverIssueRows = serverRows.filter((r) => r.kind === "issue" && r.id && !localKeys.has(r.key))
+    .map((r) => ({ label: `${r.key || ""} \u2014 ${r.title}`, hint: "server", run: () => openIssue(r.id) }));
   const rows = [
-    { label: "Create new issue", hint: "C", run: onCreate },
+    ...(canEdit ? [{ label: "Create new issue", hint: "C", run: onCreate }] : []),
     ...navItems.map((n) => ({ label: n.label, hint: "view", run: () => go(n.view) })),
     ...issues.map((i) => ({
       label: `${i.key} \u2014 ${i.title}`,
       hint: statusLabel(i.status),
       run: () => openIssue(i.id)
     })),
-    ...pages.map((p) => ({ label: p.title, hint: "page", run: () => go("pages") }))
-  ].filter((r) => r.label.toLowerCase().includes(q.toLowerCase())).slice(0, 12);
+    ...pages.map((p) => ({ label: p.title, hint: "page", run: () => (openPage ? openPage(p.id) : go("pages")) })),
+    ...serverRows.filter((r) => r.kind === "page" && r.id && !pages.some((p) => p.id === r.id))
+      .map((r) => ({ label: r.title, hint: "page · server", run: () => (openPage ? openPage(r.id) : go("pages")) })),
+    ...serverIssueRows
+  ].filter((r) => r.hint === "server" || r.label.toLowerCase().includes(q.toLowerCase())).slice(0, q.trim() ? 12 : 18);
   return <div className="fixed inset-0 z-50 p-4 pt-[10vh]" role="dialog" aria-label="Search and commands">
       <button
     type="button"
@@ -3779,6 +4520,7 @@ function Palette({ state, issues, close, go, openIssue, onCreate }) {
         e.preventDefault();
         setCursor((c) => Math.max(c - 1, 0));
       } else if (e.key === "Enter") {
+        e.preventDefault();
         rows[cursor]?.run();
       }
     }}
@@ -3788,7 +4530,7 @@ function Palette({ state, issues, close, go, openIssue, onCreate }) {
               <button
     type="button"
     className="w-full text-left px-4 py-2.5 text-sm flex gap-2 items-center"
-    style={idx === cursor ? { background: "rgba(15,118,110,.10)" } : void 0}
+    style={idx === cursor ? { background: "color-mix(in srgb, var(--accent) 12%, transparent)" } : void 0}
     aria-label={r.label}
     onClick={r.run}
     onMouseEnter={() => setCursor(idx)}
@@ -3797,6 +4539,7 @@ function Palette({ state, issues, close, go, openIssue, onCreate }) {
                 <span className="mono text-[11px]" style={{ color: "var(--dim)" }}>{r.hint}</span>
               </button>
             </li>)}
+          {serverNote && <li className="px-4 py-2 text-xs" style={{ color: "var(--dim)" }}>{serverNote}</li>}
           {rows.length === 0 && <li className="px-4 py-4 text-sm" style={{ color: "var(--dim)" }}>
               Nothing matches “{q}”.
             </li>}
@@ -3842,10 +4585,12 @@ function Shortcuts({ close }) {
     </div>;
 }
 function Standup({ state, issues, activeSprint, close, openIssue }) {
-  const people = state.members.filter((m) => issues.some((i) => i.sprintId === activeSprint?.id && i.assignee === m.name));
+  const sprintIds = activeSprint?.ids || [activeSprint?.id];
+  const people = [...new Set(issues.filter((i) => sprintIds.includes(i.sprintId) && i.assignee).map((i) => i.assignee))]
+    .sort((a, b) => a.localeCompare(b)).map((name) => ({ name }));
   const [idx, setIdx] = useState(0);
-  const person = people[idx];
-  const mine = person ? issues.filter((i) => i.sprintId === activeSprint?.id && i.assignee === person.name) : [];
+  const person = people[Math.min(idx, Math.max(0, people.length - 1))];
+  const mine = person ? issues.filter((i) => sprintIds.includes(i.sprintId) && i.assignee === person.name) : [];
   return <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-label="Standup mode">
       <button
     type="button"
@@ -3889,6 +4634,7 @@ function Standup({ state, issues, activeSprint, close, openIssue }) {
     type="button"
     className="btn"
     disabled={idx === 0}
+    title={idx === 0 ? "Already on the first person" : undefined}
     onClick={() => setIdx(idx - 1)}
   >Previous person</button>
               {idx < people.length - 1 ? <button

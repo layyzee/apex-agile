@@ -19,15 +19,16 @@
 
 import { seedState } from "./data";
 
-export const SERVER_ROLES = ["owner", "admin", "scrum_master", "developer", "qa", "viewer"];
+export const SERVER_ROLES = ["owner", "admin", "scrum_master", "developer", "qa", "viewer", "guest"];
+export const READONLY_ROLES = ["viewer", "guest"];
 export const DEMO_KEY = "apex-demo-v1";
 const overlayKey = (wsId) => `apex-overlay-${wsId}`;
 
 // Server role -> UI role used by the mockup's permission checks.
 export const mapRole = (r) =>
-  r === "owner" || r === "admin" ? r : r === "viewer" ? "viewer" : "member";
+  r === "owner" || r === "admin" ? r : READONLY_ROLES.includes(r) ? "viewer" : "member";
 export const roleLabel = (r) =>
-  ({ scrum_master: "scrum master" })[r] || r || "";
+  ({ scrum_master: "scrum master", guest: "guest · client (free)", viewer: "viewer (free)" })[r] || r || "";
 
 const STATUS_TO_UI = { todo: "todo", in_progress: "inprogress", in_review: "inreview", done: "done" };
 const STATUS_TO_API = { todo: "todo", inprogress: "in_progress", inreview: "in_review", done: "done" };
@@ -123,7 +124,7 @@ export function persistState(state) {
       notices: state.notices,
       activity: state.activity,
       issues: Object.fromEntries(state.issues.map((i) => [i.id, {
-        order: i.order, assignee: i.assignee, reporter: i.reporter, comments: i.comments,
+        order: i.order, assignee: i.assignee, reporter: i.reporter, comments: i.comments, attachments: i.attachments || [],
       }])),
     };
     localStorage.setItem(overlayKey(state.workspaceId), JSON.stringify(overlay));
@@ -179,6 +180,7 @@ function mapIssue(row, idx, total, overlayIssues, userName, workspaceId, doneAtB
     createdDay: dayIndex(row.created_at),
     completedDay: status === "done" ? dayIndex(doneAt) : null,
     comments: ov.comments || [],
+    attachments: Array.isArray(ov.attachments) ? ov.attachments : [],
   };
 }
 
@@ -417,6 +419,7 @@ export async function loadWorkspaceData(user, workspaces, wsId, allProjects = []
     nextKey: maxKey + 1,
     loadWarning,
     suite: data.suite || [],
+    settings: (data.suite || []).find((i) => i.kind === "settings")?.data || null,
     // Transition history for CFD / control charts: recent raw rows
     // (normalised to {issueId, projectKey, from, to, at}) plus daily
     // aggregates and per-issue started->done cycle rows.
@@ -514,6 +517,8 @@ export const createWorkspaceRemote = async (name) => {
   return res;
 };
 
+// Guest (client) is a free read-only seat, distinct from viewer for
+// plan accounting; the server accepts the literal "guest" role.
 export const inviteRemote = (workspaceId, email, role) =>
   post("/api/ws/invites", { workspace_id: workspaceId, email, role });
 
@@ -553,3 +558,102 @@ export const suiteListRemote = async (workspaceId) => { const r = await fetchJso
 export const issueDetailRemote=async(id)=>{const r=await fetchJson(`/api/ws/issues/${encodeURIComponent(id)}`);return r.issue;};
 export const createSprintRemote=async(workspaceId,data)=>{const r=await post("/api/ws/sprints",{workspace_id:workspaceId,...data});invalidateBootstrapCache();return r.sprint;};
 export const patchSprintRemote=async(id,data)=>{const r=await fetchJson("/api/ws/sprints",{method:"PATCH",body:JSON.stringify({id,...data})});invalidateBootstrapCache();return r;};
+
+/* ---------------- P2: settings / export / audit / search / delete ----------------
+   Each helper tries the server endpoint first and throws on failure so
+   the UI can fall back honestly (labelled local), never silently fake. */
+
+const settingsKey = (wsId) => `apex-settings-${wsId}`;
+export function loadLocalSettings(wsId) {
+  try { return JSON.parse(localStorage.getItem(settingsKey(wsId)) || "null"); } catch { return null; }
+}
+// Save workspace settings (billing profile, integrations, plan choice).
+// Tries a suite "settings" item; if the server does not accept that kind
+// yet, persists to this browser and reports source:"local".
+export async function fetchWorkspaceSettings(workspaceId) {
+  return fetchJson(`/api/ws/settings?workspace_id=${encodeURIComponent(workspaceId)}`);
+}
+// form shape (UI) -> settings API shape. Webhook URLs are secrets: the
+// server refuses them, so they stay in this browser only (labelled local).
+export async function saveWorkspaceSettings(workspaceId, data) {
+  const local = { slackWebhook: data.slackWebhook || "", webhookUrl: data.webhookUrl || "" };
+  try { localStorage.setItem(settingsKey(workspaceId), JSON.stringify({ ...data, ...local })); } catch { /* ignore */ }
+  const body = {
+    workspace_id: workspaceId,
+    plan: data.plan || "free",
+    billing_profile: {
+      legal_name: data.gst?.legalName || "", gstin: data.gst?.gstin || "", pan: data.gst?.pan || "",
+      billing_email: data.billingEmail || "", address_line1: data.gst?.address || "",
+      state: data.gst?.state || "", city: data.gst?.city || "", pincode: data.gst?.pincode || "",
+    },
+    integrations: {
+      github: { org: data.githubOrg || "", repo: data.githubRepo || "", default_branch: data.githubBranch || "" },
+      slack: { workspace: data.slackWorkspace || "", channel: data.slackChannel || "" },
+    },
+  };
+  const res = await fetchJson("/api/ws/settings", { method: "PUT", body: JSON.stringify(body) });
+  return { source: "server", item: null, usage: res.usage || null, warnings: res.plan_warnings || [] };
+}
+
+export async function exportWorkspaceRemote(workspaceId, format) {
+  const res = await fetch(
+    `/api/ws/export?workspace_id=${encodeURIComponent(workspaceId)}&format=${encodeURIComponent(format)}`,
+    { headers: { accept: format === "csv" ? "text/csv" : "application/json" } });
+  if (!res.ok) {
+    const err = new Error(`export_failed_${res.status}`); err.status = res.status; throw err;
+  }
+  const blob = await res.blob();
+  const cd = res.headers.get("content-disposition") || "";
+  const name = cd.match(/filename="?([^";]+)"?/)?.[1] || `apex-workspace.${format === "csv" ? "csv" : "json"}`;
+  return { blob, filename: name };
+}
+
+export async function auditLogRemote(workspaceId) {
+  const r = await fetchJson(`/api/ws/audit?workspace_id=${encodeURIComponent(workspaceId)}&limit=100`);
+  return r.entries || r.audit || r.items || r.log || [];
+}
+
+export async function searchRemote(workspaceId, q) {
+  const r = await fetchJson(
+    `/api/ws/search?workspace_id=${encodeURIComponent(workspaceId)}&q=${encodeURIComponent(q)}`);
+  const res = r.results || {};
+  const issues = (res.issues || r.issues || []).map((i) => ({ kind: "issue", id: i.id, key: i.key, title: i.title, status: i.status }));
+  const pages = (res.pages || r.pages || []).map((p) => ({ kind: "page", id: p.id, title: p.title }));
+  return [...issues, ...pages].filter((x) => x.title);
+}
+
+export const importPreviewRemote = (workspaceId, csv, mapping) =>
+  post("/api/ws/import/preview", { workspace_id: workspaceId, csv, mapping });
+
+export async function attachmentsRemote(workspaceId, issueId) {
+  const r = await fetchJson(`/api/ws/attachments?workspace_id=${encodeURIComponent(workspaceId)}&issue_id=${encodeURIComponent(issueId)}`);
+  return (r.attachments || []).map((a) => ({
+    id: a.id, kind: a.external_url ? "link" : "file-meta", name: a.name, url: a.external_url || "",
+    size: a.size_bytes, type: a.mime_type, addedBy: "", server: true,
+  }));
+}
+export async function attachmentCreateRemote(workspaceId, issueId, att) {
+  const r = await post("/api/ws/attachments", {
+    workspace_id: workspaceId, issue_id: issueId, name: att.name,
+    external_url: att.url || undefined, mime_type: att.type || undefined,
+    size_bytes: att.size ?? undefined,
+  });
+  const a = r.attachment;
+  return { id: a.id, kind: a.external_url ? "link" : "file-meta", name: a.name, url: a.external_url || "", size: a.size_bytes, type: a.mime_type, server: true };
+}
+export const attachmentDeleteRemote = (workspaceId, id) =>
+  fetchJson(`/api/ws/attachments?workspace_id=${encodeURIComponent(workspaceId)}&id=${encodeURIComponent(id)}`, { method: "DELETE" });
+
+export async function deleteWorkspaceRemote(workspaceId, name) {
+  const res = await fetch("/api/workspace", {
+    method: "DELETE",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ workspace_id: workspaceId, name, confirm_name: name }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `delete_failed_${res.status}`); err.status = res.status; throw err;
+  }
+  invalidateBootstrapCache();
+  return data;
+}

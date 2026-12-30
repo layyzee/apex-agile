@@ -1,6 +1,7 @@
 import { sql } from "../../../../lib/neon";
 import { requireUser, requireMembership } from "../../../../lib/auth/require";
 import { fireAutomation } from "../../../../lib/suite";
+import { canWrite } from "../../../../lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -25,12 +26,19 @@ export async function POST(req) {
   const title = String(body.title || "").trim().slice(0, 200);
   if (!workspaceId || !title) return Response.json({ error: "workspace_id_and_title_required" }, { status: 400 });
   const role = await requireMembership(user.id, workspaceId);
-  if (!role || role === "viewer") return Response.json({ error: "forbidden" }, { status: 403 });
+  if (!canWrite(role)) return Response.json({ error: "forbidden", detail: "viewer/guest roles are read-only" }, { status: 403 });
   const wantedProject = String(body.project_id || body.project_key || "");
   const projects = wantedProject
     ? await sql`select id, key, name from projects where workspace_id = ${workspaceId} and (id::text = ${wantedProject} or key = ${wantedProject}) order by created_at limit 1`
     : await sql`select id, key, name from projects where workspace_id = ${workspaceId} order by created_at limit 1`;
   if (!projects[0]) return Response.json({ error: "no_project" }, { status: 400 });
+  // Cross-tenant guard: a sprint_id from another workspace/project must
+  // never attach to this issue (FK alone only proves it exists).
+  let sprintId = body.sprint_id || null;
+  if (sprintId) {
+    const sp = await sql`select id from sprints where id = ${sprintId} and workspace_id = ${workspaceId} and project_id = ${projects[0].id} limit 1`;
+    if (!sp[0]) return Response.json({ error: "invalid_sprint" }, { status: 400 });
+  }
   const type = ["story", "bug", "task"].includes(body.type) ? body.type : "story";
   const priority = ["critical", "high", "medium", "low"].includes(body.priority) ? body.priority : "medium";
   const status = /^[a-z][a-z0-9_]{0,39}$/.test(body.status||"") ? body.status : "todo";
@@ -47,7 +55,7 @@ export async function POST(req) {
       const key = `${projects[0].key}-${Math.max(100, Number(maxes[0].n) || 100) + 1 + attempt}`;
       const rows = await sql`
         insert into issues (workspace_id, project_id, sprint_id, key, title, description, type, status, priority, points, blocked, labels, reporter_user_id, assignee_user_id)
-        values (${workspaceId}, ${projects[0].id}, ${body.sprint_id || null}, ${key}, ${title}, ${description}, ${type}, ${status}, ${priority}, ${points}, false, ${Array.isArray(body.labels) ? `{${body.labels.slice(0,8).map(x=>`"${String(x).replaceAll('"','').slice(0,60)}"`).join(",")}}` : "{}"}::text[], ${user.id}, ${user.id})
+        values (${workspaceId}, ${projects[0].id}, ${sprintId}, ${key}, ${title}, ${description}, ${type}, ${status}, ${priority}, ${points}, false, ${Array.isArray(body.labels) ? `{${body.labels.slice(0,8).map(x=>`"${String(x).replaceAll('"','').slice(0,60)}"`).join(",")}}` : "{}"}::text[], ${user.id}, ${user.id})
         returning id, key, title, description, type, status, priority, points, blocked, labels, sprint_id, project_id, created_at, updated_at`;
       rows[0].project_key = projects[0].key; rows[0].project_name = projects[0].name;
       try {

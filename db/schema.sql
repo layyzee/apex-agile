@@ -1,4 +1,8 @@
--- Apex Agile Phase 1 schema (Neon Postgres). Tenancy wall: workspace_id everywhere.
+-- Apex Agile schema (Neon Postgres). Tenancy wall: workspace_id everywhere.
+-- P2 additions: guest role, workspaces.plan, workspace_settings,
+-- workspace_attachments, workspace_pages, workspace_suite_items.
+-- Idempotent: safe to re-run on an existing database (the app also
+-- applies the same changes at runtime via lib/settings.js ensureP2Tables).
 create extension if not exists pgcrypto;
 
 create table if not exists workspaces (
@@ -6,13 +10,14 @@ create table if not exists workspaces (
   name text not null,
   slug text unique not null,
   created_by text not null, -- neon_auth user id
+  plan text not null default 'free', -- free|starter|growth|business (soft limits; billing not connected)
   created_at timestamptz not null default now()
 );
 
 create table if not exists memberships (
   workspace_id uuid not null references workspaces(id) on delete cascade,
   user_id text not null, -- neon_auth user id
-  role text not null check (role in ('owner','admin','scrum_master','developer','qa','viewer')),
+  role text not null check (role in ('owner','admin','scrum_master','developer','qa','viewer','guest')),
   created_at timestamptz not null default now(),
   primary key (workspace_id, user_id)
 );
@@ -21,7 +26,7 @@ create table if not exists invitations (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references workspaces(id) on delete cascade,
   email text not null,
-  role text not null check (role in ('admin','scrum_master','developer','qa','viewer')),
+  role text not null check (role in ('admin','scrum_master','developer','qa','viewer','guest')),
   token_hash text not null,
   expires_at timestamptz not null,
   accepted_at timestamptz,
@@ -106,3 +111,65 @@ create index if not exists idx_issues_workspace_project on issues(workspace_id, 
 create index if not exists idx_issues_sprint on issues(sprint_id);
 create index if not exists idx_memberships_user on memberships(user_id);
 create index if not exists idx_audit_workspace on audit_log(workspace_id, created_at desc);
+
+-- P2: existing databases -------------------------------------------------
+alter table workspaces add column if not exists plan text not null default 'free';
+alter table memberships drop constraint if exists memberships_role_check;
+alter table memberships add constraint memberships_role_check
+  check (role in ('owner','admin','scrum_master','developer','qa','viewer','guest'));
+alter table invitations drop constraint if exists invitations_role_check;
+alter table invitations add constraint invitations_role_check
+  check (role in ('admin','scrum_master','developer','qa','viewer','guest'));
+
+-- Key-value workspace settings: billing_profile (GST etc.), integrations
+-- (github/slack config labels, no secrets), onboarding checklist state.
+create table if not exists workspace_settings (
+  workspace_id text not null,
+  key text not null,
+  value jsonb not null default '{}'::jsonb,
+  updated_by text,
+  updated_at timestamptz not null default now(),
+  primary key (workspace_id, key)
+);
+
+-- Attachment metadata + external link only. File storage is NOT
+-- configured; no file bytes are stored anywhere.
+create table if not exists workspace_attachments (
+  id text primary key,
+  workspace_id text not null,
+  issue_id text,
+  page_id text,
+  name text not null,
+  external_url text,
+  mime_type text,
+  size_bytes bigint,
+  note text,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_attachments_ws on workspace_attachments(workspace_id, created_at desc);
+create index if not exists idx_attachments_issue on workspace_attachments(issue_id);
+
+-- Pages + suite items (created lazily by the app too; declared here so a
+-- fresh database matches production shape).
+create table if not exists workspace_pages (
+  id text primary key,
+  workspace_id text not null,
+  title text not null,
+  body text not null default '',
+  linked_issue_ids jsonb not null default '[]'::jsonb,
+  author text,
+  project_key text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists workspace_suite_items (
+  id text primary key,
+  workspace_id text not null,
+  kind text not null, -- service|incident|automation|automation_log|workflow|issue_type|transition|github|slack|billing_profile|attachment|automation_template
+  data jsonb not null default '{}'::jsonb,
+  created_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_suite_ws_kind on workspace_suite_items(workspace_id, kind, updated_at desc);
