@@ -13,7 +13,7 @@ export async function PATCH(req, { params }) {
   if (!rows[0]) return Response.json({ error: "not_found" }, { status: 404 });
   const role = await requireMembership(user.id, rows[0].workspace_id);
   if (!role || role === "viewer") return Response.json({ error: "forbidden" }, { status: 403 });
-  const status = ["todo", "in_progress", "in_review", "done"].includes(body.status) ? body.status : null;
+  const status = /^[a-z][a-z0-9_]{0,39}$/.test(body.status||"") ? body.status : null;
   const title = body.title ? String(body.title).trim().slice(0, 200) : null;
   const blocked = typeof body.blocked === "boolean" ? body.blocked : null;
   const priority = ["critical", "high", "medium", "low"].includes(body.priority) ? body.priority : null;

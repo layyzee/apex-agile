@@ -142,3 +142,17 @@ html[data-theme="light"]{color-scheme:light;--bg:#F7F7F9;--surface:rgba(255,255,
 .pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface-solid);font-size:11px;font-weight:550}
 .btn{border-radius:999px}.navitem{border-radius:999px}.card-issue{border-radius:12px}
 @media(max-width:767px){.navitem{justify-content:center;padding:7px 4px;font-size:12px}}
+
+/* Board/report/nav cosmetic fixes */
+.navitem.active{background:color-mix(in srgb,var(--accent) 16%,var(--surface-solid));color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 28%,transparent)}
+.card-title{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.board-column{align-self:start;min-height:160px}
+.report-card{display:flex;flex-direction:column;height:100%}
+.report-card>div:last-child{margin-top:auto;padding-top:8px}
+.page-tree-item{justify-content:flex-start!important;text-align:left}
+@media(max-width:767px){
+ header .mono{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ .board-grid{grid-template-columns:repeat(var(--cols,4),minmax(230px,82vw))!important}
+ .navitem{justify-content:flex-start;padding:7px 8px}
+ .page-tree-item{justify-content:flex-start!important}
+}

@@ -11,6 +11,8 @@ import {
   CartesianGrid,
   Cell,
   Line,
+  Label,
+  Legend,
   LineChart,
   ResponsiveContainer,
   Tooltip,
@@ -70,6 +72,8 @@ const priColor = {
   medium: "var(--dim)",
   low: "var(--dim)"
 };
+const slugStatus=(label)=>{const n=String(label||"").trim().toLowerCase();const known={"to do":"todo",todo:"todo","in progress":"inprogress",inprogress:"inprogress","in review":"inreview",inreview:"inreview",done:"done"};return known[n]||n.replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"")||"todo";};
+function workflowColumns(state,issues=[]){const wf=(state.suite||[]).find(i=>i.kind==="workflow"&&Array.isArray(i.data?.statuses)&&i.data.statuses.length);const cols=[];const seen=new Set();for(const label of (wf?wf.data.statuses:STATUSES.map(x=>x.label))){const id=slugStatus(label);if(!seen.has(id)){seen.add(id);cols.push({id,label:String(label).trim()});}}for(const issue of issues){if(issue.status&&!seen.has(issue.status)){seen.add(issue.status);cols.push({id:issue.status,label:statusLabel(issue.status)});}}return cols.length?cols:STATUSES;}
 export default function App() {
   const [state, setState] = useState(null);
   const [bootNotice, setBootNotice] = useState("");
@@ -528,7 +532,7 @@ function Shell({ state, setState, bootNotice }) {
             </div>
             <div className="hidden md:block mt-4 px-2 text-xs leading-relaxed" style={{ color: "var(--dim)" }}>
               <p className="mono">{ws?.keyPrefix} · {activeSprint ? activeSprint.name : "no active sprint"}</p>
-              <p className="mt-2">Press <kbd>?</kbd> for shortcuts.</p>
+              <p className="mt-2">{"Press "}<kbd>?</kbd>{" for shortcuts."}</p>
               <p className="mt-2">{synced
                 ? "Synced to Neon. Issues, pages and roles are enforced by the server."
                 : "Demo workspace: sample data stays in this browser. The role switcher is a preview."}</p>
@@ -930,9 +934,9 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go }) {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={burndownData(issues, activeSprint?.id, state.todayIdx ?? 6)}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} width={28} />
-                <Tooltip />
+                <XAxis dataKey="day" tick={{ fontSize: 11 }}><Label value="Sprint day" position="insideBottom" offset={-2} fontSize={11} /></XAxis>
+                <YAxis tick={{ fontSize: 11 }} width={44} allowDecimals={false}><Label value="Points / issues" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
+                <Tooltip /><Legend wrapperStyle={{fontSize:11}} />
                 <Line
     isAnimationActive={false}
     type="monotone"
@@ -1005,7 +1009,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go }) {
       </section>
     </div>;
 }
-function IssueCard({ issue, canEdit, openIssue, patchIssue }) {
+function IssueCard({ issue, canEdit, openIssue, patchIssue, columns=STATUSES }) {
   const [menu, setMenu] = useState(false);
   return <article
     draggable={canEdit}
@@ -1019,7 +1023,7 @@ function IssueCard({ issue, canEdit, openIssue, patchIssue }) {
     onClick={() => openIssue(issue.id)}
     aria-label={`Open ${issue.key}: ${issue.title}`}
   >
-        <span className="text-sm font-medium leading-snug block">{issue.title}</span>
+        <span className="card-title text-sm font-medium leading-snug block pr-9">{issue.title}</span>
         <span className="mono text-[11px] mt-2 flex items-center gap-2" style={{ color: "var(--dim)" }}>
           <span>{issue.key}</span>
           <span aria-hidden>·</span><span>{issue.points} pts</span>
@@ -1045,7 +1049,7 @@ function IssueCard({ issue, canEdit, openIssue, patchIssue }) {
         <MoreHorizontal size={15} />
       </button>
       {menu && <div className="mt-2 pt-2 flex flex-wrap gap-1.5" style={{ borderTop: "1px solid var(--border)" }}>
-          {STATUSES.filter((s) => s.id !== issue.status).map((s) => <button
+          {columns.filter((s) => s.id !== issue.status).map((s) => <button
     key={s.id}
     type="button"
     className="btn btn-sm"
@@ -1066,9 +1070,12 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
   const [fAssignee, setFAssignee] = useState("");
   const [fPriority, setFPriority] = useState("");
   const [fText, setFText] = useState("");
-  const [overCol, setOverCol] = useState(null); const [swim, setSwim] = useState(false);
+  const [overCol, setOverCol] = useState(null); const [swim, setSwim] = useState("off"); const [collapsed,setCollapsed]=useState({});
   const sprintIssues = issues.filter((i) => i.sprintId === activeSprint?.id).filter((i) => !fAssignee || i.assignee === fAssignee).filter((i) => !fPriority || i.priority === fPriority).filter((i) => !fText || `${i.key} ${i.title}`.toLowerCase().includes(fText.toLowerCase()));
   const activeFilters = [fAssignee, fPriority, fText].filter(Boolean).length;
+  const columns = workflowColumns(state, sprintIssues);
+  const laneValue=(i)=>swim==="assignee"?(i.assignee||"Unassigned"):swim==="priority"?(i.priority||"medium"):swim==="epic"?(i.epic||"No epic"):"All work";
+  const lanes=swim==="off"?[{id:"all",label:"All work",issues:sprintIssues}]:[...new Set(sprintIssues.map(laneValue))].sort().map(label=>({id:label,label:swim==="priority"?label[0].toUpperCase()+label.slice(1):label,issues:sprintIssues.filter(i=>laneValue(i)===label)}));
   if (!activeSprint) {
     return <div className="glass p-6">
         <h1 className="text-xl font-semibold">No active sprint</h1>
@@ -1094,7 +1101,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
   >
           Filters{activeFilters ? ` (${activeFilters})` : ""}
         </button>
-        <button type="button" className="btn btn-sm" onClick={onStandup}>Standup mode</button><button type="button" className="btn btn-sm" aria-pressed={swim} onClick={()=>setSwim(v=>!v)}>Swimlanes {swim?"on":"off"}</button>
+        <button type="button" className="btn btn-sm" onClick={onStandup}>Standup mode</button><label className="text-xs font-medium flex items-center gap-2">{"Swimlanes: "}<select aria-label="Swimlanes" className="!py-1.5" value={swim} onChange={(e)=>setSwim(e.target.value)}><option value="off">Off</option><option value="assignee">Assignee</option><option value="epic">Epic</option><option value="priority">Priority</option></select></label>
         <button type="button" className="btn btn-sm btn-primary" disabled={!canEdit} onClick={onCreate}>
           <Plus size={14} /> Issue
         </button>
@@ -1145,61 +1152,21 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
           </button>
         </div>}
 
-      {swim && <div className="glass p-3 mt-4" aria-label="Swimlanes by assignee"><h2 className="font-semibold text-sm">Swimlanes by assignee</h2>{[...new Set(sprintIssues.map(i=>i.assignee))].map(a=><p key={a} className="text-sm mt-1"><span className="pill">{a}</span> {sprintIssues.filter(i=>i.assignee===a).map(i=>i.key).join(", ")||"—"}</p>)}</div>}
-      <div className="grid gap-3 mt-4 sm:grid-cols-2 xl:grid-cols-4">
-        {STATUSES.map((col) => {
-    const colIssues = sprintIssues.filter((i) => i.status === col.id).sort((a, b) => a.order - b.order);
-    const limit = state.wip[col.id];
-    const over = colIssues.length > limit;
-    return <section
-      key={col.id}
-      aria-label={`${col.label} column`}
-      className={`glass p-3 min-h-40 ${overCol === col.id ? "col-over" : ""}`}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOverCol(col.id);
-      }}
-      onDragLeave={() => setOverCol(null)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOverCol(null);
-        const id = e.dataTransfer.getData("text/issue-id");
-        const issue = issues.find((i) => i.id === id);
-        if (issue && issue.status !== col.id) {
-          patchIssue(id, { status: col.id }, `${issue.key} moved to ${col.label}`);
-          if (colIssues.length + 1 > limit) {
-            setToast(`${col.label} is over its WIP limit of ${limit}. Finish before starting more.`);
-          }
-        }
-      }}
-    >
-              <header className="flex items-baseline gap-2 px-1 pb-2">
-                <h2 className="text-sm font-semibold">{col.label}</h2>
-                <span className="mono text-xs" style={{ color: over ? "var(--warn)" : "var(--dim)" }}>
-                  {colIssues.length}{limit < 99 ? ` / ${limit}` : ""}
-                </span>
-                {over && <span className="text-xs font-semibold" style={{ color: "var(--warn)" }}>over WIP</span>}
-                <span className="mono text-xs ml-auto" style={{ color: "var(--dim)" }}>
-                  {colIssues.reduce((a, i) => a + i.points, 0)} pts
-                </span>
-              </header>
-              <div className="space-y-2">
-                {colIssues.map((i) => <IssueCard
-      key={i.id}
-      issue={i}
-      canEdit={canEdit}
-      openIssue={openIssue}
-      patchIssue={patchIssue}
-    />)}
-                {colIssues.length === 0 && <p className="text-xs px-1 py-3" style={{ color: "var(--dim)" }}>
-                    Nothing here{activeFilters ? " with these filters" : ""}.
-                  </p>}
-              </div>
-            </section>;
-  })}
+      <div className="mt-4 space-y-3">
+        {lanes.map((lane)=>{const isCollapsed=collapsed[lane.id];return <section key={lane.id} aria-label={swim==="off"?"Board":`Swimlane ${lane.label}`} className={swim==="off"?"":"glass p-3"}>
+          {swim!=="off"&&<button type="button" className="w-full flex items-center gap-2 text-left py-1" aria-expanded={!isCollapsed} onClick={()=>setCollapsed(c=>({...c,[lane.id]:!c[lane.id]}))}><span aria-hidden>{isCollapsed?"▸":"▾"}</span><span className="font-semibold text-sm">{lane.label}</span><span className="mono text-xs" style={{color:"var(--dim)"}}>{lane.issues.length} issues · {lane.issues.reduce((a,i)=>a+i.points,0)} pts</span></button>}
+          {!isCollapsed&&<div className="board-grid grid gap-3 items-start overflow-x-auto pb-2" style={{"--cols":columns.length,gridTemplateColumns:`repeat(${columns.length},minmax(230px,1fr))`}}>
+            {columns.map((col)=>{const colIssues=lane.issues.filter(i=>i.status===col.id).sort((a,b)=>a.order-b.order);const limit=state.wip[col.id]??99;const over=swim==="off"&&colIssues.length>limit;const dropKey=`${lane.id}:${col.id}`;return <section key={col.id} aria-label={`${col.label} column${swim!=="off"?` in ${lane.label}`:""}`} className={`glass p-3 board-column ${overCol===dropKey?"col-over":""}`} onDragOver={(e)=>{e.preventDefault();setOverCol(dropKey);}} onDragLeave={()=>setOverCol(null)} onDrop={(e)=>{e.preventDefault();setOverCol(null);const id=e.dataTransfer.getData("text/issue-id");const issue=issues.find(i=>i.id===id);if(issue&&issue.status!==col.id){patchIssue(id,{status:col.id},`${issue.key} moved to ${col.label}`);if(swim==="off"&&colIssues.length+1>limit)setToast(`${col.label} is over its WIP limit of ${limit}. Finish before starting more.`);}}}>
+              <header className="flex items-baseline gap-2 px-1 pb-2 min-h-7"><h2 className="text-sm font-semibold truncate">{col.label}</h2><span className="mono text-xs shrink-0" style={{color:over?"var(--warn)":"var(--dim)"}}>{colIssues.length}{swim==="off"&&limit<99?` / ${limit}`:""}</span>{over&&<span className="text-xs font-semibold shrink-0" style={{color:"var(--warn)"}}>over WIP</span>}<span className="mono text-xs ml-auto shrink-0" style={{color:"var(--dim)"}}>{colIssues.reduce((a,i)=>a+i.points,0)} pts</span></header>
+              <div className="space-y-2">{colIssues.map(i=><IssueCard key={i.id} issue={i} canEdit={canEdit} openIssue={openIssue} patchIssue={patchIssue} columns={columns}/>)}
+              {colIssues.length===0&&<p className="text-xs px-1 py-3" style={{color:"var(--dim)"}}>Nothing here{activeFilters?" with these filters":""}.</p>}</div>
+            </section>;})}
+          </div>}
+        </section>;})}
+        {lanes.length===0&&<p className="glass p-4 text-sm" style={{color:"var(--dim)"}}>No issues match these filters.</p>}
       </div>
       <p className="text-xs mt-3" style={{ color: "var(--dim)" }}>
-        Drag cards between columns, or use ··· on a card to move it. Press <kbd>C</kbd> to create.
+        {"Drag cards between columns, or use the ··· menu on a card to move it. Press "}<kbd>C</kbd>{" to create."}
       </p>
     </div>;
 }
@@ -1359,7 +1326,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
             </select>
           </div>)}
         {backlog.length === 0 && <p className="px-4 py-6 text-sm" style={{ color: "var(--dim)" }}>
-            Backlog is empty — everything is planned. Create an issue with <kbd>C</kbd>.
+            Backlog is empty — everything is planned. {"Create an issue with "}<kbd>C</kbd>{"."}
           </p>}
       </div>
     </div>;
@@ -1389,7 +1356,7 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
   return <div>
       <h1 className="text-2xl font-semibold tracking-tight">Issues</h1>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
-        {rows.length} of {issues.length} issues. <kbd>j</kbd>/<kbd>k</kbd> to move, <kbd>Enter</kbd> to open.
+        {rows.length} of {issues.length} issues. <kbd>j</kbd>{" / "}<kbd>k</kbd>{" to move, "}<kbd>Enter</kbd>{" to open."}
       </p>
       <div className="glass p-3 mt-3 flex flex-wrap gap-2 items-end" aria-label="Issue filters">
         <label className="text-xs font-medium">Status
@@ -1656,19 +1623,19 @@ function Reports({ state, issues, activeSprint, drill }) {
       </p>
       <div className="flex flex-wrap gap-1.5 mt-3" aria-label="All 11 reports">{["Burndown","Velocity","Cumulative flow","Priority","Status","Type","Assignee","Blocked","Cycle time (created→done count)","Sprint scope","Throughput"].map(r=><span key={r} className="pill">{r}: {r==="Blocked"?issues.filter(i=>i.blocked).length:r==="Throughput"?issues.filter(i=>i.status==="done").length:r==="Status"?issues.length:"live below"}</span>)}</div>
 
-      <div className="grid lg:grid-cols-2 gap-3 mt-4">
-        <section className="glass p-4" aria-label="Burndown chart">
+      <div className="grid lg:grid-cols-2 gap-3 mt-4 items-stretch">
+        <section className="glass p-4 report-card" aria-label="Burndown chart">
           <h2 className="font-semibold">Burndown — {activeSprint?.name ?? "no active sprint"}</h2>
           <p className="text-xs mt-0.5" style={{ color: "var(--dim)" }}>
             {state.mode === "synced" ? "Remaining points by day over the last 11 days, against the ideal line." : "Remaining points by day, against the ideal line. Day 6 of 10."}
           </p>
-          <div className="h-52 mt-2">
+          <div className="h-56 mt-2 shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={burndownData(issues, activeSprint?.id, state.todayIdx ?? 6)}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} width={28} />
-                <Tooltip />
+                <XAxis dataKey="day" tick={{ fontSize: 11 }}><Label value="Sprint day" position="insideBottom" offset={-2} fontSize={11} /></XAxis>
+                <YAxis tick={{ fontSize: 11 }} width={44} allowDecimals={false}><Label value="Points / issues" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
+                <Tooltip /><Legend wrapperStyle={{fontSize:11}} />
                 <Line
     isAnimationActive={false}
     type="monotone"
@@ -1700,18 +1667,18 @@ function Reports({ state, issues, activeSprint, drill }) {
           </button>
         </section>
 
-        <section className="glass p-4" aria-label="Velocity chart">
+        <section className="glass p-4 report-card" aria-label="Velocity chart">
           <h2 className="font-semibold">Velocity</h2>
           <p className="text-xs mt-0.5" style={{ color: "var(--dim)" }}>
             Points committed vs done per sprint. Click a bar for that sprint's issues.
           </p>
-          <div className="h-52 mt-2">
+          <div className="h-56 mt-2 shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={velocity}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} width={28} />
-                <Tooltip />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }}><Label value="Sprint" position="insideBottom" offset={-2} fontSize={11} /></XAxis>
+                <YAxis tick={{ fontSize: 11 }} width={44} allowDecimals={false}><Label value="Points / issues" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
+                <Tooltip /><Legend wrapperStyle={{fontSize:11}} />
                 <Bar
     isAnimationActive={false}
     dataKey="committed"
@@ -1747,20 +1714,20 @@ function Reports({ state, issues, activeSprint, drill }) {
           </div>
         </section>
 
-        <section className="glass p-4" aria-label="Cumulative flow chart">
+        <section className="glass p-4 report-card" aria-label="Cumulative flow chart">
           <h2 className="font-semibold">Cumulative flow — {activeSprint?.name ?? ""}</h2>
           <p className="text-xs mt-0.5" style={{ color: "var(--dim)" }}>
             Issues per status over the sprint. A widening band means work is piling up there.
           </p>
-          <div className="h-52 mt-2">
+          <div className="h-56 mt-2 shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={cfd}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} width={28} />
-                <Tooltip />
+                <XAxis dataKey="day" tick={{ fontSize: 11 }}><Label value="Sprint day" position="insideBottom" offset={-2} fontSize={11} /></XAxis>
+                <YAxis tick={{ fontSize: 11 }} width={44} allowDecimals={false}><Label value="Points / issues" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
+                <Tooltip /><Legend wrapperStyle={{fontSize:11}} />
                 <Area isAnimationActive={false} type="monotone" dataKey="To do" stackId="1" stroke="#9aa1b1" fill="#9aa1b1" fillOpacity={0.35} />
-                <Area isAnimationActive={false} type="monotone" dataKey="In progress" stackId="1" stroke="#0f766e" fill="#0f766e" fillOpacity={0.45} />
+                <Area isAnimationActive={false} type="monotone" dataKey="In progress" stackId="1" stroke="#5E6AD2" fill="#5E6AD2" fillOpacity={0.45} />
                 <Area isAnimationActive={false} type="monotone" dataKey="In review" stackId="1" stroke="#b45309" fill="#b45309" fillOpacity={0.4} />
                 <Area isAnimationActive={false} type="monotone" dataKey="Done" stackId="1" stroke="#067647" fill="#067647" fillOpacity={0.4} />
               </AreaChart>
@@ -1778,18 +1745,18 @@ function Reports({ state, issues, activeSprint, drill }) {
           </div>
         </section>
 
-        <section className="glass p-4" aria-label="Open issues by priority">
+        <section className="glass p-4 report-card" aria-label="Open issues by priority">
           <h2 className="font-semibold">Open issues by priority</h2>
           <p className="text-xs mt-0.5" style={{ color: "var(--dim)" }}>
             Across the whole workspace, excluding done. Click a bar to drill in.
           </p>
-          <div className="h-52 mt-2">
+          <div className="h-56 mt-2 shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={byPriority} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false} />
-                <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={52} />
-                <Tooltip />
+                <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false}><Label value="Open issues" position="insideBottom" offset={-2} fontSize={11} /></XAxis>
+                <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={62}><Label value="Priority" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
+                <Tooltip /><Legend wrapperStyle={{fontSize:11}} />
                 <Bar
     isAnimationActive={false}
     dataKey="count"
@@ -1802,7 +1769,7 @@ function Reports({ state, issues, activeSprint, drill }) {
   >
                   {byPriority.map((row) => <Cell
     key={row.name}
-    fill={row.name === "urgent" ? "#b42318" : row.name === "high" ? "#b45309" : "#0f766e"}
+    fill={row.name === "urgent" ? "#b42318" : row.name === "high" ? "#b45309" : row.name === "medium" ? "#5E6AD2" : "#9aa1b1"}
   />)}
                 </Bar>
               </BarChart>
@@ -1949,7 +1916,7 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
           {pages.map((p) => <button
     key={p.id}
     type="button"
-    className={`navitem ${page?.id === p.id ? "active" : ""}`}
+    className={`navitem page-tree-item ${page?.id === p.id ? "active" : ""}`}
     aria-label={`Open page ${p.title}`}
     onClick={() => {
       setSelectedId(p.id);
@@ -1958,11 +1925,9 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
     }}
   >
               <FileText size={15} className="shrink-0" />
-              <span className="min-w-0">
-                <span className="block truncate">{p.title}</span>
-                <span className="block text-[11px] font-normal" style={{ color: "var(--dim)" }}>
-                  {p.author} · {p.updatedLabel}
-                </span>
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block truncate" title={p.title}>{p.title}</span>
+                <span className="block truncate text-[11px] font-normal" style={{ color: "var(--dim)" }}>{`${p.author} · ${p.updatedLabel}`}</span>
               </span>
             </button>)}
           {pages.length === 0 && <p className="text-sm px-2 py-3" style={{ color: "var(--dim)" }}>No pages yet in this workspace.</p>}
@@ -2905,9 +2870,9 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
  </form>
  <div className="space-y-2 mt-4">{items.map(item=>{const d=item.data||{};return <div key={item.id} className="glass p-3 flex flex-wrap gap-2 items-center">
    <span className="font-medium flex-1 min-w-40">{d.title||d.name||"Untitled"}</span>
-   {d.status&&<span className="pill">{d.status}</span>}{d.severity&&<span className="pill">{d.severity}</span>}{d.priority&&d.priority!=="medium"&&<span className="pill">{d.priority}</span>}{d.sla&&<span className="pill">SLA {d.sla}</span>}
-   {kind==="automation"&&<span className="text-xs mono" style={{color:"var(--dim)"}}>When {d.when} · If {d.ifField}={d.ifValue} · Then {d.thenAction} {d.thenValue}</span>}
-   {kind==="workflows"&&<span className="text-xs">{(d.statuses||[]).join(" → ")}</span>}
+   {d.status&&<span className="pill">{d.status}</span>}{d.severity&&<span className="pill">{d.severity}</span>}{d.priority&&d.priority!=="medium"&&<span className="pill">{d.priority}</span>}{d.sla&&<span className="pill">{`SLA: ${d.sla}`}</span>}
+   {kind==="automation"&&<span className="text-xs mono" style={{color:"var(--dim)"}}>{`When ${d.when} · If ${d.ifField} = ${d.ifValue} · Then ${d.thenAction}${d.thenValue?` ${d.thenValue}`:""}`}</span>}
+   {kind==="workflows"&&<span className="text-xs">{(d.statuses||[]).join(" → ")} · board columns</span>}
    {(kind==="service"||kind==="incidents")&&<select aria-label="Status" value={d.status||"open"} disabled={!canEdit} onChange={e=>patch(item,{status:e.target.value})}><option>open</option><option>in_progress</option><option>investigating</option><option>resolved</option><option>closed</option></select>}
    {kind==="automation"&&<button className="btn btn-sm" disabled={!canEdit} onClick={()=>patch(item,{enabled:d.enabled===false})}>{d.enabled===false?"Enable":"Disable"}</button>}
    <button className="btn btn-sm" disabled={!canEdit} onClick={()=>remove(item)}>Delete</button>
