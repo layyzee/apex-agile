@@ -33,6 +33,9 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Trash2,
   X
 } from "lucide-react";
@@ -1814,6 +1817,23 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
   const [dropSprint, setDropSprint] = useState(null);
   const [dragId, setDragId] = useState(null);
   const [overBacklog, setOverBacklog] = useState(false);
+  // Collapsed sprint/backlog sections, persisted per workspace+project.
+  const collapseKey = `apex-backlog-collapsed-${state.workspaceId}-${state.selectedProjectId || "all"}`;
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(collapseKey) || "[]")); } catch { return new Set(); }
+  });
+  useEffect(() => {
+    try { setCollapsed(new Set(JSON.parse(localStorage.getItem(collapseKey) || "[]"))); } catch { setCollapsed(new Set()); }
+  }, [collapseKey]);
+  const setCollapsedPersist = (next) => {
+    setCollapsed(next);
+    try { localStorage.setItem(collapseKey, JSON.stringify([...next])); } catch {}
+  };
+  const toggleSection = (id) => {
+    const next = new Set(collapsed);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    setCollapsedPersist(next);
+  };
   const backlogAll = issues.filter((i) => !i.sprintId).sort((a, b) => a.order - b.order || keyNum(a) - keyNum(b));
   const q = query.trim().toLowerCase();
   const backlog = backlogAll.filter((i) => !q ||
@@ -1921,6 +1941,20 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
         </button>
       </form>
 
+      <div className="flex flex-wrap items-center gap-2 mt-4">
+        <p className="text-xs font-semibold uppercase tracking-wide mr-auto" style={{ color: "var(--dim)" }}>
+          Sprint stack · {stack.length} sprint{stack.length === 1 ? "" : "s"} + backlog
+        </p>
+        <button type="button" className="btn btn-sm btn-ghost" aria-label="Collapse all sprint and backlog sections"
+          onClick={() => setCollapsedPersist(new Set([...stack.map((sp) => sp.id), "backlog"]))}>
+          <ChevronsDownUp size={14} aria-hidden="true" /> Collapse all
+        </button>
+        <button type="button" className="btn btn-sm btn-ghost" aria-label="Expand all sprint and backlog sections"
+          onClick={() => setCollapsedPersist(new Set())}>
+          <ChevronsUpDown size={14} aria-hidden="true" /> Expand all
+        </button>
+      </div>
+
       {/* Sprint stack on a journey rail */}
       <div className="mt-4 space-y-3 relative" aria-label="Planned sprints">
         {stack.length > 1 && <span aria-hidden="true" className="absolute left-[13px] top-3 bottom-3 w-px hidden sm:block"
@@ -1947,6 +1981,13 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
               {sprint.state === "active" ? "▲" : idx}
             </span>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <button type="button" className="apex-icon-btn shrink-0" aria-expanded={!collapsed.has(sprint.id)}
+                aria-controls={`backlog-section-${sprint.id}`}
+                aria-label={`${collapsed.has(sprint.id) ? "Expand" : "Collapse"} ${sprint.name}`}
+                title={`${collapsed.has(sprint.id) ? "Expand" : "Collapse"} ${sprint.name}`}
+                onClick={() => toggleSection(sprint.id)}>
+                <ChevronDown size={16} aria-hidden="true" style={{ transform: collapsed.has(sprint.id) ? "rotate(-90deg)" : "none", transition: "transform .18s ease" }} />
+              </button>
               <div className="min-w-0 mr-auto">
                 <h2 className="font-semibold truncate">{sprint.name}
                   <span className="pill text-xs ml-2 align-middle" style={{ color: sprint.state === "active" ? "var(--ok)" : "var(--accent)" }}>
@@ -1956,6 +1997,9 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                 <p className="text-sm truncate" style={{ color: "var(--dim)" }}>
                   {sprint.goal}{sprint.startLabel ? ` · ${sprint.startLabel}${sprint.endLabel ? ` – ${sprint.endLabel}` : ""}` : ""}
                 </p>
+                <p className="text-xs mt-0.5" style={{ color: "var(--dim)" }}>
+                  {issueLabel(list.length)} · {ptsLabel(planned)} planned · {donePts} pts done
+                </p>
               </div>
               <CapacityDial planned={planned} capacity={capacity} />
               {selected.length > 0 && <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
@@ -1963,8 +2007,8 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                 Plan {selected.length} selected here
               </button>}
             </div>
-            {list.length > 0
-              ? <ul className="mt-3 divide-y" style={{ borderColor: "var(--border)" }}>
+            {!collapsed.has(sprint.id) && (list.length > 0
+              ? <ul id={`backlog-section-${sprint.id}`} className="mt-3 divide-y" style={{ borderColor: "var(--border)" }}>
                   {list.slice(0, 12).map((i) => <li key={i.id} draggable={canEdit}
                     onDragStart={(e) => { e.dataTransfer.setData("text/issue-id", i.id); e.dataTransfer.effectAllowed = "move"; setDragId(i.id); }}
                     onDragEnd={() => { setDragId(null); setDropSprint(null); setOverBacklog(false); }}
@@ -1993,7 +2037,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                 </ul>
               : <p className={`text-sm mt-3 rounded-[10px] px-3 py-3 text-center ${dropSprint === sprint.id ? "apex-drop-hint" : ""}`} style={{ color: "var(--dim)", border: "1px dashed var(--border)" }}>
                   {dropSprint === sprint.id ? `Drop to plan into ${sprint.name}` : `Empty — drag backlog issues here${capacity !== null ? `, aiming near ${capacity} pts` : ""}.`}
-                </p>}
+                </p>)}
           </section>;
         })}
         {stack.length === 0 && <EmptyState title="No sprints planned"
@@ -2002,6 +2046,13 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
 
       {/* Backlog list */}
       <div className="flex flex-wrap items-center gap-2 mt-6">
+        <button type="button" className="apex-icon-btn shrink-0" aria-expanded={!collapsed.has("backlog")}
+          aria-controls="backlog-section-backlog"
+          aria-label={`${collapsed.has("backlog") ? "Expand" : "Collapse"} backlog`}
+          title={`${collapsed.has("backlog") ? "Expand" : "Collapse"} backlog`}
+          onClick={() => toggleSection("backlog")}>
+          <ChevronDown size={16} aria-hidden="true" style={{ transform: collapsed.has("backlog") ? "rotate(-90deg)" : "none", transition: "transform .18s ease" }} />
+        </button>
         <h2 className="font-semibold mr-auto">Backlog
           <span className="text-sm font-normal ml-2" style={{ color: "var(--dim)" }}>
             {backlog.length} of {backlogAll.length} · {ptsLabel(sumPts(backlog))}
@@ -2039,7 +2090,8 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSelected([])}>Clear selection</button>
         </div>}
 
-      <div className={`glass mt-3 divide-y ${overBacklog ? "col-over" : ""}`} style={{ borderColor: "var(--border)" }}
+      {!collapsed.has("backlog") && <>
+      <div id="backlog-section-backlog" className={`glass mt-3 divide-y ${overBacklog ? "col-over" : ""}`} style={{ borderColor: "var(--border)" }}
         onDragOver={(e) => { e.preventDefault(); setOverBacklog(true); }}
         onDragLeave={() => setOverBacklog(false)}
         onDrop={(e) => {
@@ -2103,6 +2155,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
       <p className="text-xs mt-3" style={{ color: "var(--dim)" }}>
         Drag rows to reprioritise, drag up into a sprint to plan, drag sprint work back down to unplan.
       </p>
+      </>}
     </div>;
 }
 
