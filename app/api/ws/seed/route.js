@@ -12,6 +12,8 @@ export async function POST(req) {
   if (!workspaceId) return Response.json({ error: "workspace_id_required" }, { status: 400 });
   const role = await requireMembership(user.id, workspaceId);
   if (!role || role === "viewer") return Response.json({ error: "forbidden" }, { status: 403 });
+  const seeded = await sql`select count(*)::int as n from audit_log where workspace_id = ${workspaceId} and action = 'seeded'`;
+  if (seeded[0].n > 0) return Response.json({ seeded: 0, reason: "already_seeded" });
   const existing = await sql`select count(*)::int as n from issues where workspace_id = ${workspaceId}`;
   if (existing[0].n > 0) return Response.json({ seeded: 0, reason: "already_has_issues" });
   const projects = await sql`select id, key from projects where workspace_id = ${workspaceId} order by created_at limit 1`;
@@ -32,5 +34,6 @@ export async function POST(req) {
     await sql`insert into issues (workspace_id, project_id, sprint_id, key, title, type, priority, points, status, blocked, reporter_user_id, assignee_user_id)
               values (${workspaceId}, ${projects[0].id}, ${sprintId}, ${projects[0].key + "-" + (1000 + i)}, ${title}, ${type}, ${priority}, ${points}, ${status}, ${blocked}, ${user.id}, ${user.id})`;
   }
+  await sql`insert into audit_log (workspace_id, actor_user_id, action, entity, entity_id) values (${workspaceId}, ${user.id}, 'seeded', 'workspace', ${workspaceId})`;
   return Response.json({ seeded: starter.length, sprint: "Sprint 1" }, { status: 201 });
 }

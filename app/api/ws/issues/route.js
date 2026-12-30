@@ -27,8 +27,8 @@ export async function POST(req) {
   if (!role || role === "viewer") return Response.json({ error: "forbidden" }, { status: 403 });
   const projects = await sql`select id, key from projects where workspace_id = ${workspaceId} order by created_at limit 1`;
   if (!projects[0]) return Response.json({ error: "no_project" }, { status: 400 });
-  const counts = await sql`select count(*)::int as n from issues where workspace_id = ${workspaceId}`;
-  const key = `${projects[0].key}-${1001 + counts[0].n}`;
+  const maxes = await sql`select coalesce(max((regexp_match(key, '-(\d+)$'))[1]::int), 1000) as n from issues where workspace_id = ${workspaceId}`;
+  const key = `${projects[0].key}-${Math.max(1000, maxes[0].n) + 1}`;
   const id = crypto.randomUUID();
   const type = ["story", "bug", "task"].includes(body.type) ? body.type : "story";
   const priority = ["critical", "high", "medium", "low"].includes(body.priority) ? body.priority : "medium";

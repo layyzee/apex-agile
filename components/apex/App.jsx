@@ -331,7 +331,6 @@ function Shell({ state, setState }) {
         setPaletteOpen((v) => !v);
         return;
       }
-      if (typing) return;
       if (e.key === "Escape") {
         setPaletteOpen(false);
         setShortcutsOpen(false);
@@ -341,6 +340,7 @@ function Shell({ state, setState }) {
         setStandupOpen(false);
         return;
       }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
       if (!state.user) return;
       if (e.key === "c" || e.key === "C") {
         if (canEdit) setCreateOpen(true);
