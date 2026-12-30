@@ -1,40 +1,34 @@
 import { sql } from "../../../../lib/neon";
 import { requireUser, requireMembership } from "../../../../lib/auth/require";
+import { canWrite } from "../../../../lib/roles";
+import { previewImport } from "../../../../lib/csv";
+import { writeAudit } from "../../../../lib/audit";
 export const dynamic = "force-dynamic";
-// POST {workspace_id, csv} Jira-style CSV: Summary,Issue Type,Priority,Story Points,Status
-export async function POST(req) {
-  const user = await requireUser();
-  if (!user) return Response.json({ error: "unauthenticated" }, { status: 401 });
-  const body = await req.json().catch(() => ({}));
-  const role = await requireMembership(user.id, String(body.workspace_id || ""));
-  if (!role || role === "viewer") return Response.json({ error: "forbidden" }, { status: 403 });
-  const lines = String(body.csv || "").split(/\r?\n/).filter(l => l.trim()).slice(0, 201);
-  if (lines.length < 2) return Response.json({ error: "csv_needs_header_and_rows" }, { status: 400 });
-  const parse = (line) => { const out=[]; let cur="",q=false;
-    for (const ch of line) { if (ch==='"') q=!q; else if (ch===','&&!q){out.push(cur.trim());cur="";} else cur+=ch; }
-    out.push(cur.trim()); return out; };
-  const head = parse(lines[0]).map(h => h.toLowerCase());
-  const idx = (names) => head.findIndex(h => names.includes(h));
-  const iTitle = idx(["summary","title","issue summary"]), iType = idx(["issue type","type"]),
-        iPri = idx(["priority"]), iPts = idx(["story points","points","custom field (story points)"]),
-        iStatus = idx(["status"]);
-  if (iTitle < 0) return Response.json({ error: "summary_column_required" }, { status: 400 });
-  const projects = await sql`select id, key from projects where workspace_id = ${body.workspace_id} order by created_at limit 1`;
-  if (!projects[0]) return Response.json({ error: "no_project" }, { status: 400 });
-  const maxes = await sql`select coalesce(max((regexp_match(key, '-(\\d+)$'))[1]::int), 1000) as n from issues where workspace_id = ${body.workspace_id}`;
-  let n = Math.max(1000, Number(maxes[0].n) || 1000) - 1000, imported = 0;
-  const statusMap = { "to do":"todo", "in progress":"in_progress", "in review":"in_review", "done":"done" };
-  for (const line of lines.slice(1)) {
-    const c = parse(line); const title = (c[iTitle] || "").slice(0, 200);
-    if (!title) continue;
-    n += 1;
-    const type = /bug/i.test(c[iType]||"") ? "bug" : /epic/i.test(c[iType]||"") ? "epic" : /task/i.test(c[iType]||"") ? "task" : "story";
-    const pri = /critical|highest/i.test(c[iPri]||"") ? "critical" : /high/i.test(c[iPri]||"") ? "high" : /low/i.test(c[iPri]||"") ? "low" : "medium";
-    const pts = Math.max(0, Math.min(100, parseInt(c[iPts]) || 0));
-    const status = statusMap[(c[iStatus]||"").toLowerCase()] || "todo";
-    await sql`insert into issues (workspace_id, project_id, key, title, type, priority, points, status, reporter_user_id, assignee_user_id)
-              values (${body.workspace_id}, ${projects[0].id}, ${projects[0].key + "-" + (1000 + n)}, ${title}, ${type}, ${pri}, ${pts}, ${status}, ${user.id}, ${user.id})`;
-    imported += 1;
-  }
-  return Response.json({ imported }, { status: 201 });
+// POST {workspace_id, csv, mapping?, project_key?} commit import to backlog.
+export async function POST(req){
+ const user=await requireUser(); if(!user) return Response.json({error:"unauthenticated"},{status:401});
+ const body=await req.json().catch(()=>({})); const ws=String(body.workspace_id||"");
+ if(!ws) return Response.json({error:"workspace_id_required"},{status:400});
+ const role=await requireMembership(user.id,ws); if(!canWrite(role)) return Response.json({error:"forbidden",detail:"viewer/guest roles are read-only"},{status:403});
+ const csv=typeof body.csv==="string"?body.csv:""; if(!csv.trim()) return Response.json({error:"csv_required"},{status:400});
+ if(new TextEncoder().encode(csv).length>512*1024) return Response.json({error:"csv_too_large"},{status:413});
+ const result=previewImport(csv,{mapping:body.mapping||null,previewLimit:5000,errorLimit:100});
+ if(result.error) return Response.json({error:result.error},{status:400});
+ const projects=await sql`select id,key,name from projects where workspace_id=${ws} order by case key when 'NW' then 1 else 2 end,created_at`;
+ if(!projects.length) return Response.json({error:"no_project"},{status:400});
+ const byKey=new Map(projects.map(p=>[p.key,p])); const counters=new Map();
+ for(const p of projects){const m=await sql`select coalesce(max((regexp_match(key,'-(\\d+)$'))[1]::int),100) as n from issues where workspace_id=${ws} and project_id=${p.id}`;counters.set(p.id,Math.max(100,Number(m[0].n)||100));}
+ let imported=0; const keys=[];
+ for(const r of result.preview){
+   if(!r.title||!r.valid) continue;
+   const p=byKey.get(r.project_key)||projects[0]; const n=counters.get(p.id)+1; counters.set(p.id,n); const key=`${p.key}-${n}`;
+   const labels=Array.isArray(r.labels)?r.labels.slice(0,8):[];
+   const labelSql=`{${labels.map(x=>`"${String(x).replaceAll('"','').slice(0,60)}"`).join(",")}}`;
+   try{
+     await sql`insert into issues(workspace_id,project_id,sprint_id,key,title,description,type,status,priority,points,blocked,labels,reporter_user_id,assignee_user_id) values(${ws},${p.id},null,${key},${r.title},${r.description||"Imported from CSV."},${["story","bug","task","epic"].includes(r.type)?r.type:"story"},${r.status||"todo"},${["critical","high","medium","low"].includes(r.priority)?r.priority:"medium"},${r.points},false,${labelSql}::text[],${user.id},${user.id})`;
+     imported++; keys.push(key);
+   }catch(e){ if(e?.code!=="23505") throw e; }
+ }
+ await writeAudit(ws,user.id,"imported","workspace",ws,{imported,source:result.source});
+ return Response.json({ok:true,imported,keys:keys.slice(0,20),valid_rows:result.valid_rows,invalid_rows:result.invalid_rows,errors:result.errors},{status:201});
 }
