@@ -932,11 +932,11 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go }) {
           </div>
           <div className="h-44 mt-2">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={burndownData(issues, activeSprint?.id, state.todayIdx ?? 6)}>
+              <LineChart data={burndownData(issues, activeSprint?.id, state.todayIdx ?? 6)} margin={{top:4,right:12,bottom:20,left:4}}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }}><Label value="Sprint day" position="insideBottom" offset={-2} fontSize={11} /></XAxis>
+                <XAxis dataKey="day" tick={{ fontSize: 11 }}><Label value="Sprint day" position="insideBottom" offset={-14} fontSize={11} /></XAxis>
                 <YAxis tick={{ fontSize: 11 }} width={44} allowDecimals={false}><Label value="Points / issues" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
-                <Tooltip /><Legend wrapperStyle={{fontSize:11}} />
+                <Tooltip /><Legend verticalAlign="top" align="right" wrapperStyle={{fontSize:11,paddingBottom:8}} />
                 <Line
     isAnimationActive={false}
     type="monotone"
@@ -1075,7 +1075,8 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
   const activeFilters = [fAssignee, fPriority, fText].filter(Boolean).length;
   const columns = workflowColumns(state, sprintIssues);
   const laneValue=(i)=>swim==="assignee"?(i.assignee||"Unassigned"):swim==="priority"?(i.priority||"medium"):swim==="epic"?(i.epic||"No epic"):"All work";
-  const lanes=swim==="off"?[{id:"all",label:"All work",issues:sprintIssues}]:[...new Set(sprintIssues.map(laneValue))].sort().map(label=>({id:label,label:swim==="priority"?label[0].toUpperCase()+label.slice(1):label,issues:sprintIssues.filter(i=>laneValue(i)===label)}));
+  const laneOrder=swim==="priority"?["urgent","high","medium","low"]:null;
+  const lanes=swim==="off"?[{id:"all",label:"All work",issues:sprintIssues}]:[...new Set(sprintIssues.map(laneValue))].sort((a,b)=>laneOrder?laneOrder.indexOf(a)-laneOrder.indexOf(b):String(a).localeCompare(String(b))).map(label=>({id:label,label:swim==="priority"?label[0].toUpperCase()+label.slice(1):label,issues:sprintIssues.filter(i=>laneValue(i)===label)}));
   if (!activeSprint) {
     return <div className="glass p-6">
         <h1 className="text-xl font-semibold">No active sprint</h1>
@@ -1154,10 +1155,10 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
 
       <div className="mt-4 space-y-3">
         {lanes.map((lane)=>{const isCollapsed=collapsed[lane.id];return <section key={lane.id} aria-label={swim==="off"?"Board":`Swimlane ${lane.label}`} className={swim==="off"?"":"glass p-3"}>
-          {swim!=="off"&&<button type="button" className="w-full flex items-center gap-2 text-left py-1" aria-expanded={!isCollapsed} onClick={()=>setCollapsed(c=>({...c,[lane.id]:!c[lane.id]}))}><span aria-hidden>{isCollapsed?"▸":"▾"}</span><span className="font-semibold text-sm">{lane.label}</span><span className="mono text-xs" style={{color:"var(--dim)"}}>{lane.issues.length} issues · {lane.issues.reduce((a,i)=>a+i.points,0)} pts</span></button>}
+          {swim!=="off"&&<button type="button" className="w-full flex items-center gap-2.5 text-left px-1 py-1.5 mb-2" aria-expanded={!isCollapsed} onClick={()=>setCollapsed(c=>({...c,[lane.id]:!c[lane.id]}))}><span aria-hidden>{isCollapsed?"▸":"▾"}</span><span className="font-semibold text-sm">{lane.label}</span><span className="mono text-xs ml-auto shrink-0 pill" style={{color:"var(--dim)"}}>{lane.issues.length} issues · {lane.issues.reduce((a,i)=>a+i.points,0)} pts</span></button>}
           {!isCollapsed&&<div className="board-grid grid gap-3 items-start overflow-x-auto pb-2" style={{"--cols":columns.length,gridTemplateColumns:`repeat(${columns.length},minmax(230px,1fr))`}}>
             {columns.map((col)=>{const colIssues=lane.issues.filter(i=>i.status===col.id).sort((a,b)=>a.order-b.order);const limit=state.wip[col.id]??99;const over=swim==="off"&&colIssues.length>limit;const dropKey=`${lane.id}:${col.id}`;return <section key={col.id} aria-label={`${col.label} column${swim!=="off"?` in ${lane.label}`:""}`} className={`glass p-3 board-column ${overCol===dropKey?"col-over":""}`} onDragOver={(e)=>{e.preventDefault();setOverCol(dropKey);}} onDragLeave={()=>setOverCol(null)} onDrop={(e)=>{e.preventDefault();setOverCol(null);const id=e.dataTransfer.getData("text/issue-id");const issue=issues.find(i=>i.id===id);if(issue&&issue.status!==col.id){patchIssue(id,{status:col.id},`${issue.key} moved to ${col.label}`);if(swim==="off"&&colIssues.length+1>limit)setToast(`${col.label} is over its WIP limit of ${limit}. Finish before starting more.`);}}}>
-              <header className="flex items-baseline gap-2 px-1 pb-2 min-h-7"><h2 className="text-sm font-semibold truncate">{col.label}</h2><span className="mono text-xs shrink-0" style={{color:over?"var(--warn)":"var(--dim)"}}>{colIssues.length}{swim==="off"&&limit<99?` / ${limit}`:""}</span>{over&&<span className="text-xs font-semibold shrink-0" style={{color:"var(--warn)"}}>over WIP</span>}<span className="mono text-xs ml-auto shrink-0" style={{color:"var(--dim)"}}>{colIssues.reduce((a,i)=>a+i.points,0)} pts</span></header>
+              <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pb-2.5 min-h-8"><h2 className="text-sm font-semibold truncate">{col.label}</h2><span className="mono text-xs shrink-0" style={{color:over?"var(--warn)":"var(--dim)"}}>{colIssues.length}{swim==="off"&&limit<99?` / ${limit}`:""}</span>{over&&<span className="pill text-xs font-semibold shrink-0" style={{color:"var(--warn)"}}>over WIP</span>}<span className="mono text-xs ml-auto shrink-0" style={{color:"var(--dim)"}}>{colIssues.reduce((a,i)=>a+i.points,0)} pts</span></header>
               <div className="space-y-2">{colIssues.map(i=><IssueCard key={i.id} issue={i} canEdit={canEdit} openIssue={openIssue} patchIssue={patchIssue} columns={columns}/>)}
               {colIssues.length===0&&<p className="text-xs px-1 py-3" style={{color:"var(--dim)"}}>Nothing here{activeFilters?" with these filters":""}.</p>}</div>
             </section>;})}
@@ -1631,11 +1632,11 @@ function Reports({ state, issues, activeSprint, drill }) {
           </p>
           <div className="h-56 mt-2 shrink-0">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={burndownData(issues, activeSprint?.id, state.todayIdx ?? 6)}>
+              <LineChart data={burndownData(issues, activeSprint?.id, state.todayIdx ?? 6)} margin={{top:4,right:12,bottom:20,left:4}}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }}><Label value="Sprint day" position="insideBottom" offset={-2} fontSize={11} /></XAxis>
+                <XAxis dataKey="day" tick={{ fontSize: 11 }}><Label value="Sprint day" position="insideBottom" offset={-14} fontSize={11} /></XAxis>
                 <YAxis tick={{ fontSize: 11 }} width={44} allowDecimals={false}><Label value="Points / issues" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
-                <Tooltip /><Legend wrapperStyle={{fontSize:11}} />
+                <Tooltip /><Legend verticalAlign="top" align="right" wrapperStyle={{fontSize:11,paddingBottom:8}} />
                 <Line
     isAnimationActive={false}
     type="monotone"
@@ -1674,16 +1675,16 @@ function Reports({ state, issues, activeSprint, drill }) {
           </p>
           <div className="h-56 mt-2 shrink-0">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={velocity}>
+              <BarChart data={velocity} margin={{top:4,right:12,bottom:20,left:4}}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }}><Label value="Sprint" position="insideBottom" offset={-2} fontSize={11} /></XAxis>
+                <XAxis dataKey="name" tick={{ fontSize: 11 }}><Label value="Sprint" position="insideBottom" offset={-14} fontSize={11} /></XAxis>
                 <YAxis tick={{ fontSize: 11 }} width={44} allowDecimals={false}><Label value="Points / issues" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
-                <Tooltip /><Legend wrapperStyle={{fontSize:11}} />
+                <Tooltip /><Legend verticalAlign="top" align="right" wrapperStyle={{fontSize:11,paddingBottom:8}} />
                 <Bar
     isAnimationActive={false}
     dataKey="committed"
     name="Committed"
-    fill="var(--border)"
+    fill="#9aa1b1" fillOpacity={0.75} stroke="#68707e" strokeWidth={1}
     radius={[4, 4, 0, 0]}
     onClick={(d) => {
       const id = d?.id;
@@ -1721,15 +1722,15 @@ function Reports({ state, issues, activeSprint, drill }) {
           </p>
           <div className="h-56 mt-2 shrink-0">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={cfd}>
+              <AreaChart data={cfd} margin={{top:4,right:12,bottom:20,left:4}}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }}><Label value="Sprint day" position="insideBottom" offset={-2} fontSize={11} /></XAxis>
+                <XAxis dataKey="day" tick={{ fontSize: 11 }}><Label value="Sprint day" position="insideBottom" offset={-14} fontSize={11} /></XAxis>
                 <YAxis tick={{ fontSize: 11 }} width={44} allowDecimals={false}><Label value="Points / issues" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
-                <Tooltip /><Legend wrapperStyle={{fontSize:11}} />
-                <Area isAnimationActive={false} type="monotone" dataKey="To do" stackId="1" stroke="#9aa1b1" fill="#9aa1b1" fillOpacity={0.35} />
-                <Area isAnimationActive={false} type="monotone" dataKey="In progress" stackId="1" stroke="#5E6AD2" fill="#5E6AD2" fillOpacity={0.45} />
-                <Area isAnimationActive={false} type="monotone" dataKey="In review" stackId="1" stroke="#b45309" fill="#b45309" fillOpacity={0.4} />
-                <Area isAnimationActive={false} type="monotone" dataKey="Done" stackId="1" stroke="#067647" fill="#067647" fillOpacity={0.4} />
+                <Tooltip /><Legend verticalAlign="top" align="right" wrapperStyle={{fontSize:11,paddingBottom:8}} />
+                <Area isAnimationActive={false} type="monotone" dataKey="To do" stackId="1" stroke="#9aa1b1" fill="#9aa1b1" fillOpacity={0.65} strokeWidth={2} />
+                <Area isAnimationActive={false} type="monotone" dataKey="In progress" stackId="1" stroke="#5E6AD2" fill="#5E6AD2" fillOpacity={0.65} strokeWidth={2} />
+                <Area isAnimationActive={false} type="monotone" dataKey="In review" stackId="1" stroke="#b45309" fill="#b45309" fillOpacity={0.6} strokeWidth={2} />
+                <Area isAnimationActive={false} type="monotone" dataKey="Done" stackId="1" stroke="#067647" fill="#067647" fillOpacity={0.6} strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -1752,11 +1753,11 @@ function Reports({ state, issues, activeSprint, drill }) {
           </p>
           <div className="h-56 mt-2 shrink-0">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={byPriority} layout="vertical">
+              <BarChart data={byPriority} layout="vertical" margin={{top:4,right:12,bottom:20,left:4}}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false}><Label value="Open issues" position="insideBottom" offset={-2} fontSize={11} /></XAxis>
+                <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false}><Label value="Open issues" position="insideBottom" offset={-14} fontSize={11} /></XAxis>
                 <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={62}><Label value="Priority" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
-                <Tooltip /><Legend wrapperStyle={{fontSize:11}} />
+                <Tooltip /><Legend verticalAlign="top" align="right" wrapperStyle={{fontSize:11,paddingBottom:8}} />
                 <Bar
     isAnimationActive={false}
     dataKey="count"
