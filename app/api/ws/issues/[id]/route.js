@@ -9,7 +9,7 @@ export async function PATCH(req, { params }) {
   if (!user) return Response.json({ error: "unauthenticated" }, { status: 401 });
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
-  const rows = await sql`select workspace_id from issues where id = ${id} limit 1`;
+  const rows = await sql`select i.workspace_id, p.key as project_key, p.name as project_name from issues i join projects p on p.id=i.project_id where i.id = ${id} limit 1`;
   if (!rows[0]) return Response.json({ error: "not_found" }, { status: 404 });
   const role = await requireMembership(user.id, rows[0].workspace_id);
   if (!role || role === "viewer") return Response.json({ error: "forbidden" }, { status: 403 });
@@ -37,6 +37,7 @@ export async function PATCH(req, { params }) {
     returning id, key, title, description, type, status, priority, points, blocked, labels, updated_at`;
   await sql`insert into audit_log (workspace_id, actor_user_id, action, entity, entity_id)
             values (${rows[0].workspace_id}, ${user.id}, 'updated', 'issue', ${id})`;
+  updated[0].project_key = rows[0].project_key; updated[0].project_name = rows[0].project_name;
   const automation = status ? await fireAutomation(rows[0].workspace_id, "issue_transitioned", updated[0]) : [];
   return Response.json({ issue: updated[0], automation });
 }

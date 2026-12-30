@@ -83,7 +83,7 @@ export default function App() {
       try {
         const boot = await bootSynced();
         if (boot) {
-          const synced = await loadWorkspaceData(boot.user, boot.workspaces, boot.workspaces[0].id);
+          const synced = await loadWorkspaceData(boot.user, boot.workspaces, boot.workspaces[0].id, boot.projects || []);
           if (live) setState(synced);
           return;
         }
@@ -121,19 +121,37 @@ function Shell({ state, setState, bootNotice }) {
   const [issueFilter, setIssueFilter] = useState({});
   const [toast, setToast] = useState("");
   const [wsBusy, setWsBusy] = useState(false);
+  const [selectedProjectId, setSelectedProjectId] = useState("all");
   const pendingPatches = useRef({});
   const creatingRef = useRef(false);
   const synced = state.mode === "synced";
   const canEdit = state.role !== "viewer";
   const isAdmin = state.role === "owner" || state.role === "admin";
   const ws = state.workspaces.find((w) => w.id === state.workspaceId) ?? state.workspaces[0];
+  const projects = useMemo(() => {
+    const listed = (state.projects || []).filter((p) => !p.workspaceId || p.workspaceId === state.workspaceId);
+    if (listed.length) return listed;
+    return [...new Map(state.issues.filter(i=>i.workspaceId===state.workspaceId).map(i=>[i.projectId||i.projectKey,{id:i.projectId||i.projectKey,key:i.projectKey||"APX",name:i.projectName||i.projectKey||"Project",workspaceId:state.workspaceId}])).values()];
+  }, [state.projects, state.issues, state.workspaceId]);
+  const selectedProject = projects.find((p) => p.id === selectedProjectId) || null;
+  const inProject = (projectId, projectKey) => selectedProjectId === "all" || projectId === selectedProjectId || (selectedProject && projectKey === selectedProject.key);
   const wsIssues = useMemo(
-    () => state.issues.filter((i) => i.workspaceId === state.workspaceId),
-    [state.issues, state.workspaceId]
+    () => state.issues.filter((i) => i.workspaceId === state.workspaceId && inProject(i.projectId, i.projectKey)),
+    [state.issues, state.workspaceId, selectedProjectId, projects]
   );
-  const activeSprint = state.sprints.find(
-    (s) => s.workspaceId === state.workspaceId && s.state === "active"
-  );
+  const viewState = useMemo(() => ({
+    ...state,
+    projects,
+    selectedProjectId,
+    selectedProjectKey: selectedProject?.key || null,
+    sprints: state.sprints.filter((s) => s.workspaceId === state.workspaceId && inProject(s.projectId, s.projectKey)),
+    pages: state.pages.filter((p) => p.workspaceId === state.workspaceId && (!p.projectKey || inProject(null, p.projectKey))),
+    suite: (state.suite || []).filter((i) => !i.data?.projectKey || inProject(null, i.data.projectKey)),
+  }), [state, projects, selectedProjectId]);
+  const activeSprints = viewState.sprints.filter((s) => s.state === "active");
+  const activeSprint = activeSprints.length === 1 ? activeSprints[0]
+    : activeSprints.length ? { id: activeSprints[0].id, ids: activeSprints.map(s=>s.id), name: `${activeSprints.length} active sprints`, goal: selectedProject ? selectedProject.name : "All projects", startLabel: activeSprints[0].startLabel, endLabel: activeSprints[0].endLabel }
+    : undefined;
   const update = (fn) => setState((s) => fn(s));
   const log = (s, text) => ({
     ...s,
@@ -224,7 +242,7 @@ function Shell({ state, setState, bootNotice }) {
     creatingRef.current = true;
     try {
       const row = await createIssueRemote(state.workspaceId, issue);
-      const created = { ...issue, id: row.id, key: row.key };
+      const created = { ...issue, id: row.id, key: row.key, projectId: row.project_id || issue.projectId, projectKey: row.project_key || issue.projectKey, projectName: row.project_name || issue.projectName };
       update((s) => log({ ...s, issues: [...s.issues, created] },
         `${state.user?.name ?? "You"} created ${created.key}`));
       setCreateOpen(false);
@@ -248,7 +266,7 @@ function Shell({ state, setState, bootNotice }) {
     persistState(state);
     setWsBusy(true);
     try {
-      setState(await loadWorkspaceData(state.user, state.workspaces, id));
+      setState(await loadWorkspaceData(state.user, state.workspaces, id, state.projects || [])); setSelectedProjectId("all");
     } catch {
       setToast("Could not load that workspace from the server.");
     } finally {
@@ -275,7 +293,7 @@ function Shell({ state, setState, bootNotice }) {
     try {
       const res = await createWorkspaceRemote(name);
       const entry = { id: res.workspace.id, name: res.workspace.name, role: "owner", keyPrefix: "APX" };
-      setState(await loadWorkspaceData(state.user, [...state.workspaces, entry], entry.id));
+      setState(await loadWorkspaceData(state.user, [...state.workspaces, entry], entry.id, state.projects || [])); setSelectedProjectId("all");
       setView("board");
       setToast(`Workspace “${name}” created and synced.`);
       return true;
@@ -313,7 +331,7 @@ function Shell({ state, setState, bootNotice }) {
     create: async () => {
       const { page } = await pageCreateRemote(
         state.workspaceId, "Untitled page",
-        "Write here. Link the issues this page is about below.");
+        "Write here. Link the issues this page is about below.", selectedProject?.key || null);
       return mapPage(page, state.workspaceId);
     },
     save: (id, title, body) => pageSaveRemote(id, { title, body }),
@@ -327,7 +345,7 @@ function Shell({ state, setState, bootNotice }) {
       persistState(state);
       const before = new Set(state.issues.map((i) => i.id));
       const res = await importCsvRemote(state.workspaceId, csv);
-      const next = await loadWorkspaceData(state.user, state.workspaces, state.workspaceId);
+      const next = await loadWorkspaceData(state.user, state.workspaces, state.workspaceId, state.projects || []);
       // Imported issues land in the backlog, as the import copy promises.
       next.issues = next.issues.map((i) => before.has(i.id) ? i : { ...i, sprintId: null });
       next.activity = [`Imported ${res.imported} issues from Jira CSV`, ...next.activity].slice(0, 30);
@@ -425,6 +443,10 @@ function Shell({ state, setState, bootNotice }) {
               {state.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
             <CreateWorkspace canCreate={synced ? true : canEdit} onCreate={createWorkspace} setToast={setToast} />
+            <select aria-label="Project" value={selectedProjectId} onChange={(e)=>{setSelectedProjectId(e.target.value); setPeekId(null);}} className="!py-1.5 font-medium max-w-[220px]" title="Filter every view by project">
+              <option value="all">All projects ({projects.length})</option>
+              {projects.map(p=><option key={p.id} value={p.id}>{p.key} · {p.name}</option>)}
+            </select>
           </div>
           <div className="flex items-center gap-2 ml-auto flex-wrap">
             <button type="button" className="btn btn-sm" onClick={() => setPaletteOpen(true)} aria-label="Search">
@@ -531,7 +553,7 @@ function Shell({ state, setState, bootNotice }) {
   })}
             </div>
             <div className="hidden md:block mt-4 px-2 text-xs leading-relaxed" style={{ color: "var(--dim)" }}>
-              <p className="mono">{ws?.keyPrefix} · {activeSprint ? activeSprint.name : "no active sprint"}</p>
+              <p className="mono">{selectedProject ? `${selectedProject.key} · ${selectedProject.name}` : `${projects.length} projects`} · {activeSprint ? activeSprint.name : "no active sprint"}</p>
               <p className="mt-2">{"Press "}<kbd>?</kbd>{" for shortcuts."}</p>
               <p className="mt-2">{synced
                 ? "Synced to Neon. Issues, pages and roles are enforced by the server."
@@ -541,15 +563,16 @@ function Shell({ state, setState, bootNotice }) {
 
           <main className="flex-1 min-w-0 w-full">
             {view === "dashboard" && <Dashboard
-    state={state}
+    state={viewState}
     issues={wsIssues}
     activeSprint={activeSprint}
     drill={drill}
     openIssue={setPeekId}
     go={setView}
+    onProject={(id)=>{setSelectedProjectId(id); setView("board");}}
   />}
             {view === "board" && <Board
-    state={state}
+    state={viewState}
     issues={wsIssues}
     activeSprint={activeSprint}
     canEdit={canEdit}
@@ -560,7 +583,7 @@ function Shell({ state, setState, bootNotice }) {
     setToast={setToast}
   />}
             {view === "backlog" && <Backlog
-    state={state}
+    state={viewState}
     issues={wsIssues}
     canEdit={canEdit}
     update={update}
@@ -569,7 +592,7 @@ function Shell({ state, setState, bootNotice }) {
     setToast={setToast}
   />}
             {view === "issues" && <Issues
-    state={state}
+    state={viewState}
     issues={wsIssues}
     filter={issueFilter}
     setFilter={setIssueFilter}
@@ -578,7 +601,7 @@ function Shell({ state, setState, bootNotice }) {
     patchIssue={patchIssue}
   />}
             {view === "sprints" && <Sprints
-    state={state}
+    state={viewState}
     issues={wsIssues}
     canEdit={canEdit}
     update={update}
@@ -586,10 +609,10 @@ function Shell({ state, setState, bootNotice }) {
     setToast={setToast}
     drill={drill}
   />}
-            {view === "reports" && <Reports state={state} issues={wsIssues} activeSprint={activeSprint} drill={drill} />}
-            {view === "pages" && <Pages state={state} canEdit={canEdit} update={update} openIssue={setPeekId} setToast={setToast} pageApi={pageApi} />}
+            {view === "reports" && <Reports state={viewState} issues={wsIssues} activeSprint={activeSprint} drill={drill} />}
+            {view === "pages" && <Pages state={viewState} canEdit={canEdit} update={update} openIssue={setPeekId} setToast={setToast} pageApi={pageApi} />}
             {view === "admin" && isAdmin && <Admin state={state} update={update} setToast={setToast} log={log} adminApi={adminApi} />}
-            {["service","incidents","automation","workflows","types","triage"].includes(view) && <SuiteView kind={view} state={state} update={update} canEdit={canEdit} setToast={setToast} issues={wsIssues} patchIssue={patchIssue} openIssue={setPeekId} />}
+            {["service","incidents","automation","workflows","types","triage"].includes(view) && <SuiteView kind={view} state={viewState} update={update} canEdit={canEdit} setToast={setToast} issues={wsIssues} patchIssue={patchIssue} openIssue={setPeekId} />}
             {view === "settings" && <SettingsView state={state} update={update} isAdmin={isAdmin} setToast={setToast} resetDemo={resetDemo} />}
           </main>
         </div>
@@ -606,12 +629,12 @@ function Shell({ state, setState, bootNotice }) {
     onDelete={deleteIssue}
   />}
       {createOpen && <CreateIssue
-    state={state}
+    state={viewState}
     close={() => setCreateOpen(false)}
     onCreate={createIssue}
   />}
       {paletteOpen && <Palette
-    state={state}
+    state={viewState}
     issues={wsIssues}
     close={() => setPaletteOpen(false)}
     go={(v) => {
@@ -629,7 +652,7 @@ function Shell({ state, setState, bootNotice }) {
   />}
       {shortcutsOpen && <Shortcuts close={() => setShortcutsOpen(false)} />}
       {standupOpen && <Standup
-    state={state}
+    state={viewState}
     issues={wsIssues}
     activeSprint={activeSprint}
     close={() => setStandupOpen(false)}
@@ -850,7 +873,7 @@ function Landing({ state, onExplore, bootNotice }) {
     </div>;
 }
 function burndownData(issues, sprintId, todayIdx = 6) {
-  const sprintIssues = issues.filter((i) => i.sprintId === sprintId);
+  const sprintIssues = issues.filter((i) => (Array.isArray(sprintId)?sprintId:[sprintId]).includes(i.sprintId));
   const total = sprintIssues.reduce((a, i) => a + i.points, 0);
   return Array.from({ length: 11 }, (_, day) => {
     const done = sprintIssues.filter((i) => i.completedDay !== null && i.completedDay <= day).reduce((a, i) => a + i.points, 0);
@@ -861,8 +884,8 @@ function burndownData(issues, sprintId, todayIdx = 6) {
     };
   });
 }
-function Dashboard({ state, issues, activeSprint, drill, openIssue, go }) {
-  const sprintIssues = issues.filter((i) => i.sprintId === activeSprint?.id);
+function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProject }) {
+  const sprintIssues = issues.filter((i) => (activeSprint?.ids || [activeSprint?.id]).includes(i.sprintId));
   const totalPts = sprintIssues.reduce((a, i) => a + i.points, 0);
   const donePts = sprintIssues.filter((i) => i.status === "done").reduce((a, i) => a + i.points, 0);
   const open = issues.filter((i) => i.status !== "done");
@@ -874,7 +897,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go }) {
       label: "Sprint progress",
       value: `${pct}%`,
       sub: `${donePts} of ${totalPts} points done${state.mode === "synced" ? "" : " · day 6 of 10"}`,
-      onClick: () => drill({ sprintId: activeSprint?.id })
+      onClick: () => drill({ sprintId: activeSprint?.id, sprintIds: activeSprint?.ids })
     },
     {
       label: "In progress",
@@ -895,10 +918,10 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go }) {
       onClick: () => go("backlog")
     }
   ];
-  const workload = state.members.map((m) => ({
-    name: m.name,
-    open: open.filter((i) => i.assignee === m.name).length,
-    points: open.filter((i) => i.assignee === m.name).reduce((a, i) => a + i.points, 0)
+  const workload = [...new Set([...state.members.map(m=>m.name),...open.map(i=>i.assignee)])].map((name) => ({
+    name,
+    open: open.filter((i) => i.assignee === name).length,
+    points: open.filter((i) => i.assignee === name).reduce((a, i) => a + i.points, 0)
   })).filter((w) => w.open > 0);
   const maxPts = Math.max(1, ...workload.map((w) => w.points));
   return <div>
@@ -922,6 +945,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go }) {
           </button>)}
       </div>
 
+      {(state.projects||[]).length>1 && <section className="mt-3" aria-label="Projects"><div className="flex items-center gap-2"><h2 className="font-semibold">Projects</h2><span className="text-xs" style={{color:"var(--dim)"}}>Select one to filter board, backlog, sprints, reports, pages, service and incidents.</span></div><div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-2">{state.projects.map(p=>{const list=issues.filter(i=>i.projectId===p.id||i.projectKey===p.key);const done=list.filter(i=>i.status==="done").length;const backlog=list.filter(i=>!i.sprintId).length;return <button key={p.id} type="button" className="glass p-4 text-left card-issue" onClick={()=>onProject?.(p.id)} aria-label={`Open project ${p.name}`}><span className="mono text-xs pill">{p.key}</span><span className="block font-semibold mt-2">{p.name}</span><span className="block text-xs mt-1" style={{color:"var(--dim)"}}>{list.length} issues · {done} done · {backlog} backlog</span><span className="block h-1.5 rounded-full mt-3" style={{background:"var(--border)"}}><span className="block h-1.5 rounded-full" style={{width:`${list.length?done/list.length*100:0}%`,background:"var(--accent)"}}/></span></button>;})}</div></section>}
       <div className="grid lg:grid-cols-2 gap-3 mt-3">
         <section className="glass p-4" aria-label="Sprint burndown preview">
           <div className="flex items-center justify-between">
@@ -932,7 +956,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go }) {
           </div>
           <div className="h-44 mt-2">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={burndownData(issues, activeSprint?.id, state.todayIdx ?? 6)} margin={{top:4,right:12,bottom:20,left:4}}>
+              <LineChart data={burndownData(issues, activeSprint?.ids || activeSprint?.id, state.todayIdx ?? 6)} margin={{top:4,right:12,bottom:20,left:4}}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="day" tick={{ fontSize: 11 }}><Label value="Sprint day" position="insideBottom" offset={-14} fontSize={11} /></XAxis>
                 <YAxis tick={{ fontSize: 11 }} width={44} allowDecimals={false}><Label value="Points / issues" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
@@ -962,7 +986,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go }) {
           <button
     type="button"
     className="btn btn-sm mt-2"
-    onClick={() => drill({ sprintId: activeSprint?.id })}
+    onClick={() => drill({ sprintId: activeSprint?.id, sprintIds: activeSprint?.ids })}
   >
             See the issues behind this chart
           </button>
@@ -1023,7 +1047,7 @@ function IssueCard({ issue, canEdit, openIssue, patchIssue, columns=STATUSES }) 
     onClick={() => openIssue(issue.id)}
     aria-label={`Open ${issue.key}: ${issue.title}`}
   >
-        <span className="card-title text-sm font-medium leading-snug block pr-9">{issue.title}</span>
+        <span className="card-title text-sm font-medium leading-snug block pr-9">{issue.title}</span>{(issue.projectKey||issue.epic)&&<span className="block text-[11px] mt-1 truncate" style={{color:"var(--dim)"}}>{issue.projectKey}{issue.epic?` · ${issue.epic}`:""}{issue.component?` · ${issue.component}`:""}</span>}
         <span className="mono text-[11px] mt-2 flex items-center gap-2" style={{ color: "var(--dim)" }}>
           <span>{issue.key}</span>
           <span aria-hidden>·</span><span>{issue.points} pts</span>
@@ -1071,7 +1095,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
   const [fPriority, setFPriority] = useState("");
   const [fText, setFText] = useState("");
   const [overCol, setOverCol] = useState(null); const [swim, setSwim] = useState("off"); const [collapsed,setCollapsed]=useState({});
-  const sprintIssues = issues.filter((i) => i.sprintId === activeSprint?.id).filter((i) => !fAssignee || i.assignee === fAssignee).filter((i) => !fPriority || i.priority === fPriority).filter((i) => !fText || `${i.key} ${i.title}`.toLowerCase().includes(fText.toLowerCase()));
+  const sprintIssues = issues.filter((i) => (activeSprint?.ids || [activeSprint?.id]).includes(i.sprintId)).filter((i) => !fAssignee || i.assignee === fAssignee).filter((i) => !fPriority || i.priority === fPriority).filter((i) => !fText || `${i.key} ${i.title}`.toLowerCase().includes(fText.toLowerCase()));
   const activeFilters = [fAssignee, fPriority, fText].filter(Boolean).length;
   const columns = workflowColumns(state, sprintIssues);
   const laneValue=(i)=>swim==="assignee"?(i.assignee||"Unassigned"):swim==="priority"?(i.priority||"medium"):swim==="epic"?(i.epic||"No epic"):"All work";
@@ -1117,7 +1141,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
     onChange={(e) => setFAssignee(e.target.value)}
   >
               <option value="">Everyone</option>
-              {state.members.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+              {[...new Set([...state.members.map(m=>m.name),...issues.map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Priority
@@ -1216,6 +1240,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
         {" "}{backlog.length} issues · {backlog.reduce((a, i) => a + i.points, 0)} points.
       </p>
 
+      <div className="flex flex-wrap gap-1.5 mt-3" aria-label="Backlog by project and category">{[...new Set(backlog.map(i=>i.projectKey).filter(Boolean))].map(k=><span key={k} className="pill mono text-xs">{k}: {backlog.filter(i=>i.projectKey===k).length}</span>)}{[...new Set(backlog.map(i=>i.category).filter(Boolean))].map(k=><span key={k} className="pill text-xs">{k}: {backlog.filter(i=>i.category===k).length}</span>)}</div>
       {selected.length > 0 && <div className="glass p-3 mt-3 flex flex-wrap gap-2 items-center" aria-label="Bulk edit bar">
           <span className="text-sm font-semibold">{selected.length} selected</span>
           <select
@@ -1227,7 +1252,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
     }}
   >
             <option value="">Assign to…</option>
-            {state.members.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+            {[...new Set([...state.members.map(m=>m.name),...issues.map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
           <select
     aria-label="Bulk set priority"
@@ -1334,7 +1359,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
 }
 function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIssue }) {
   const [cursor, setCursor] = useState(0);
-  const rows = issues.filter((i) => !filter.status || i.status === filter.status).filter((i) => !filter.assignee || i.assignee === filter.assignee).filter((i) => !filter.priority || i.priority === filter.priority).filter((i) => filter.sprintId === void 0 || i.sprintId === filter.sprintId).filter((i) => !filter.text || `${i.key} ${i.title}`.toLowerCase().includes(filter.text.toLowerCase())).sort((a, b) => a.order - b.order);
+  const rows = issues.filter((i) => !filter.status || i.status === filter.status).filter((i) => !filter.assignee || i.assignee === filter.assignee).filter((i) => !filter.priority || i.priority === filter.priority).filter((i) => filter.sprintIds ? filter.sprintIds.includes(i.sprintId) : filter.sprintId === void 0 || i.sprintId === filter.sprintId).filter((i) => !filter.text || `${i.key} ${i.title}`.toLowerCase().includes(filter.text.toLowerCase())).sort((a, b) => a.order - b.order);
   useEffect(() => {
     setCursor(0);
   }, [filter]);
@@ -1379,7 +1404,7 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
     onChange={(e) => setFilter({ ...filter, assignee: e.target.value || void 0 })}
   >
             <option value="">Everyone</option>
-            {state.members.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+            {[...new Set([...state.members.map(m=>m.name),...issues.map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </label>
         <label className="text-xs font-medium">Priority
@@ -1469,7 +1494,7 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill })
     const donePts = list.filter((i) => i.status === "done").reduce((a, i) => a + i.points, 0);
     return <section key={sprint.id} className="glass p-4" aria-label={sprint.name}>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-semibold">{sprint.name}</h2>
+                <h2 className="font-semibold">{sprint.projectKey?`${sprint.projectKey} · `:""}{sprint.name}</h2>
                 <span className="mono text-xs capitalize" style={{
       color: sprint.state === "active" ? "var(--ok)" : "var(--dim)"
     }}>{sprint.state}</span>
@@ -1511,7 +1536,7 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill })
       onClick={() => {
         update((s) => ({
           ...s,
-          sprints: s.sprints.map((x) => x.workspaceId === s.workspaceId ? { ...x, state: x.id === sprint.id ? "active" : x.state === "active" ? "completed" : x.state } : x)
+          sprints: s.sprints.map((x) => x.workspaceId === s.workspaceId && (!sprint.projectId || x.projectId===sprint.projectId) ? { ...x, state: x.id === sprint.id ? "active" : x.state === "active" ? "completed" : x.state } : x)
         }));
         setToast(`${sprint.name} is now the active sprint.`);
       }}
@@ -1556,6 +1581,8 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill })
           name: name.trim(),
           goal: goal.trim() || "No goal set",
           workspaceId: s.workspaceId,
+          projectId: s.selectedProjectId && s.selectedProjectId!=="all" ? s.selectedProjectId : s.projects?.[0]?.id,
+          projectKey: s.selectedProjectKey || s.projects?.[0]?.key,
           state: "planned",
           startLabel: "unscheduled",
           endLabel: ""
@@ -1593,12 +1620,12 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill })
 function Reports({ state, issues, activeSprint, drill }) {
   const sprints = state.sprints.filter((s) => s.workspaceId === state.workspaceId);
   const velocity = sprints.map((s) => ({
-    name: s.name.replace("Sprint ", "S"),
+    name: `${s.projectKey?`${s.projectKey} `:""}${s.name.replace("Sprint ", "S")}`,
     committed: issues.filter((i) => i.sprintId === s.id).reduce((a, i) => a + i.points, 0),
     done: issues.filter((i) => i.sprintId === s.id && i.status === "done").reduce((a, i) => a + i.points, 0),
     id: s.id
   }));
-  const sprintIssues = issues.filter((i) => i.sprintId === activeSprint?.id);
+  const sprintIssues = issues.filter((i) => (activeSprint?.ids || [activeSprint?.id]).includes(i.sprintId));
   const cfd = Array.from({ length: 11 }, (_, day) => {
     const created = sprintIssues.filter((i) => i.createdDay <= day);
     const done = created.filter((i) => i.completedDay !== null && i.completedDay <= day).length;
@@ -1632,7 +1659,7 @@ function Reports({ state, issues, activeSprint, drill }) {
           </p>
           <div className="h-56 mt-2 shrink-0">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={burndownData(issues, activeSprint?.id, state.todayIdx ?? 6)} margin={{top:4,right:12,bottom:20,left:4}}>
+              <LineChart data={burndownData(issues, activeSprint?.ids || activeSprint?.id, state.todayIdx ?? 6)} margin={{top:4,right:12,bottom:20,left:4}}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="day" tick={{ fontSize: 11 }}><Label value="Sprint day" position="insideBottom" offset={-14} fontSize={11} /></XAxis>
                 <YAxis tick={{ fontSize: 11 }} width={44} allowDecimals={false}><Label value="Points / issues" angle={-90} position="insideLeft" fontSize={11} /></YAxis>
@@ -1662,7 +1689,7 @@ function Reports({ state, issues, activeSprint, drill }) {
           <button
     type="button"
     className="btn btn-sm mt-1"
-    onClick={() => drill({ sprintId: activeSprint?.id })}
+    onClick={() => drill({ sprintId: activeSprint?.id, sprintIds: activeSprint?.ids })}
   >
             Drill into sprint issues
           </button>
@@ -1739,7 +1766,7 @@ function Reports({ state, issues, activeSprint, drill }) {
     key={s.id}
     type="button"
     className="btn btn-sm"
-    onClick={() => drill({ status: s.id, sprintId: activeSprint?.id })}
+    onClick={() => drill({ status: s.id, sprintId: activeSprint?.id, sprintIds: activeSprint?.ids })}
   >
                 {s.label} in sprint
               </button>)}
@@ -1839,6 +1866,7 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
       title: "Untitled page",
       body: "Write here. Link the issues this page is about below.",
       workspaceId: state.workspaceId,
+      projectKey: state.selectedProjectKey || null,
       linkedIssueIds: [],
       updatedLabel: "just now",
       author: state.user?.name ?? "You"
@@ -1928,7 +1956,7 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
               <FileText size={15} className="shrink-0" />
               <span className="min-w-0 flex-1 text-left">
                 <span className="block truncate" title={p.title}>{p.title}</span>
-                <span className="block truncate text-[11px] font-normal" style={{ color: "var(--dim)" }}>{`${p.author} · ${p.updatedLabel}`}</span>
+                <span className="block truncate text-[11px] font-normal" style={{ color: "var(--dim)" }}>{`${p.projectKey?`${p.projectKey} · `:""}${p.author} · ${p.updatedLabel}`}</span>
               </span>
             </button>)}
           {pages.length === 0 && <p className="text-sm px-2 py-3" style={{ color: "var(--dim)" }}>No pages yet in this workspace.</p>}
@@ -2451,7 +2479,7 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
             {synced && isDemoEmail(state.user?.email) && <div className="mt-4">
               <p className="text-sm" style={{ color: "var(--dim)" }}>
                 This is the shared public demo workspace. Resetting restores
-                the seeded sprints, issues and pages for everyone.
+                the seeded 5 projects, sprints, issues, pages, service requests, incidents and automation for everyone.
               </p>
               <button type="button" className="btn mt-3" onClick={async () => {
                 const res = await fetch("/api/demo/seed", {
@@ -2554,7 +2582,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
       `${issue.key} assigned to ${e.target.value}`
     )}
   >
-              {state.members.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+              {[...new Set([...state.members.map(m=>m.name),...issues.map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
               {!state.members.some((m) => m.name === issue.assignee) && <option value={issue.assignee}>{issue.assignee}</option>}
             </select>
           </label>
@@ -2670,7 +2698,9 @@ function CreateIssue({ state, close, onCreate }) {
   const [priority, setPriority] = useState("medium");
   const [points, setPoints] = useState(3);
   const [assignee, setAssignee] = useState(state.user?.name ?? state.members[0]?.name ?? "");
-  const [sprintId, setSprintId] = useState(active?.id ?? "");
+  const [projectId, setProjectId] = useState(state.selectedProjectId && state.selectedProjectId!=="all" ? state.selectedProjectId : state.projects?.[0]?.id || "");
+  const project = (state.projects||[]).find(p=>p.id===projectId);
+  const [sprintId, setSprintId] = useState("");
   const [status, setStatus] = useState("todo");
   const [error, setError] = useState("");
   const ws = state.workspaces.find((w) => w.id === state.workspaceId);
@@ -2697,7 +2727,7 @@ function CreateIssue({ state, close, onCreate }) {
       }
       onCreate({
         id: `i-${uid()}`,
-        key: `${ws?.keyPrefix ?? "APX"}-${state.nextKey}`,
+        key: `${project?.key ?? ws?.keyPrefix ?? "APX"}-${state.nextKey}`,
         title: title.trim(),
         desc: desc.trim(),
         status,
@@ -2707,6 +2737,8 @@ function CreateIssue({ state, close, onCreate }) {
         assignee,
         sprintId: sprintId || null,
         workspaceId: state.workspaceId,
+        projectId: project?.id || null, projectKey: project?.key || null, projectName: project?.name || "",
+        labels: project ? [project.name] : [],
         order: 2e3 + state.nextKey,
         createdDay: 6,
         completedDay: status === "done" ? 6 : null,
@@ -2717,7 +2749,7 @@ function CreateIssue({ state, close, onCreate }) {
         <div className="flex items-center">
           <h2 className="text-lg font-semibold">New issue</h2>
           <span className="mono text-xs ml-2" style={{ color: "var(--dim)" }}>
-            {state.mode === "synced" ? "key assigned on create" : `${ws?.keyPrefix}-${state.nextKey}`}
+            {state.mode === "synced" ? "key assigned on create" : `${project?.key ?? ws?.keyPrefix}-${state.nextKey}`}
           </span>
           <button
     type="button"
@@ -2747,6 +2779,11 @@ function CreateIssue({ state, close, onCreate }) {
   />
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
+          <label className="text-xs font-medium">Project
+            <select aria-label="New issue project" className="block w-full mt-1" value={projectId} onChange={(e)=>{setProjectId(e.target.value); setSprintId("");}}>
+              {(state.projects||[]).map(p=><option key={p.id} value={p.id}>{p.key} · {p.name}</option>)}
+            </select>
+          </label>
           <label className="text-xs font-medium">Type
             <select
     aria-label="New issue type"
@@ -2785,7 +2822,7 @@ function CreateIssue({ state, close, onCreate }) {
     value={assignee}
     onChange={(e) => setAssignee(e.target.value)}
   >
-              {state.members.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+              {[...new Set([...state.members.map(m=>m.name),...issues.map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Sprint
@@ -2796,7 +2833,7 @@ function CreateIssue({ state, close, onCreate }) {
     onChange={(e) => setSprintId(e.target.value)}
   >
               <option value="">Backlog</option>
-              {state.sprints.filter((s) => s.workspaceId === state.workspaceId && s.state !== "completed").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {state.sprints.filter((s) => s.workspaceId === state.workspaceId && s.state !== "completed" && (!projectId || s.projectId===projectId)).map((s) => <option key={s.id} value={s.id}>{s.projectKey?`${s.projectKey} · `:""}{s.name}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Status
@@ -2837,12 +2874,12 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
    {queue.length===0&&<p className="glass p-4 text-sm">Triage queue is clear.</p>}</div></div>;
  }
  const create=async(e)=>{ e.preventDefault(); if(!canEdit){setToast("Viewer role is read-only.");return;}
-   let data={title:title.trim(),status:"open",priority:"medium"};
-   if(kind==="incidents") data={title:title.trim(),severity:extra||"SEV3",status:"investigating",owner:state.user?.name||""};
-   if(kind==="service") data={title:title.trim(),requester:state.user?.name||"",status:"open",priority:extra||"medium",sla:"24h"};
-   if(kind==="automation") data={name:title.trim(),when,ifField,ifValue,thenAction,thenValue,enabled:true};
-   if(kind==="workflows") data={name:title.trim(),statuses:(extra||"To do,In progress,In review,Done").split(",").map(x=>x.trim()).filter(Boolean)};
-   if(kind==="types") data={name:title.trim(),icon:"◆",color:"#5E6AD2"};
+   let data={title:title.trim(),status:"open",priority:"medium",projectKey:state.selectedProjectKey||state.projects?.[0]?.key||null,projectName:(state.projects||[]).find(p=>p.key===(state.selectedProjectKey||state.projects?.[0]?.key))?.name||""};
+   if(kind==="incidents") data={title:title.trim(),severity:extra||"SEV3",status:"investigating",owner:state.user?.name||"",projectKey:data.projectKey,projectName:data.projectName};
+   if(kind==="service") data={title:title.trim(),requester:state.user?.name||"",status:"open",priority:extra||"medium",sla:"24h",projectKey:data.projectKey,projectName:data.projectName};
+   if(kind==="automation") data={name:title.trim(),when,ifField,ifValue,thenAction,thenValue,enabled:true,projectKey:data.projectKey,projectName:data.projectName};
+   if(kind==="workflows") data={name:title.trim(),statuses:(extra||"To do,In progress,In review,Done").split(",").map(x=>x.trim()).filter(Boolean),projectKey:data.projectKey,projectName:data.projectName};
+   if(kind==="types") data={name:title.trim(),icon:"◆",color:"#5E6AD2",projectKey:data.projectKey,projectName:data.projectName};
    if(!title.trim()){setToast("Give it a name first.");return;}
    if(synced){ try{ const r=await suiteCreateRemote(state.workspaceId,map[kind],data); update(s=>({...s,suite:[r.item,...(s.suite||[])]})); setToast("Saved to server."); }catch(err){ setToast(err.status===403?"Viewer is read-only on the server.":"Could not save to server."); return; } }
    else update(s=>({...s,suite:[{id:uid(),kind:map[kind],data},...(s.suite||[])]}));
@@ -2871,7 +2908,7 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
  </form>
  <div className="space-y-2 mt-4">{items.map(item=>{const d=item.data||{};return <div key={item.id} className="glass p-3 flex flex-wrap gap-2 items-center">
    <span className="font-medium flex-1 min-w-40">{d.title||d.name||"Untitled"}</span>
-   {d.status&&<span className="pill">{d.status}</span>}{d.severity&&<span className="pill">{d.severity}</span>}{d.priority&&d.priority!=="medium"&&<span className="pill">{d.priority}</span>}{d.sla&&<span className="pill">{`SLA: ${d.sla}`}</span>}
+   {d.projectKey&&<span className="pill mono">{d.projectKey}</span>}{d.category&&<span className="pill">{d.category}</span>}{d.status&&<span className="pill">{d.status}</span>}{d.severity&&<span className="pill">{d.severity}</span>}{d.priority&&d.priority!=="medium"&&<span className="pill">{d.priority}</span>}{d.sla&&<span className="pill">{`SLA: ${d.sla}`}</span>}
    {kind==="automation"&&<span className="text-xs mono" style={{color:"var(--dim)"}}>{`When ${d.when} · If ${d.ifField} = ${d.ifValue} · Then ${d.thenAction}${d.thenValue?` ${d.thenValue}`:""}`}</span>}
    {kind==="workflows"&&<span className="text-xs">{(d.statuses||[]).join(" → ")} · board columns</span>}
    {(kind==="service"||kind==="incidents")&&<select aria-label="Status" value={d.status||"open"} disabled={!canEdit} onChange={e=>patch(item,{status:e.target.value})}><option>open</option><option>in_progress</option><option>investigating</option><option>resolved</option><option>closed</option></select>}

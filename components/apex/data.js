@@ -23,6 +23,7 @@ const iss = (key, title, status, priority, type, points, assignee, sprintId, cre
   assignee,
   sprintId,
   workspaceId: "ws1",
+  projectId: "proj-nw", projectKey: "NW", projectName: "Northwind Product", epic: "Planning clarity", labels: ["Product","Board"], category: "Product", component: "Board",
   order: n++,
   createdDay,
   completedDay,
@@ -116,6 +117,7 @@ export function seedState() {
       { id: "ws2", name: "Side Projects", keyPrefix: "SIDE" }
     ],
     issues: [...issues, ...side],
+    projects: [{id:"proj-nw",workspaceId:"ws1",key:"NW",name:"Northwind Product"}],
     sprints: [
       { id: "s12", name: "Sprint 12", goal: "Workspaces and invites", workspaceId: "ws1", state: "completed", startLabel: "24 Nov", endLabel: "5 Dec" },
       { id: "s13", name: "Sprint 13", goal: "Pages and search", workspaceId: "ws1", state: "completed", startLabel: "8 Dec", endLabel: "19 Dec" },

@@ -12,8 +12,8 @@ export async function GET(req) {
   const role = await requireMembership(user.id, workspaceId);
   if (!role) return Response.json({ error: "forbidden" }, { status: 403 });
   const rows = await sql`
-    select id, key, title, description, type, status, priority, points, blocked, labels, sprint_id, created_at, updated_at
-    from issues where workspace_id = ${workspaceId} order by created_at desc limit 200`;
+    select i.id, i.key, i.title, i.description, i.type, i.status, i.priority, i.points, i.blocked, i.labels, i.sprint_id, i.project_id, p.key as project_key, p.name as project_name, e.title as epic, i.created_at, i.updated_at
+    from issues i join projects p on p.id=i.project_id left join epics e on e.id=i.epic_id where i.workspace_id = ${workspaceId} order by i.created_at desc limit 500`;
   return Response.json({ issues: rows });
 }
 
@@ -26,7 +26,10 @@ export async function POST(req) {
   if (!workspaceId || !title) return Response.json({ error: "workspace_id_and_title_required" }, { status: 400 });
   const role = await requireMembership(user.id, workspaceId);
   if (!role || role === "viewer") return Response.json({ error: "forbidden" }, { status: 403 });
-  const projects = await sql`select id, key from projects where workspace_id = ${workspaceId} order by created_at limit 1`;
+  const wantedProject = String(body.project_id || body.project_key || "");
+  const projects = wantedProject
+    ? await sql`select id, key, name from projects where workspace_id = ${workspaceId} and (id::text = ${wantedProject} or key = ${wantedProject}) order by created_at limit 1`
+    : await sql`select id, key, name from projects where workspace_id = ${workspaceId} order by created_at limit 1`;
   if (!projects[0]) return Response.json({ error: "no_project" }, { status: 400 });
   const type = ["story", "bug", "task"].includes(body.type) ? body.type : "story";
   const priority = ["critical", "high", "medium", "low"].includes(body.priority) ? body.priority : "medium";
@@ -40,12 +43,13 @@ export async function POST(req) {
   let lastError = null;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const maxes = await sql`select coalesce(max((regexp_match(key, '-(\\d+)$'))[1]::int), 1000) as n from issues where workspace_id = ${workspaceId}`;
-      const key = `${projects[0].key}-${Math.max(1000, Number(maxes[0].n) || 1000) + 1 + attempt}`;
+      const maxes = await sql`select coalesce(max((regexp_match(key, '-(\\d+)$'))[1]::int), 100) as n from issues where workspace_id = ${workspaceId} and project_id = ${projects[0].id}`;
+      const key = `${projects[0].key}-${Math.max(100, Number(maxes[0].n) || 100) + 1 + attempt}`;
       const rows = await sql`
-        insert into issues (workspace_id, project_id, key, title, description, type, status, priority, points, blocked, reporter_user_id, assignee_user_id)
-        values (${workspaceId}, ${projects[0].id}, ${key}, ${title}, ${description}, ${type}, ${status}, ${priority}, ${points}, false, ${user.id}, ${user.id})
-        returning id, key, title, description, type, status, priority, points, blocked, sprint_id, created_at, updated_at`;
+        insert into issues (workspace_id, project_id, sprint_id, key, title, description, type, status, priority, points, blocked, labels, reporter_user_id, assignee_user_id)
+        values (${workspaceId}, ${projects[0].id}, ${body.sprint_id || null}, ${key}, ${title}, ${description}, ${type}, ${status}, ${priority}, ${points}, false, ${Array.isArray(body.labels) ? `{${body.labels.slice(0,8).map(x=>`"${String(x).replaceAll('"','').slice(0,60)}"`).join(",")}}` : "{}"}::text[], ${user.id}, ${user.id})
+        returning id, key, title, description, type, status, priority, points, blocked, labels, sprint_id, project_id, created_at, updated_at`;
+      rows[0].project_key = projects[0].key; rows[0].project_name = projects[0].name;
       try {
         await sql`insert into audit_log (workspace_id, actor_user_id, action, entity, entity_id)
                   values (${workspaceId}, ${user.id}, 'created', 'issue', ${rows[0].id})`;

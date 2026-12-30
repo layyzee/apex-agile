@@ -20,7 +20,7 @@ A sprint workspace for Scrum teams, built by a Scrum Master. Board, backlog, spr
 - **Jira CSV import** — file, paste, or sample, with imported count
 - **Keyboard first** — Cmd+K search, C to create, j/k to move, ? for shortcuts
 - **Accounts & workspaces** — sign in and your workspace syncs to Neon; signed out, a labelled demo runs in your browser only
-- **Public demo account** — `demo@apexagile.app` / `demo12345`, seeded with four sprints of history in its own demo workspace (resettable from Settings)
+- **Public demo account** — `demo@apexagile.app` / `demo12345`, seeded with 5 projects, 25 sprints and 130 issues plus pages, service, incidents and automation in its own demo workspace (resettable from Settings)
 
 ## Honest status
 
