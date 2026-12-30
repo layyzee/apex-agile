@@ -123,7 +123,7 @@ export function persistState(state) {
       notices: state.notices,
       activity: state.activity,
       issues: Object.fromEntries(state.issues.map((i) => [i.id, {
-        order: i.order, assignee: i.assignee, comments: i.comments,
+        order: i.order, assignee: i.assignee, reporter: i.reporter, comments: i.comments,
       }])),
     };
     localStorage.setItem(overlayKey(state.workspaceId), JSON.stringify(overlay));
@@ -161,6 +161,7 @@ function mapIssue(row, idx, total, overlayIssues, userName, workspaceId, doneAtB
     // label, otherwise default to the signed-in user rather than
     // inventing people. Local overlay may relabel.
     assignee: ov.assignee || (row.labels || []).find((x) => String(x).startsWith("assignee:"))?.slice(9) || userName,
+    reporter: ov.reporter || (row.labels || []).find((x) => String(x).startsWith("reporter:"))?.slice(9) || userName,
     projectId: row.project_id || null,
     projectKey: row.project_key || String(row.key || "").split("-")[0],
     projectName: row.project_name || "",
@@ -323,8 +324,9 @@ export async function loadWorkspaceData(user, workspaces, wsId, allProjects = []
     startsOn: sp.starts_on || null, endsOn: sp.ends_on || null,
     startLabel: dateLabel(sp.starts_on), endLabel: dateLabel(sp.ends_on),
   }));
-  const sprints = serverSprints.length
-    ? serverSprints
+  const dedupedSprints = [...new Map(serverSprints.map((sp) => [sp.id, sp])).values()];
+  const sprints = dedupedSprints.length
+    ? dedupedSprints
     : [{
         id: `sp-${ws.id}-1`, name: "Sprint 1", goal: "Current sprint",
         workspaceId: ws.id, state: "active", startLabel: "", endLabel: "",
@@ -346,7 +348,11 @@ export async function loadWorkspaceData(user, workspaces, wsId, allProjects = []
     ? "Showing the most recent issues only — this workspace has more than the summary limit."
     : "";
 
-  let members = (data.members || []).map((m) => m.user_id === user.id
+  const seenMembers = new Set();
+  let members = (data.members || []).filter((m) => {
+    if (!m.user_id || seenMembers.has(m.user_id)) return false;
+    seenMembers.add(m.user_id); return true;
+  }).map((m) => m.user_id === user.id
     ? { id: m.user_id, name: userName, email: user.email, role: m.role, isSelf: true }
     : {
         id: m.user_id,
