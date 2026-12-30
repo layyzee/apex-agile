@@ -214,7 +214,7 @@ export default function StatusPage() {
           </div>
           <div className="pub-row">
             <span>Payments</span>
-            <span>None connected — Razorpay / Stripe planned, nothing to charge</span>
+            <span>Mock only — Razorpay / Stripe demo in Settings, nothing to charge</span>
           </div>
           <div className="pub-row">
             <span>Uptime monitor &amp; SLA</span>

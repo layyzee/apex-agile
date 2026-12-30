@@ -28,6 +28,7 @@ import {
   X
 } from "lucide-react";
 import { authClient } from "../../lib/auth/client";
+import MockSetupLab from "./MockSetupLab";
 import { requestPasswordReset, signInDemo, signInOrUp } from "../../lib/auth/flow";
 import { DEMO_EMAIL, DEMO_PASSWORD, isDemoEmail } from "../../lib/auth/shared";
 import {
@@ -3598,17 +3599,18 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
       <OnboardingChecklist state={{ ...state, settings: form }} go={go} isAdmin={isAdmin} />
       <HelpLinks />
     </div>
+    <MockSetupLab workspaceId={state.workspaceId} workspaceName={ws?.name} isAdmin={isAdmin} setToast={setToast} />
 
     <section className="glass p-4" aria-label="Billing and plan">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-semibold">Billing &amp; plan</h2>
         <span className="pill">Current: {plan.name}</span>
-        <span className="pill">Payments not connected</span>
+        <span className="pill">Payments: mock checkout below</span>
         {source && <span className="pill">{source === "server" ? "Settings on server" : "Settings local to this browser"}</span>}
       </div>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
         Prices are estimates in INR per paid user per month, billed annually, before GST. Viewer/client guests are free and excluded from the seat count. Choosing a plan here only records your
-        preference — Razorpay and Stripe are <strong>not connected</strong>, so nothing is charged and no card is collected.
+        preference — Razorpay and Stripe are <strong>mock-only in the Setup lab</strong>, so nothing is charged and no real card is collected.
         Client guests and viewers are free on every plan and never use a seat.
       </p>
       <div className="plan-grid mt-3">
@@ -3655,19 +3657,18 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
       {!gstinOk && <p role="alert" className="text-sm mt-2" style={{ color: "var(--warn)" }}>That GSTIN does not look like the standard 15-character format — check it before saving.</p>}
       <div className="flex flex-wrap gap-2 mt-3">
         <button type="button" className="btn btn-primary" disabled={!isAdmin || saving} title={!isAdmin ? "Only owners and admins can change this" : saving ? "Saving…" : undefined} onClick={() => save()}>{saving ? "Saving…" : "Save billing profile"}</button>
-        <button type="button" className="btn" disabled title="Razorpay is not connected yet">Razorpay — not connected</button>
-        <button type="button" className="btn" disabled title="Stripe is not connected yet">Stripe — not connected</button>
+        <a className="btn" href="#apex-mock-lab">Razorpay mock checkout</a>
+        <a className="btn" href="#apex-mock-lab">Stripe mock checkout</a>
       </div>
       {!isAdmin && <p className="text-xs mt-2" style={{ color: "var(--dim)" }}>Viewer/guest and member roles can see the plan but cannot change billing.</p>}
     </section>
 
     <section className="glass p-4" aria-label="Integrations">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Integrations</h2><span className="pill">GitHub: not connected</span><span className="pill">Slack: not connected</span>
+        <h2 className="font-semibold">Integrations</h2><span className="pill">GitHub: mock in Setup lab</span><span className="pill">Slack: mock in Setup lab</span>
       </div>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
-        Honest status: no GitHub or Slack app is connected and no events are sent. You can record the repo and
-        webhook URLs here so they are ready when the backend integration is switched on — saving a URL does not connect anything.
+        Honest status: no real GitHub or Slack app is connected and no external events are sent. Use the labelled mock connect/test-event flow in the Setup lab above; saving a URL here does not connect anything.
       </p>
       <div className="grid sm:grid-cols-2 gap-3 mt-3">
         {[["githubOrg", "GitHub org", "your-org"],
@@ -3685,7 +3686,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
       </div>
       <div className="flex flex-wrap gap-2 mt-3">
         <button type="button" className="btn btn-primary" disabled={!isAdmin || saving} title={!isAdmin ? "Only owners and admins can change this" : saving ? "Saving…" : undefined} onClick={() => save()}>{saving ? "Saving…" : "Save integration URLs"}</button>
-        <button type="button" className="btn" disabled title="Nothing is connected, so there is nothing to test">Send test event — unavailable</button>
+        <a className="btn" href="#apex-mock-lab">Send mock test event</a>
       </div>
       <p className="text-xs mt-2" style={{ color: "var(--dim)" }}>
         {"Org/repo/channel labels save on the server; webhook URLs are secrets and stay in this browser only — the server refuses secret fields. Do not share screenshots of webhook URLs."}
@@ -3833,7 +3834,7 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo, go }) {
             </form>
           </section>
 
-          <section className="glass p-4" aria-label="SSO and attachments"><h2 className="font-semibold">SSO &amp; attachments</h2><p className="text-sm mt-2" style={{color:"var(--dim)"}}>Not available yet. Sign-in is email/password; attachment files are not stored (link/metadata only in the issue panel — see Integrations below for GitHub/Slack status). Nothing here pretends to work.</p></section>
+          <section className="glass p-4" aria-label="SSO and attachments"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">SSO &amp; attachments</h2><span className="mock-badge">Mock</span></div><p className="text-sm mt-2" style={{color:"var(--dim)"}}>Interactive mock flows live in the Setup lab below. Real sign-in remains email/password and real attachment files are not stored yet (link/metadata only in the issue panel).</p><a className="btn btn-sm mt-3" href="#apex-mock-lab">Open mock setup lab</a></section>
           <section className="glass p-4" aria-label="Workspace and sync">
             <h2 className="font-semibold">Workspace</h2>
                         <p className="text-sm mt-2" style={{ color: "var(--dim)" }}>

@@ -88,7 +88,7 @@ export default function TermsPage() {
           incidents — provided <strong>free of charge</strong> while it hardens. It runs on ₹0
           free-tier infrastructure (Vercel, Neon Postgres, Neon Auth). There is{" "}
           <strong>no paid plan, no checkout and no payment provider connected today</strong>:
-          Razorpay and Stripe are planned, and the prices on the{" "}
+          Razorpay and Stripe are mock-only in Settings → Setup lab, and the prices on the{" "}
           <a href="/pricing">pricing page</a> are estimates for planned packaging, not an offer you
           can accept or be charged under. No free workspace will be silently converted into a paid
           one.
