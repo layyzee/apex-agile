@@ -197,3 +197,25 @@ select,input,textarea{max-width:100%}
 .segmented-btn{border:0;background:transparent;color:var(--dim);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;min-height:28px}
 .segmented-btn.active{background:var(--accent);color:var(--on-accent)}
 @media(max-width:640px){.segmented{order:3;width:100%}.segmented-btn{flex:1;padding-inline:6px}.segmented-label{display:none}}
+
+/* Header redesign: Linear/Jira premium, breadcrumb + centre search */
+.apex-header{position:sticky;top:10px;z-index:50;display:flex;align-items:center;gap:14px;padding:8px 10px;margin:6px 0 14px;border:1px solid var(--border);border-radius:18px;background:color-mix(in srgb,var(--surface-solid) 82%,transparent);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);box-shadow:0 14px 36px -24px rgba(23,26,33,.35)}
+.apex-header-left{display:flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto}
+.apex-brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;letter-spacing:-.02em;flex:0 0 auto}
+.apex-brand-name{font-size:15px}
+.apex-crumb-sep{color:var(--dim);opacity:.55;flex:0 0 auto}
+.apex-header .header-select{flex:0 1 auto;min-width:0;max-width:230px;width:auto;border-color:transparent;background:transparent;font-size:13.5px;padding:6px 26px 6px 9px;border-radius:999px;cursor:pointer}
+.apex-header .header-select:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.apex-header .workspace-select{max-width:210px}
+.apex-header .project-select{max-width:250px;color:var(--accent)}
+.apex-header-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto;margin-left:auto}
+.apex-search{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 8px 0 13px;border-radius:999px;border:1px solid var(--border);background:color-mix(in srgb,var(--surface-solid) 70%,transparent);color:var(--dim);font-size:13px;cursor:pointer;min-width:210px}
+.apex-search:hover{border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--text)}
+.apex-search-label{flex:1;text-align:left;white-space:nowrap}
+.apex-icon-btn{width:36px;height:36px;min-height:36px;padding:0;border-radius:999px;display:grid;place-items:center;border:1px solid transparent;background:transparent;color:var(--dim);cursor:pointer;flex:0 0 36px}
+.apex-icon-btn:hover{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--text)}
+.apex-create{height:36px;padding-inline:15px;font-weight:650;box-shadow:0 8px 20px -10px color-mix(in srgb,var(--accent) 80%,transparent)}
+.avatar-menu-btn{box-shadow:0 0 0 2px var(--surface-solid),0 0 0 3.5px color-mix(in srgb,var(--accent) 55%,transparent)}
+@media(max-width:1180px){.apex-search{min-width:160px}.apex-brand-name{display:none}}
+@media(max-width:900px){.apex-header{flex-wrap:wrap}.apex-header-left{flex:1 1 100%}.apex-header-actions{flex:1 1 100%;margin-left:0}.apex-search{flex:1}.apex-header .header-select{max-width:none;flex:1 1 0}}
+@media(max-width:640px){.apex-header{top:6px;border-radius:16px;padding:8px}.apex-crumb-sep{display:none}.apex-search-label{display:none}.apex-search{min-width:0;flex:0 0 36px;width:36px;padding:0;justify-content:center}.apex-search kbd{display:none}.apex-create .shortcut-hint{display:none}}

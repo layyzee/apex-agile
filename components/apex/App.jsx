@@ -468,9 +468,10 @@ function Shell({ state, setState, bootNotice }) {
         {
     /* Top bar */
   }
-        <header className="apex-header flex flex-wrap items-center gap-2 py-3">
-          <div className="apex-header-left flex flex-wrap items-center gap-2 min-w-0">
-            <ApexMark />
+        <header className="apex-header">
+          <div className="apex-header-left">
+            <span className="apex-brand"><ApexMark size={30} /><span className="apex-brand-name">Apex</span></span>
+            <span aria-hidden="true" className="apex-crumb-sep">/</span>
             <select
     aria-label="Workspace"
     value={state.workspaceId}
@@ -481,18 +482,19 @@ function Shell({ state, setState, bootNotice }) {
               {state.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
             <CreateWorkspace canCreate={synced ? true : canEdit} onCreate={createWorkspace} setToast={setToast} />
+            <span aria-hidden="true" className="apex-crumb-sep">/</span>
             <select aria-label="Project" value={effectiveProjectId} onChange={(e)=>{setSelectedProjectId(e.target.value); setPeekId(null);}} className="header-select project-select !py-1.5 font-medium" title={effectiveProjectId === "all" ? "All projects · portfolio" : projects.find((p) => p.id === effectiveProjectId) ? `${projects.find((p) => p.id === effectiveProjectId).key} · ${projects.find((p) => p.id === effectiveProjectId).name}` : "Pick a project"}>
               <option value="all">All projects · portfolio ({projects.length})</option>
               {projectOptions(projects).map(p=><option key={p.id} value={p.id}>{p.key} · {p.name}</option>)}
             </select>
           </div>
-          <div className="apex-header-actions flex items-center gap-2 ml-auto flex-wrap">
-            <button type="button" className="btn btn-sm" onClick={() => setPaletteOpen(true)} aria-label="Search">
-              <Search size={14} /> <span className="hidden sm:inline">Search</span> <kbd>⌘K</kbd>
+          <div className="apex-header-actions">
+            <button type="button" className="apex-search" onClick={() => setPaletteOpen(true)} aria-label="Search or jump to (Command K)">
+              <Search size={15} aria-hidden="true" /> <span className="apex-search-label">Search or jump to…</span> <kbd>⌘K</kbd>
             </button>
             <button
     type="button"
-    className="btn btn-sm relative"
+    className="apex-icon-btn relative"
     onClick={() => setNoticesOpen((v) => !v)}
     aria-label={`Notifications, ${unread} unread`}
   >
@@ -523,8 +525,8 @@ function Shell({ state, setState, bootNotice }) {
                   </select>
                 </label>
               </>}
-            <button type="button" className="btn btn-sm theme-toggle" aria-label="Toggle light or dark theme" title="Toggle light / dark theme" onClick={() => { const cur=document.documentElement.dataset.theme==="dark"?"light":"dark"; document.documentElement.dataset.theme=cur; try{localStorage.setItem("apex-theme",cur)}catch{} setTheme(cur); setToast(`Theme: ${cur}`); }}>{theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}</button>
-            <button type="button" className="btn btn-sm btn-primary" disabled={!canEdit}
+            <button type="button" className="apex-icon-btn theme-toggle" aria-label="Toggle light or dark theme" title="Toggle light / dark theme" onClick={() => { const cur=document.documentElement.dataset.theme==="dark"?"light":"dark"; document.documentElement.dataset.theme=cur; try{localStorage.setItem("apex-theme",cur)}catch{} setTheme(cur); setToast(`Theme: ${cur}`); }}>{theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}</button>
+            <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canEdit}
               onClick={() => setCreateOpen(true)} title="Create issue (C)" aria-label="Create issue, shortcut C">
               <Plus size={14} aria-hidden="true" /> Create
               <kbd className="hidden lg:inline shortcut-hint" aria-hidden="true">C</kbd>
@@ -738,8 +740,8 @@ function CreateWorkspace({ canCreate, onCreate, setToast }) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   if (!open) {
-    return <button type="button" className="btn btn-sm btn-ghost" disabled={!canCreate} aria-label="Create workspace" onClick={() => setOpen(true)}>
-        <Plus size={14} /> Workspace
+    return <button type="button" className="apex-icon-btn" disabled={!canCreate} aria-label="Create workspace" title="Create workspace" onClick={() => setOpen(true)}>
+        <Plus size={16} />
       </button>;
   }
   return <form className="flex items-center gap-1.5" onSubmit={async (e) => {
@@ -1782,7 +1784,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                 </p>
               </div>
               <CapacityDial planned={planned} capacity={capacity} />
-              {selected.length > 0 && <button type="button" className="btn btn-sm btn-primary" disabled={!canEdit}
+              {selected.length > 0 && <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canEdit}
                 onClick={() => planInto(selected, sprint)}>
                 Plan {selected.length} selected here
               </button>}
@@ -2168,7 +2170,7 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
               </div>
               <div className="flex flex-wrap gap-2 mt-3">
                 <button type="button" className="btn btn-sm" onClick={() => drill({ sprintId: sprint.id })}>View issues</button>
-                {bucket(sprint) === "upcoming" && <button type="button" className="btn btn-sm btn-primary" disabled={!canEdit}
+                {bucket(sprint) === "upcoming" && <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canEdit}
                   onClick={async () => {
                     if (sprintApi && !String(sprint.id).startsWith("sp-")) { try { await sprintApi.patch(sprint.id,{state:"active"}); } catch { setToast("Could not start sprint on server."); return; } }
                     update((st) => ({
