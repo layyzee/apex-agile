@@ -1,5 +1,6 @@
 import { sql } from "../../../../lib/neon";
 import { requireUser, requireMembership } from "../../../../lib/auth/require";
+import { canWrite } from "../../../../lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,7 @@ export async function GET(req) {
 }
 
 // POST {workspace_id, title, body, linked_issue_ids} -> created page.
-// Viewer is read-only.
+// Viewer/guest are read-only.
 export async function POST(req) {
   const user = await requireUser();
   if (!user) return Response.json({ error: "unauthenticated" }, { status: 401 });
@@ -62,7 +63,7 @@ export async function POST(req) {
   const title = String(body.title || "").trim().slice(0, 200);
   if (!workspaceId || !title) return Response.json({ error: "workspace_id_and_title_required" }, { status: 400 });
   const role = await requireMembership(user.id, workspaceId);
-  if (!role || role === "viewer") return Response.json({ error: "forbidden" }, { status: 403 });
+  if (!canWrite(role)) return Response.json({ error: "forbidden", detail: "viewer/guest roles are read-only" }, { status: 403 });
   await ensureTable();
   const id = crypto.randomUUID();
   const text = String(body.body || "").slice(0, 50000);

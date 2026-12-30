@@ -1,5 +1,6 @@
 import { sql } from "../../../../lib/neon";
 import { requireUser, requireMembership } from "../../../../lib/auth/require";
+import { canWrite } from "../../../../lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export async function POST(req) {
   const workspaceId = String(body.workspace_id || "");
   if (!workspaceId) return Response.json({ error: "workspace_id_required" }, { status: 400 });
   const role = await requireMembership(user.id, workspaceId);
-  if (!role || role === "viewer") return Response.json({ error: "forbidden" }, { status: 403 });
+  if (!canWrite(role)) return Response.json({ error: "forbidden", detail: "viewer/guest roles are read-only" }, { status: 403 });
   const seeded = await sql`select count(*)::int as n from audit_log where workspace_id = ${workspaceId} and action = 'seeded'`;
   if (seeded[0].n > 0) return Response.json({ seeded: 0, reason: "already_seeded" });
   const existing = await sql`select count(*)::int as n from issues where workspace_id = ${workspaceId}`;

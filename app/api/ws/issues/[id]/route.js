@@ -1,6 +1,7 @@
 import { sql } from "../../../../../lib/neon";
 import { requireUser, requireMembership } from "../../../../../lib/auth/require";
 import { fireAutomation } from "../../../../../lib/suite";
+import { canWrite } from "../../../../../lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export async function PATCH(req, { params }) {
   const rows = await sql`select i.workspace_id,i.project_id,i.sprint_id,i.key,i.status as old_status,i.points as old_points,p.key as project_key, p.name as project_name from issues i join projects p on p.id=i.project_id where i.id = ${id} limit 1`;
   if (!rows[0]) return Response.json({ error: "not_found" }, { status: 404 });
   const role = await requireMembership(user.id, rows[0].workspace_id);
-  if (!role || role === "viewer") return Response.json({ error: "forbidden" }, { status: 403 });
+  if (!canWrite(role)) return Response.json({ error: "forbidden", detail: "viewer/guest roles are read-only" }, { status: 403 });
   const status = /^[a-z][a-z0-9_]{0,39}$/.test(body.status||"") ? body.status : null;
   const title = body.title ? String(body.title).trim().slice(0, 200) : null;
   const blocked = typeof body.blocked === "boolean" ? body.blocked : null;

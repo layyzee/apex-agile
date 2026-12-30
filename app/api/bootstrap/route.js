@@ -1,6 +1,9 @@
 import { sql } from "../../../lib/neon";
 import { requireUser } from "../../../lib/auth/require";
 import { isDemoEmail } from "../../../lib/auth/shared";
+import { canWrite, isAdminRole } from "../../../lib/roles";
+import { getPlanUsage, getSettings } from "../../../lib/settings";
+import { BILLING_NOTE } from "../../../lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +83,7 @@ export async function GET(req) {
       role: null,
       issues: [], sprints: [], pages: [], members: [], invites: [],
       suite: [], transitions: [], transitionSummary: { daily: [], cycle: [] },
+      plan: null, usage: null, plan_warnings: [], settings: {},
       demoNeedsSeed: demo,
       needsWorkspace: !demo,
       needsStarterSeed: false,
@@ -136,7 +140,7 @@ export async function GET(req) {
     optional(sql`
       select id, kind, data, created_at, updated_at
       from workspace_suite_items
-      where workspace_id = ${wsId} and kind <> 'transition'
+      where workspace_id = ${wsId} and kind not in ('transition','billing_profile')
       order by updated_at desc limit ${SUITE_LIMIT}`, []),
     // Raw transitions for the last 28 days: complete chains for the
     // 11-day CFD window plus started events for recently-done work
@@ -179,9 +183,21 @@ export async function GET(req) {
   ]);
   const dataMs = Date.now() - tData;
 
+  // P2: plan + soft-limit usage + settings. Reads only (no DDL): a
+  // pre-migration database reports the free plan and empty settings.
+  // Billing profile is owner/admin only; viewer/guest never receive it.
+  const [{ plan, usage, warnings }, settings] = await Promise.all([
+    getPlanUsage(wsId), getSettings(wsId),
+  ]);
+  const visibleSettings = {
+    onboarding: settings.onboarding || null,
+    integrations: settings.integrations || null,
+    ...(isAdminRole(workspace.role) ? { billing_profile: settings.billing_profile || null } : {}),
+  };
+
   const demoNeedsSeed = demo && (!isDemoWorkspace || !seedState[0]?.demo_seeded);
   const needsStarterSeed =
-    !demo && issues.length === 0 && !seedState[0]?.starter_seeded && workspace.role !== "viewer";
+    !demo && issues.length === 0 && !seedState[0]?.starter_seeded && canWrite(workspace.role);
 
   return Response.json({
     ...base,
@@ -196,6 +212,8 @@ export async function GET(req) {
     suite,
     transitions,
     transitionSummary: { daily: transitionDaily, cycle: transitionCycle },
+    plan, usage, plan_warnings: warnings, billing_note: BILLING_NOTE,
+    settings: visibleSettings,
     demoNeedsSeed,
     needsWorkspace: false,
     needsStarterSeed,

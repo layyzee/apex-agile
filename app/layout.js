@@ -17,8 +17,11 @@ export const viewport = { themeColor: '#5E6AD2' };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" data-theme="light">
-      <body className="antialiased"><script dangerouslySetInnerHTML={{__html:"try{var t=localStorage.getItem('apex-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}"}} />{children}</body>
+    <html lang="en" data-theme="light" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{__html:"try{var t=localStorage.getItem('apex-theme');document.documentElement.dataset.theme=(t==='dark'||t==='light')?t:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}"}} />
+      </head>
+      <body className="antialiased">{children}</body>
     </html>
   );
 }
