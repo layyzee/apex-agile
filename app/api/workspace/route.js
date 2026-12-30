@@ -10,7 +10,7 @@ export async function GET() {
     select w.id, w.name, w.slug, m.role, w.created_at
     from memberships m join workspaces w on w.id = m.workspace_id
     where m.user_id = ${user.id} order by w.created_at`;
-  const projects = await sql`select p.id, p.workspace_id, p.key, p.name, p.archived, p.created_at from projects p join memberships m on m.workspace_id=p.workspace_id where m.user_id=${user.id} order by p.created_at`;
+  const projects = await sql`select p.id, p.workspace_id, p.key, p.name, p.archived, p.created_at from projects p join memberships m on m.workspace_id=p.workspace_id where m.user_id=${user.id} order by case p.key when 'NW' then 1 when 'MOB' then 2 when 'PLT' then 3 when 'POR' then 4 when 'DAT' then 5 else 6 end, p.created_at`;
   return Response.json({ user: { id: user.id, email: user.email, name: user.name }, workspaces: rows, projects });
 }
 
