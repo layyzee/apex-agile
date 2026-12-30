@@ -14,6 +14,13 @@ import {
   FileText,
   Gauge,
   Inbox,
+  LifeBuoy,
+  Shapes,
+  Siren,
+  Workflow,
+  Zap,
+  BarChart3,
+  Filter,
   LayoutDashboard,
   ListTodo,
   Lock,
@@ -482,16 +489,23 @@ function Shell({ state, setState, bootNotice }) {
     { id: "backlog", label: "Backlog", icon: <Inbox size={16} /> },
     { id: "issues", label: "Issues", icon: <ListTodo size={16} /> },
     { id: "sprints", label: "Sprints", icon: <CalendarRange size={16} /> },
-    { id: "reports", label: "Reports", icon: <Gauge size={16} /> },
+    { id: "reports", label: "Reports", icon: <BarChart3 size={16} /> },
     { id: "pages", label: "Pages", icon: <BookOpen size={16} /> },
-    { id: "service", label: "Service", icon: <Inbox size={16} /> },
-    { id: "incidents", label: "Incidents", icon: <Gauge size={16} /> },
-    { id: "triage", label: "Triage", icon: <ListTodo size={16} /> },
-    { id: "automation", label: "Automation", icon: <Settings size={16} /> },
-    { id: "workflows", label: "Workflows", icon: <Columns3 size={16} /> },
-    { id: "types", label: "Issue types", icon: <FileText size={16} /> },
+    { id: "service", label: "Service", icon: <LifeBuoy size={16} /> },
+    { id: "incidents", label: "Incidents", icon: <Siren size={16} /> },
+    { id: "triage", label: "Triage", icon: <Filter size={16} /> },
+    { id: "automation", label: "Automation", icon: <Zap size={16} /> },
+    { id: "workflows", label: "Workflows", icon: <Workflow size={16} /> },
+    { id: "types", label: "Issue types", icon: <Shapes size={16} /> },
     { id: "admin", label: "Admin", icon: <ShieldCheck size={16} />, adminOnly: true },
     { id: "settings", label: "Settings", icon: <Settings size={16} /> }
+  ];
+  const navGroups = [
+    { label: "Overview", ids: ["dashboard"] },
+    { label: "Work", ids: ["board", "backlog", "issues", "sprints", "reports", "triage"] },
+    { label: "Knowledge", ids: ["pages"] },
+    { label: "Operations", ids: ["service", "incidents", "automation"] },
+    { label: "Configure", ids: ["workflows", "types", "admin", "settings"] },
   ];
   const sprintApi = !synced ? null : {
     create: async (name, goal, projectId) => { const sp=await createSprintRemote(state.workspaceId,{name,goal,project_id:projectId}); return {id:sp.id,name:sp.name,goal:sp.goal||"",workspaceId:state.workspaceId,projectId:sp.project_id,projectKey:sp.project_key,projectName:sp.project_name,state:sp.state,startLabel:"",endLabel:""}; },
@@ -499,7 +513,7 @@ function Shell({ state, setState, bootNotice }) {
   };
   const peek = peekId ? state.issues.find((i) => i.id === peekId) : void 0;
   return <div className="min-h-screen">
-      <div className="mx-auto max-w-[1400px] px-3 sm:px-5 pb-24 pt-2">
+      <div className="mx-auto max-w-[1440px] px-3 sm:px-5 pb-24 pt-2 apex-shell">
         {
     /* Top bar */
   }
@@ -623,13 +637,15 @@ function Shell({ state, setState, bootNotice }) {
             </ul>
           </section>}
 
-        <div className="flex flex-col md:flex-row gap-4 items-start">
+        <div className="flex flex-col md:flex-row gap-5 items-start apex-layout">
           {
     /* Dimmed short sidebar */
   }
-          <nav aria-label="Main" className="w-full md:w-44 shrink-0 md:sticky md:top-4">
-            <div className="flex gap-1 overflow-x-auto pb-1 md:grid md:grid-cols-1 md:overflow-visible md:pb-0">
-              {nav.map((item) => {
+          <nav aria-label="Main" className="w-full md:w-52 shrink-0 md:sticky md:top-[84px] apex-sidebar">
+            <div className="apex-nav-scroll">
+              {navGroups.map((group) => <div key={group.label} className="apex-nav-group" role="group" aria-label={group.label}>
+                <p className="apex-nav-label" aria-hidden="true">{group.label}</p>
+                {group.ids.map((id) => nav.find((n) => n.id === id)).filter(Boolean).map((item) => {
     const locked = item.adminOnly && !isAdmin;
     return <button
       key={item.id}
@@ -648,8 +664,9 @@ function Shell({ state, setState, bootNotice }) {
                     {locked && <Lock size={12} className="ml-auto shrink-0" />}
                   </button>;
   })}
+              </div>)}
             </div>
-            <div className="hidden md:block mt-4 px-2 text-xs leading-relaxed" style={{ color: "var(--dim)" }}>
+            <div className="hidden md:block mt-5 apex-sidebar-foot text-xs leading-relaxed" style={{ color: "var(--dim)" }}>
               <p className="mono">{selectedProject ? `${selectedProject.key} · ${selectedProject.name}` : `${projects.length} projects · portfolio`} · {activeSprint ? activeSprint.name : "no active sprint"}</p>
               <p className="mt-2 flex items-center gap-1.5 flex-wrap"><span>Press</span><kbd>?</kbd><span>for shortcuts.</span></p>
               <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
@@ -664,7 +681,7 @@ function Shell({ state, setState, bootNotice }) {
             </div>
           </nav>
 
-          <main className="flex-1 min-w-0 w-full">
+          <main className="flex-1 min-w-0 w-full apex-main">
             {view === "dashboard" && <Dashboard
     state={viewState}
     issues={wsIssues}

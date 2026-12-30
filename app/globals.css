@@ -327,3 +327,47 @@ main.pub-wrap .pub-cta:active,main.pub-wrap .pub-btn:active{transform:scale(.98)
 .mock-lab button:focus-visible,.mock-lab a:focus-visible,.mock-lab input:focus-visible,.mock-lab select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:640px){.mock-steps{grid-template-columns:minmax(0,1fr)}.mock-tabs .segmented-btn{padding-inline:10px}.mock-drop{padding:14px}.mock-auth,.mock-checkout{padding:13px}.mock-lab .attach-row>.btn{flex:1 1 auto;justify-content:center}}
 @media(prefers-reduced-motion:reduce){.mock-lab *{transition:none!important}}
+
+/* UI/UX architect rearrangement pass (Balaji 2026-12-30): grouped nav,
+   one hierarchy, controls with evidence, rearrange not shrink. */
+.apex-shell{--page-gap:20px}
+.apex-main{min-width:0}
+.apex-main h1{font-size:26px;line-height:32px;letter-spacing:-.025em;font-weight:650}
+.apex-main h2{letter-spacing:-.01em}
+.apex-sidebar{background:color-mix(in srgb,var(--surface) 55%,transparent);border:1px solid var(--border);border-radius:20px;padding:10px;backdrop-filter:blur(16px) saturate(1.35);-webkit-backdrop-filter:blur(16px) saturate(1.35)}
+.apex-nav-scroll{display:flex;gap:14px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.apex-nav-scroll::-webkit-scrollbar{display:none}
+.apex-nav-group{display:flex;gap:4px;align-items:center;flex:0 0 auto}
+.apex-nav-label{display:none}
+.apex-sidebar .navitem{width:auto;min-height:36px;padding:7px 11px;font-size:13.5px;font-weight:550;white-space:nowrap}
+.apex-sidebar .navitem svg{flex:0 0 auto;opacity:.85}
+.apex-sidebar .navitem.active{font-weight:650}
+.apex-sidebar-foot{border-top:1px solid var(--border);padding:12px 6px 2px}
+@media(min-width:768px){
+ .apex-nav-scroll{display:block;overflow:visible;padding:0}
+ .apex-nav-group{display:block;margin-bottom:14px}
+ .apex-nav-group:last-child{margin-bottom:2px}
+ .apex-nav-label{display:block;margin:0 10px 5px;font-size:10.5px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);opacity:.85}
+ .apex-sidebar .navitem{width:100%;justify-content:flex-start}
+}
+@media(max-width:767px){
+ .apex-sidebar{padding:7px;border-radius:16px;position:sticky;top:76px;z-index:40}
+ .apex-main h1{font-size:23px;line-height:29px}
+}
+/* Page rhythm: section spacing before decoration */
+.apex-main section.glass,.apex-main div.glass{border-radius:18px}
+.apex-main .glass.p-4{padding:18px}
+@media(max-width:640px){.apex-main .glass.p-4{padding:15px}}
+/* Board: toolbar evidence stays together, columns calm */
+.board-column{background:color-mix(in srgb,var(--surface) 62%,transparent);box-shadow:none}
+.card-issue{border-radius:14px}
+.card-issue:hover{transform:translateY(-1px)}
+/* Reports/settings grids equal rhythm */
+.report-card{border-radius:18px}
+.plan-card{border-radius:18px;padding:16px}
+/* Peek/modal surfaces */
+[role="dialog"]{border-radius:20px}
+input,select,textarea{border-radius:12px}
+.btn{min-height:36px}
+.btn-sm{min-height:33px}
+@media(max-width:640px){.btn{min-height:40px}.btn-sm{min-height:36px}.apex-sidebar .navitem{min-height:38px}}
