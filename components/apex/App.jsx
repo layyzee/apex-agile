@@ -222,7 +222,7 @@ function Shell({ state, setState }) {
     } catch (e) {
       setToast(e.status === 403
         ? "Viewer role cannot create issues."
-        : "Could not create the issue on the server. Try again.");
+        : `Could not create the issue on the server${e.data?.detail ? ` (${e.data.detail})` : ""}. Try again.`);
     } finally {
       creatingRef.current = false;
     }
@@ -389,14 +389,14 @@ function Shell({ state, setState }) {
     /* Top bar */
   }
         <header className="flex flex-wrap items-center gap-2 py-3">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-none">
             <ApexMark />
             <select
     aria-label="Workspace"
     value={state.workspaceId}
     disabled={wsBusy}
     onChange={(e) => switchWorkspace(e.target.value)}
-    className="!py-1.5 font-semibold max-w-[180px]"
+    className="!py-1.5 font-semibold flex-1 min-w-0 w-full max-w-[340px] sm:w-auto sm:max-w-[280px]" title={ws?.name}
   >
               {state.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
@@ -1795,6 +1795,9 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
     setEditing(true);
   };
   const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const save = async () => {
     if (!page || saving) return;
     if (!draftTitle.trim()) {
@@ -1821,6 +1824,8 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
     setToast("Page saved.");
   };
   const createPage = async () => {
+    if (creating) return;
+    setCreating(true);
     let newPage = {
       id: `p-${uid()}`,
       title: "Untitled page",
@@ -1834,28 +1839,37 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
       try {
         newPage = await pageApi.create();
       } catch (e) {
+        setCreating(false);
         setToast(e.status === 403 ? "Viewer role cannot create pages." : "Could not create the page on the server.");
         return;
       }
     }
     update((s) => ({ ...s, pages: [newPage, ...s.pages] }));
+    setCreating(false);
+    setConfirmDelete(false);
     setSelectedId(newPage.id);
     setDraftTitle(newPage.title);
     setDraftBody(newPage.body);
     setEditing(true);
   };
   const deletePage = async () => {
-    if (!page) return;
+    if (!page || deleting) return;
+    setDeleting(true);
     if (pageApi) {
       try {
         await pageApi.remove(page.id);
       } catch (e) {
+        setDeleting(false);
         setToast(e.status === 403 ? "Viewer role cannot delete pages." : "Could not delete the page on the server.");
         return;
       }
     }
+    const remaining = pages.filter((p) => p.id !== page.id);
     update((s) => ({ ...s, pages: s.pages.filter((p) => p.id !== page.id) }));
-    setSelectedId(null);
+    setSelectedId(remaining[0]?.id ?? null);
+    setEditing(false);
+    setConfirmDelete(false);
+    setDeleting(false);
     setToast("Page deleted.");
   };
   const setLinks = async (ids, toastText) => {
@@ -1885,13 +1899,13 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
             Docs beside the work — planning notes, retros, how we run things.
           </p>
         </div>
-        <button type="button" className="btn btn-sm btn-primary" disabled={!canEdit} onClick={createPage}>
-          <Plus size={14} /> New page
+        <button type="button" className="btn btn-sm btn-primary" disabled={!canEdit || creating} onClick={createPage}>
+          <Plus size={14} /> {creating ? "Creating…" : "New page"}
         </button>
       </div>
 
-      <div className="grid md:grid-cols-[220px_1fr] gap-3 mt-4 items-start">
-        <div className="glass p-2 space-y-1" role="list" aria-label="Page list">
+      <div className="grid md:grid-cols-[220px_minmax(0,1fr)] gap-3 mt-4 items-start">
+        <div className="glass p-2 space-y-1 min-w-0" role="list" aria-label="Page list">
           {pages.map((p) => <button
     key={p.id}
     type="button"
@@ -1900,6 +1914,7 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
     onClick={() => {
       setSelectedId(p.id);
       setEditing(false);
+      setConfirmDelete(false);
     }}
   >
               <FileText size={15} className="shrink-0" />
@@ -1913,7 +1928,7 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
           {pages.length === 0 && <p className="text-sm px-2 py-3" style={{ color: "var(--dim)" }}>No pages yet in this workspace.</p>}
         </div>
 
-        {page ? <article className="glass p-5" aria-label={`Page: ${page.title}`}>
+        {page ? <article className="glass p-5 min-w-0" aria-label={`Page: ${page.title}`}>
             {editing ? <div className="space-y-3">
                 <label className="block text-xs font-medium">Title
                   <input
@@ -1946,17 +1961,25 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi }) {
                   <button type="button" className="btn btn-sm" disabled={!canEdit} onClick={startEdit}>
                     Edit page
                   </button>
-                  <button
+                  {confirmDelete ? <>
+                    <span className="text-xs font-medium" style={{ color: "var(--danger)" }}>Delete this page?</span>
+                    <button type="button" className="btn btn-sm" disabled={deleting} onClick={deletePage} aria-label={`Confirm delete page ${page.title}`}>
+                      {deleting ? "Deleting…" : "Delete"}
+                    </button>
+                    <button type="button" className="btn btn-sm btn-ghost" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+                      Cancel
+                    </button>
+                  </> : <button
     type="button"
     className="btn btn-sm btn-ghost"
     disabled={!canEdit}
     aria-label={`Delete page ${page.title}`}
-    onClick={deletePage}
+    onClick={() => setConfirmDelete(true)}
   >
                     <Trash2 size={14} />
-                  </button>
+                  </button>}
                 </div>
-                <div className="mt-4 space-y-3 text-[15px] leading-relaxed whitespace-pre-wrap">
+                <div className="mt-4 space-y-3 text-[15px] leading-relaxed whitespace-pre-wrap break-words">
                   {page.body}
                 </div>
               </>}
@@ -2796,10 +2819,10 @@ function Palette({ state, issues, close, go, openIssue, onCreate }) {
     type="button"
     aria-label="Close search"
     className="absolute inset-0 w-full h-full"
-    style={{ background: "rgba(16,18,24,.35)" }}
+    style={{ background: "rgba(16,18,24,.5)", backdropFilter: "blur(3px)" }}
     onClick={close}
   />
-      <div className="relative mx-auto max-w-xl glass overflow-hidden" style={{ borderRadius: 16 }}>
+      <div className="relative mx-auto max-w-xl overflow-hidden" style={{ borderRadius: 16, background: "var(--surface-solid)", border: "1px solid var(--border)", boxShadow: "0 24px 64px -16px rgba(16,18,24,.35)" }}>
         <input
     aria-label="Search issues, pages and commands"
     autoFocus
