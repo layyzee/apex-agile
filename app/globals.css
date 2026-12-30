@@ -24,7 +24,7 @@
   --text: #171a21;
   --dim: #68707e;
   --border: rgba(23,26,33,.09);
-  --accent: #4f46e5;
+  --accent: #0f766e;
   --on-accent: #ffffff;
   --warn: #b45309;
   --danger: #b42318;
@@ -46,8 +46,8 @@
     --text: #eceef4;
     --dim: #9aa1b1;
     --border: rgba(236,238,244,.10);
-    --accent: #8b85f5;
-    --on-accent: #14131f;
+    --accent: #5eead4;
+    --on-accent: #04211d;
     --warn: #f0b269;
     --danger: #ff8a7a;
     --ok: #5fd3a5;
@@ -58,10 +58,7 @@ body {
   font-family: var(--font-sans);
   margin: 0;
   min-height: 100dvh;
-  background:
-    radial-gradient(900px 500px at 85% -10%, rgba(99,102,241,.14), transparent 60%),
-    radial-gradient(700px 420px at -10% 110%, rgba(20,184,166,.10), transparent 60%),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
 }
 
@@ -85,7 +82,7 @@ input, select, textarea {
   color: var(--text);
   outline: none;
 }
-input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,.18); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(15,118,110,.18); }
 input:disabled, select:disabled, textarea:disabled { opacity: .55; }
 
 .btn {
@@ -94,7 +91,7 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; }
   border: 1px solid var(--border); background: var(--surface-solid); color: var(--text);
   cursor: pointer; white-space: nowrap; min-height: 36px;
 }
-.btn:hover { border-color: rgba(99,102,241,.45); }
+.btn:hover { border-color: rgba(15,118,110,.45); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn-primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--dim); }
@@ -110,9 +107,9 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; }
 .navitem.active { color: var(--text); background: var(--surface-solid); box-shadow: 0 1px 3px rgba(23,26,33,.08); font-weight: 600; }
 
 .card-issue { transition: border-color .15s, transform .15s; cursor: pointer; }
-.card-issue:hover { border-color: rgba(99,102,241,.4); }
+.card-issue:hover { border-color: rgba(15,118,110,.4); }
 .card-issue.dragging { opacity: .45; }
-.col-over { outline: 2px dashed rgba(99,102,241,.5); outline-offset: -6px; }
+.col-over { outline: 2px dashed rgba(15,118,110,.5); outline-offset: -6px; }
 
 kbd {
   font-family: var(--font-mono); font-size: 11px; padding: 1px 6px;
