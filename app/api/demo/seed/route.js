@@ -320,7 +320,7 @@ async function counts(ws) {
 async function seed(user,ws) {
   await ensurePagesTable(); await ensureSuiteTable();
   let issueTotal=0;
-  for (const [pi,p] of PROJECTS.entries()) {
+  await Promise.all(PROJECTS.map(async (p,pi) => {
     const projectId=crypto.randomUUID();
     await sql`insert into projects (id,workspace_id,key,name,lead_user_id) values (${projectId},${ws.id},${p.key},${p.name},${user.id})`;
     const epicIds=[];
@@ -375,7 +375,7 @@ async function seed(user,ws) {
       ["automation_log",{ruleName:`${p.key} done work is logged`,event:"issue_transitioned",issueKey:`${p.key}-113`,result:"comment noted: Completed — check release notes",at:new Date(Date.now()-86400000*(pi+1)).toISOString(),projectKey:p.key,projectName:p.name}],
     ];
     for (const [kind,data] of suite) await sql`insert into workspace_suite_items (id,workspace_id,kind,data,created_by) values (${crypto.randomUUID()},${ws.id},${kind},${JSON.stringify(data)}::jsonb,${user.id})`;
-  }
+  }));
   await sql`insert into audit_log (workspace_id,actor_user_id,action,entity,entity_id) values (${ws.id},${user.id},${SEED_MARKER},'workspace',${ws.id})`;
   return counts(ws);
 }
