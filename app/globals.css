@@ -243,7 +243,12 @@ button.plan-card:hover{border-color:color-mix(in srgb,var(--accent) 45%,transpar
 }
 
 /* Interactive audit: premium violet pill polish, mobile + dark fixes */
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;scroll-padding-top:96px}
+.notices-panel{position:relative;z-index:55;scroll-margin-top:96px}
+main{scroll-margin-top:96px}
+html[data-theme="dark"] .apex-create .shortcut-hint{background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.45);opacity:1}
+.apex-create .shortcut-hint{background:rgba(255,255,255,.18);color:inherit}
+@media(max-width:900px){html{scroll-padding-top:150px}.notices-panel,main{scroll-margin-top:150px}}
 body{overflow-x:clip}
 ::selection{background:color-mix(in srgb,var(--accent) 28%,transparent)}
 input[type="checkbox"]{accent-color:var(--accent)}

@@ -1,6 +1,6 @@
 // Public docs / help page. Self-contained: inline styles + CSS vars from
 // globals.css only. Copy describes what the app does today and labels
-// roadmap items (e.g. self-serve export) as roadmap, not features.
+// roadmap items labelled as roadmap, not features.
 
 export const metadata = {
   title: "Docs & help — Apex Agile",
@@ -286,22 +286,22 @@ export default function DocsPage() {
             <h3>Import from Jira (CSV)</h3>
             <ol>
               <li>In Jira, export the project or filter to CSV.</li>
-              <li>In Apex, open the import option and choose the file or paste the CSV. Columns read include Summary, Issue Type, Priority, Story Points and Status.</li>
+              <li>In Apex, an owner/admin opens <strong>Admin → Import from Jira (CSV)</strong> (or ⌘K → “Import from Jira CSV”), previews the mapping, then imports. Viewer/guest roles cannot import; the server refuses write attempts from read-only roles.</li>
               <li>Check the imported count Apex reports, then review the issues in the backlog before pulling them into a sprint.</li>
             </ol>
             <p>
               Keep your original Jira CSV. It is your pre-migration snapshot and the fastest way
               to re-import if a mapping looks wrong.
             </p>
-            <h3>Export &amp; backups — honest state</h3>
+            <h3>Export &amp; backups</h3>
             <p>
-              Signed-in workspace data is stored server-side (Neon Postgres) rather than only in
-              your browser, and the signed-out demo is browser-local by design. However,{" "}
-              <strong>one-click self-serve export of a full workspace is on the roadmap, not live
-              today</strong> — we will not pretend a button exists when it does not.
+              Self-serve export is live: open <strong>Settings → Data</strong> (or ⌘K → “Export workspace”)
+              for JSON (workspace, projects, sprints, issues, pages, members and suite data) or CSV (issues).
+              Export needs a write role; viewer/client-guest roles are read-only and the server refuses their export.
+              Every server export is recorded in the audit log (Settings → Audit log, filterable by action).
             </p>
             <ul>
-              <li>To get a copy of your workspace data today, your workspace owner/admin can email <a href="mailto:balajinia@gmail.com">balajinia@gmail.com</a> from the account email and ask for an export. We will confirm what can be provided and in what format before sending anything.</li>
+              <li>Exports are capped for safety and labelled if truncated; keep the downloaded file somewhere you control.</li>
               <li>Before any big change (bulk import, restructuring projects, removing members), keep your source files — Jira CSVs, sprint plans, retro Pages copied somewhere you control.</li>
               <li>Do not use the public demo account for real client work: it is shared, seeded and resettable.</li>
               <li>Apex runs on free tiers with no paid backup SLA today. If your client contract requires guaranteed backup/retention terms, tell us before you rely on Apex for that work — see <a href="/status">status</a> and the <a href="/terms">terms draft</a>.</li>
@@ -337,7 +337,7 @@ export default function DocsPage() {
               <li><strong>Your workspace admin first</strong> for access, roles and invites — they can fix most “I can’t see/edit” issues in Admin.</li>
               <li>
                 <strong>Email</strong> <a href="mailto:balajinia@gmail.com">balajinia@gmail.com</a>{" "}
-                for product help, export requests, billing questions (planned plans) and privacy
+                for product help, billing questions (planned plans) and privacy
                 requests. Include your workspace name, the email you signed up with, and what you
                 expected vs what happened.
               </li>

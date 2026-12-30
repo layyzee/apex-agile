@@ -24,8 +24,8 @@ A sprint workspace for Scrum teams, built by a Scrum Master. Board, backlog, spr
 
 ## Public pages
 
-- [`/pricing`](https://apex-agile.vercel.app/pricing) — Free today; planned India-first packaging for IT-services teams, agencies and startups (Starter ₹299 / Growth ₹599 / Business ₹999 per user/month, annual estimate, + GST; client viewer guests free). **No checkout exists:** Razorpay/Stripe are planned, not connected, no card is collected and plan limits are not enforced yet.
-- [`/docs`](https://apex-agile.vercel.app/docs) — getting started, roles, backlog/sprints, reports, service, incidents, automation, Jira CSV import, export/backup guidance (self-serve export is roadmap; request via email today) and support.
+- [`/pricing`](https://apex-agile.vercel.app/pricing) — Free today; planned India-first packaging for IT-services teams, agencies and startups (Starter ₹299 / Growth ₹599 / Business ₹999 per user/month, annual estimate, + GST; client viewer guests free). **No checkout exists:** Razorpay/Stripe are planned, not connected, no card is collected and plan limits are soft warnings, never hard blocks.
+- [`/docs`](https://apex-agile.vercel.app/docs) — getting started, roles, backlog/sprints, reports, service, incidents, automation, Jira CSV import, self-serve JSON/CSV export (write roles), audit log and backup guidance and support.
 - [`/status`](https://apex-agile.vercel.app/status) — live browser probe of `/api/health` showing the raw result; no third-party uptime monitor or SLA yet.
 - [`/privacy`](https://apex-agile.vercel.app/privacy) · [`/terms`](https://apex-agile.vercel.app/terms) — plain-language **drafts, labelled not legal advice**, pending legal review before any paid launch.
 

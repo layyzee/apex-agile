@@ -108,6 +108,7 @@ export default function App() {
   }
   return <Shell state={state} setState={setState} bootNotice={bootNotice} />;
 }
+function formatWhen(at, fallback="") { if(!at) return fallback; const t=new Date(at).getTime(); if(!Number.isFinite(t)) return fallback; const s=Math.max(0,Math.floor((Date.now()-t)/1000)); if(s<60)return "just now"; if(s<3600)return `${Math.floor(s/60)}m ago`; if(s<86400)return `${Math.floor(s/3600)}h ago`; if(s<604800)return `${Math.floor(s/86400)}d ago`; return new Date(t).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"}); }
 function Shell({ state, setState, bootNotice }) {
   const [view, setView] = useState("board");
   const [peekId, setPeekId] = useState(null);
@@ -187,7 +188,7 @@ function Shell({ state, setState, bootNotice }) {
   const log = (s, text) => ({
     ...s,
     activity: [text, ...s.activity].slice(0, 30),
-    notices: [{ id: uid(), text, when: "just now", read: false }, ...s.notices].slice(0, 30)
+    notices: [{ id: uid(), text, when: "just now", at: new Date().toISOString(), read: false }, ...s.notices].slice(0, 30)
   });
   // Optimistic issue patch. In synced mode the server-owned fields are
   // PATCHed (debounced/coalesced for typing); on failure the issue rolls
@@ -452,6 +453,7 @@ function Shell({ state, setState, bootNotice }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [state.user, canEdit, paletteOpen, shortcutsOpen, createOpen, peekId, standupOpen, userMenuOpen, noticesOpen]);
+  useEffect(() => { setNoticesOpen(false); setUserMenuOpen(false); window.scrollTo({top:0,behavior:"instant"}); }, [view]);
   useEffect(() => {
     if (state.loadWarning) setToast(state.loadWarning);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -593,7 +595,7 @@ function Shell({ state, setState, bootNotice }) {
           </div>
         </header>
 
-        {noticesOpen && <section className="glass p-4 mb-3" aria-label="Notifications panel">
+        {noticesOpen && <section className="glass p-4 mb-3 notices-panel" aria-label="Notifications panel">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">Notifications</h2>
               <span className="flex gap-2">
@@ -613,7 +615,7 @@ function Shell({ state, setState, bootNotice }) {
                   <span aria-hidden="true" className="mt-1.5 w-2 h-2 rounded-full shrink-0"
                     style={{ background: n.read ? "transparent" : "var(--accent)" }} />
                   <span className="flex-1" style={n.read ? { color: "var(--dim)" } : undefined}>{n.text}</span>
-                  <span className="mono text-xs" style={{ color: "var(--dim)" }}>{n.when}</span>
+                  <span className="mono text-xs" style={{ color: "var(--dim)" }} title={n.at ? new Date(n.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST" : undefined}>{formatWhen(n.at,n.when)}</span>
                   </button>
                 </li>)}
               {state.notices.length === 0 && <li className="py-2 text-sm" style={{ color: "var(--dim)" }}>Nothing yet.</li>}
@@ -650,7 +652,7 @@ function Shell({ state, setState, bootNotice }) {
               <p className="mono">{selectedProject ? `${selectedProject.key} · ${selectedProject.name}` : `${projects.length} projects · portfolio`} · {activeSprint ? activeSprint.name : "no active sprint"}</p>
               <p className="mt-2 flex items-center gap-1.5 flex-wrap"><span>Press</span><kbd>?</kbd><span>for shortcuts.</span></p>
               <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
-                <a href="/docs" style={{ color: "var(--accent)" }}>Docs</a>
+                {isAdmin && <button type="button" onClick={()=>{setView("admin");setTimeout(()=>document.getElementById("apex-import")?.scrollIntoView({behavior:"smooth"}),80);}} style={{color:"var(--accent)"}}>Import CSV</button>}<a href="/docs" style={{ color: "var(--accent)" }}>Docs</a>
                 <a href="/pricing" style={{ color: "var(--accent)" }}>Pricing</a>
                 <a href="/privacy" style={{ color: "var(--accent)" }}>Privacy</a>
                 <a href="/terms" style={{ color: "var(--accent)" }}>Terms</a>
@@ -777,8 +779,10 @@ function Shell({ state, setState, bootNotice }) {
     issues={wsIssues}
     close={() => setPaletteOpen(false)}
     go={(v) => {
-      setView(v);
       setPaletteOpen(false);
+      if (v.startsWith("/")) { window.location.href=v; return; }
+      if (v.includes("#")) { const [viewName,anchor]=v.split("#"); setView(viewName); setTimeout(()=>document.getElementById(anchor)?.scrollIntoView({behavior:"smooth",block:"start"}),80); return; }
+      setView(v);
     }}
     openIssue={(id) => {
       setPaletteOpen(false);
@@ -2425,10 +2429,10 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
   const srDone = srIssues.filter((i) => i.status === "done");
 
   // Velocity
-  const velocityRows = [...scopeSprints].sort((a, b) => sprintDate(a) - sprintDate(b) || sprintNum(a) - sprintNum(b)).map((sp) => {
+  const velocityRows = [...scopeSprints].filter((sp)=>sp.state!=="planned").sort((a, b) => sprintDate(a) - sprintDate(b) || sprintNum(a) - sprintNum(b)).map((sp) => {
     const list = scopeIssues.filter((i) => i.sprintId === sp.id);
     return { name: `${sp.projectKey ? `${sp.projectKey} ` : ""}${sp.name.replace("Sprint ", "S")}`,
-      committed: sumPts(list), done: sumPts(list.filter((i) => i.status === "done")),
+      committed: sumPts(list), done: sumPts(list.filter((i) => i.status === "done")), state: sp.state,
       avg: vel.avg, id: sp.id };
   });
   const portfolioVelocity = projects.map((proj) => {
@@ -2664,7 +2668,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
           <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>
             {scope === "all"
               ? "Average points done per sprint (last 3 completed) for each project. Select a project above for sprint-by-sprint detail."
-              : `Points committed vs done per sprint${vel.avg !== null ? `; dashed line is capacity ≈${vel.avg} pts` : ""}. Click a bar for that sprint's issues.`}
+              : `Points committed vs done for completed and active sprints only — planned/future sprints are excluded${vel.avg !== null ? `; dashed line is capacity ≈${vel.avg} pts` : ""}. Click a bar for that sprint's issues.`}
           </p>
           {scope === "all"
             ? chartBox(<Chart kind="bar" data={portfolioVelocity} xKey="name" xLabel="Project" yLabel="Avg pts / sprint" series={[
@@ -3242,7 +3246,7 @@ function Admin({ state, update, setToast, log, adminApi, go }) {
           <a className="btn btn-sm" href="/pricing">Pricing</a><a className="btn btn-sm" href="/docs">Docs</a>
         </div>
       </section>
-      <section className="glass p-4 mt-3" aria-label="Jira CSV import">
+      <section id="apex-import" className="glass p-4 mt-3" aria-label="Jira CSV import" style={{scrollMarginTop:110}}>
         <h2 className="font-semibold">Import from Jira (CSV)</h2>
         <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
           {synced
@@ -3444,7 +3448,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
   const [source, setSource] = useState(state.settings ? "server" : loadLocalSettings(state.workspaceId) ? "local" : "");
   const [saving, setSaving] = useState(false);
   const [audit, setAudit] = useState(null);
-  const [auditNote, setAuditNote] = useState("");
+  const [auditNote, setAuditNote] = useState(""); const [auditLoading,setAuditLoading]=useState(false); const [auditFilter,setAuditFilter]=useState("all"); const [auditQuery,setAuditQuery]=useState("");
   const [confirmName, setConfirmName] = useState("");
   const [exporting, setExporting] = useState("");
   const [serverUsage, setServerUsage] = useState(null);
@@ -3498,13 +3502,14 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
   };
   const loadAudit = async () => {
     if (!synced) { setAudit(null); setAuditNote("Demo workspace: showing this browser's activity, not a server audit log."); return; }
+    setAuditLoading(true);
     try {
       const rows = await auditLogRemote(state.workspaceId);
       setAudit(rows); setAuditNote(rows.length ? "" : "Server audit log is empty for this workspace.");
     } catch {
       setAudit(null);
       setAuditNote("Audit endpoint unavailable — showing local activity from this browser instead.");
-    }
+    } finally { setAuditLoading(false); }
   };
   useEffect(() => { loadAudit(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [state.workspaceId]);
   useEffect(() => {
@@ -3583,7 +3588,11 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
   };
   const gstinOk = !gst.gstin || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(gst.gstin).trim().toUpperCase());
   const urlOk = (v) => !v || /^https?:\/\/\S+$/.test(String(v).trim());
-  const auditRows = audit ?? (state.activity || []).map((text, idx) => ({ id: idx, action: text }));
+  const auditRowsAll = audit ?? (state.activity || []).map((text, idx) => ({ id: idx, action: text }));
+  const auditActions=[...new Set(auditRowsAll.map(r=>r.action).filter(Boolean))].sort();
+  const memberName=(id)=>{ if(!id)return ""; const m=state.members.find(x=>x.id===id); if(m)return m.name; if(state.user?.id===id)return state.user.name||"You"; return `member ${String(id).slice(0,8)}`; };
+  const detailText=(d)=>{ if(!d||typeof d!=="object")return ""; return Object.entries(d).filter(([k])=>!["email"].includes(k)).map(([k,v])=>`${k.replaceAll("_"," ")}: ${Array.isArray(v)?v.join(", "):typeof v==="object"?JSON.stringify(v):v}`).join(" · "); };
+  const auditRows=auditRowsAll.filter(r=>(auditFilter==="all"||r.action===auditFilter)&&(!auditQuery||JSON.stringify(r).toLowerCase().includes(auditQuery.toLowerCase())));
   return <div className="mt-3 space-y-3">
     <div className="grid lg:grid-cols-2 gap-3 items-start">
       <OnboardingChecklist state={{ ...state, settings: form }} go={go} isAdmin={isAdmin} />
@@ -3598,7 +3607,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
         {source && <span className="pill">{source === "server" ? "Settings on server" : "Settings local to this browser"}</span>}
       </div>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
-        Prices are estimates in INR per workspace per month, before GST. Choosing a plan here only records your
+        Prices are estimates in INR per paid user per month, billed annually, before GST. Viewer/client guests are free and excluded from the seat count. Choosing a plan here only records your
         preference — Razorpay and Stripe are <strong>not connected</strong>, so nothing is charged and no card is collected.
         Client guests and viewers are free on every plan and never use a seat.
       </p>
@@ -3607,13 +3616,13 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
           className={`plan-card ${plan.id === p.id ? "active" : ""}`} aria-pressed={plan.id === p.id}
           onClick={() => { const next = { ...form, plan: p.id }; setForm(next); save(next); }}>
           <span className="flex items-center gap-2"><strong>{p.name}</strong>{plan.id === p.id && <span className="pill">selected</span>}</span>
-          <span className="plan-price">{p.price === 0 ? "₹0" : `${inr(p.price)} / mo`}</span>
+          <span className="plan-price">{p.price === 0 ? "₹0" : `${inr(p.price)} / user / mo`}</span>
           <span className="text-xs" style={{ color: "var(--dim)" }}>{p.blurb}</span>
           <span className="text-xs mono" style={{ color: "var(--dim)" }}>{p.limits.seats} seats · {p.limits.projects} projects · {p.limits.issues.toLocaleString("en-IN")} issues</span>
         </button>)}
       </div>
       <p className="text-sm mt-3">
-        Estimate for {plan.name}: <strong>{inr(plan.price)}</strong> + GST 18% ({inr(Math.round(plan.price * 0.18))}) = <strong>{inr(Math.round(plan.price * 1.18))}/month</strong>.
+        Estimate for {plan.name}: {inr(plan.price)} × {usage[0][1]} paid {usage[0][1]===1?"seat":"seats"} = <strong>{inr(plan.price*usage[0][1])}</strong> + GST 18% ({inr(Math.round(plan.price*usage[0][1]*0.18))}) = <strong>{inr(Math.round(plan.price*usage[0][1]*1.18))}/month</strong>.
         <span style={{ color: "var(--dim)" }}> Estimate only — no invoice is generated.</span>
       </p>
       <h3 className="font-semibold mt-5">Usage vs soft limits</h3>
@@ -3684,7 +3693,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
     </section>
 
     <div className="grid lg:grid-cols-2 gap-3 items-start">
-      <section className="glass p-4" aria-label="Export and delete workspace">
+      <section id="apex-data" className="glass p-4" aria-label="Export and delete workspace" style={{scrollMarginTop:110}}>
         <h2 className="font-semibold">Data</h2>
         <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
           Export this workspace ({wsIssues.length} issues).{["viewer","guest"].includes(state.realRole || state.role) ? " Viewer/guest export is disabled (read-only)." : ""} {synced ? "Tries the server export first; if unavailable, a clearly labelled local snapshot downloads instead." : "Demo export uses this browser's data."}
@@ -3709,15 +3718,17 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-semibold">Audit log</h2>
           <span className="pill">{audit ? "server" : "local activity"}</span>
-          <button type="button" className="btn btn-sm ml-auto" onClick={loadAudit}>Refresh</button>
+          <button type="button" className="btn btn-sm ml-auto" disabled={auditLoading} onClick={loadAudit}>{auditLoading?"Loading…":"Refresh"}</button>
         </div>
         {auditNote && <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>{auditNote}</p>}
+        <div className="flex flex-wrap gap-2 mt-3"><select aria-label="Filter audit by action" value={auditFilter} onChange={e=>setAuditFilter(e.target.value)}><option value="all">All actions</option>{auditActions.map(a=><option key={a} value={a}>{a.replaceAll("_"," ")}</option>)}</select><input aria-label="Search audit log" placeholder="Search actor, issue, detail…" value={auditQuery} onChange={e=>setAuditQuery(e.target.value)} className="flex-1 min-w-40" /></div>
+        {auditLoading && <p className="text-sm mt-2" role="status" style={{color:"var(--dim)"}}>Loading audit log…</p>}
         <ul className="mt-2 space-y-1.5 max-h-72 overflow-y-auto">
           {auditRows.slice(0, 50).map((r, idx) => <li key={r.id ?? idx} className="text-sm flex flex-wrap gap-x-2">
-            <span className="mono text-xs" style={{ color: "var(--dim)" }}>{r.created_at ? new Date(r.created_at).toLocaleString("en-IN") : r.at || ""}</span>
-            <span className="flex-1 min-w-40">{r.action || r.event || r.text || "event"}{r.entity ? ` · ${r.entity}` : ""}{r.actor || r.actor_user_id ? ` · ${r.actor || String(r.actor_user_id).slice(0, 8)}` : ""}</span>
+            <span className="mono text-xs" style={{ color: "var(--dim)" }} title={r.created_at?new Date(r.created_at).toISOString():undefined}>{r.created_at ? new Date(r.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})+" IST" : r.at || ""}</span>
+            <span className="flex-1 min-w-40">{String(r.action || r.event || r.text || "event").replaceAll("_"," ")}{r.entity ? ` · ${r.entity}` : ""}{r.detail?.key ? ` ${r.detail.key}` : ""}{r.actor || r.actor_user_id ? ` · by ${r.actor || memberName(r.actor_user_id)}` : ""}{detailText(r.detail) ? <span className="block text-xs" style={{color:"var(--dim)"}}>{detailText(r.detail)}</span> : null}</span>
           </li>)}
-          {auditRows.length === 0 && <li className="text-sm" style={{ color: "var(--dim)" }}>Nothing recorded yet.</li>}
+          {auditRows.length === 0 && !auditLoading && <li className="text-sm" style={{ color: "var(--dim)" }}>{auditRowsAll.length?"No audit entries match this filter.":"Nothing recorded yet."}</li>}
         </ul>
       </section>
     </div>
@@ -4473,8 +4484,11 @@ function Palette({ state, issues, close, go, openIssue, onCreate, canEdit = true
     { label: "Go to Automation", view: "automation" },
     { label: "Go to Workflows", view: "workflows" },
     { label: "Go to Issue types", view: "types" },
-    ...(isAdmin ? [{ label: "Go to Admin", view: "admin" }] : []),
-    { label: "Go to Settings", view: "settings" }
+    ...(isAdmin ? [{ label: "Go to Admin", view: "admin" }, { label: "Import from Jira CSV", view: "admin#apex-import" }] : []),
+    { label: "Export workspace JSON or CSV", view: "settings#apex-data" },
+    { label: "Go to Settings & billing", view: "settings" },
+    { label: "View Pricing", view: "/pricing" },
+    { label: "Open Docs", view: "/docs" }
   ];
   useEffect(() => { setCursor(0); }, [serverRows.length]);
   const localKeys = new Set(issues.map((i) => i.key));

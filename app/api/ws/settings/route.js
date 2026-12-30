@@ -55,15 +55,19 @@ async function update(req) {
     if (!PLAN_IDS.includes(planId))
       return Response.json({ error: "invalid_plan", detail: `plan must be one of ${PLAN_IDS.join(", ")}` }, { status: 400 });
     await ensureP2Tables();
+    const before = await sql`select plan from workspaces where id = ${workspaceId} limit 1`;
     await sql`update workspaces set plan = ${planId} where id = ${workspaceId}`;
     updated.plan = planId;
-    await writeAudit(workspaceId, user.id, "plan_changed", "workspace", workspaceId, { plan: planId, billing: "not_connected" });
+    if ((before[0]?.plan || "free") !== planId)
+      await writeAudit(workspaceId, user.id, "plan_changed", "workspace", workspaceId, { from: before[0]?.plan || "free", plan: planId, billing: "not_connected" });
   }
   if ("billing_profile" in body) {
     const { errors, value } = sanitizeBillingProfile(body.billing_profile || {});
     if (errors.length) return Response.json({ error: "invalid_billing_profile", errors }, { status: 400 });
+    const prevBilling = (await getSettings(workspaceId)).billing_profile || {};
     updated.billing_profile = (await setSetting(workspaceId, "billing_profile", value, user.id)).value;
-    await writeAudit(workspaceId, user.id, "billing_profile_updated", "workspace", workspaceId, { gstin_set: Boolean(value.gstin) });
+    if (JSON.stringify(prevBilling) !== JSON.stringify(value))
+      await writeAudit(workspaceId, user.id, "billing_profile_updated", "workspace", workspaceId, { gstin_set: Boolean(value.gstin), fields: Object.keys(value).filter(k=>JSON.stringify(prevBilling[k]??"")!==JSON.stringify(value[k]??"")) });
   }
   if ("integrations" in body) {
     const { errors, value, note } = sanitizeIntegrations(body.integrations || {});
@@ -73,7 +77,8 @@ async function update(req) {
     const merged = { ...current, ...value };
     updated.integrations = (await setSetting(workspaceId, "integrations", merged, user.id)).value;
     updated.integrations_note = note;
-    await writeAudit(workspaceId, user.id, "integrations_updated", "workspace", workspaceId, { sections: Object.keys(value) });
+    if (JSON.stringify(current) !== JSON.stringify(merged))
+      await writeAudit(workspaceId, user.id, "integrations_updated", "workspace", workspaceId, { sections: Object.keys(value).filter(k=>JSON.stringify(current[k]||{})!==JSON.stringify(merged[k]||{})) });
   }
   if ("onboarding" in body) {
     const { value } = sanitizeOnboarding(body.onboarding || {});
