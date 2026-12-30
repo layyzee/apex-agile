@@ -2,15 +2,22 @@
 //
 // Two honest modes:
 //  - demo:   seed data, persisted to localStorage in this browser only.
-//  - synced: signed in; issues/pages/members come from the /api/ws/* routes
-//            (Neon Postgres). Sprint assignment, ordering, assignee labels,
-//            comments, WIP limits, notices and activity have no server
-//            table yet, so they live in a local overlay keyed by workspace
-//            id. Everything the server owns is read/written through the API
-//            and rolled back in the UI if a write fails.
+//  - synced: signed in; one GET /api/bootstrap returns the user, their
+//            workspaces/projects and a bounded summary of the chosen
+//            workspace (issues without description bodies, sprints,
+//            pages, members, invites, suite items, transition history).
+//            Bootstrap never seeds: it flags demoNeedsSeed /
+//            needsStarterSeed / needsWorkspace and this layer performs
+//            that single write once, then re-bootstraps.
+//
+// Sprint assignment is server-authoritative: an issue with sprint_id null
+// is in the backlog, full stop — it is never coerced into the active
+// sprint. The local overlay (v2) only carries what the server has no
+// table for: ordering, assignee labels, comments, WIP limits, notices
+// and activity. Overlay v1 sprintId entries and ghost "sp-" sprints are
+// pruned on migration.
 
 import { seedState } from "./data";
-import { isDemoEmail } from "../../lib/auth/shared";
 
 export const SERVER_ROLES = ["owner", "admin", "scrum_master", "developer", "qa", "viewer"];
 export const DEMO_KEY = "apex-demo-v1";
@@ -57,14 +64,49 @@ export function clearSavedDemo() {
   try { localStorage.removeItem(DEMO_KEY); } catch { /* ignore */ }
 }
 
-/* ---------------- synced overlay ---------------- */
+/* ---------------- synced overlay v2 ----------------
+   v1 stored per-issue sprintId and whole sprint objects, including ghost
+   "sp-" fallback sprints; a stale overlay could drag backlog issues into
+   a sprint the server never assigned. v2 drops sprint assignment from
+   the overlay entirely (server wins) and prunes ghost sprints. */
+
+const isGhostSprintId = (id) => String(id || "").startsWith("sp-");
+
+function migrateOverlay(parsed) {
+  if (!parsed || typeof parsed !== "object") return { version: 2, sprints: [], issues: {} };
+  const issues = {};
+  for (const [id, ov] of Object.entries(parsed.issues || {})) {
+    if (!ov || typeof ov !== "object") continue;
+    const { sprintId, ...rest } = ov; // server-authoritative now
+    issues[id] = rest;
+  }
+  return {
+    version: 2,
+    // Sprints are not stored in the overlay at all: server rows are the
+    // only sprint truth. v1 snapshots (including ghost "sp-" fallbacks
+    // and pre-reseed server sprints) are pruned here.
+    sprints: [],
+    wip: parsed.wip,
+    notices: parsed.notices,
+    activity: parsed.activity,
+    issues,
+  };
+}
 
 function loadOverlay(wsId) {
   try {
     const parsed = JSON.parse(localStorage.getItem(overlayKey(wsId)) || "null");
-    if (parsed && typeof parsed === "object") return parsed;
+    if (parsed && typeof parsed === "object") {
+      const migrated = migrateOverlay(parsed);
+      if (parsed.version !== 2) {
+        // Persist the migration so ghost sprints / stale sprintIds are
+        // gone for good, not just ignored this load.
+        try { localStorage.setItem(overlayKey(wsId), JSON.stringify(migrated)); } catch { /* ignore */ }
+      }
+      return migrated;
+    }
   } catch { /* ignore */ }
-  return {};
+  return { version: 2, sprints: [], issues: {} };
 }
 
 export function persistState(state) {
@@ -75,12 +117,13 @@ export function persistState(state) {
     }
     if (state.mode !== "synced") return;
     const overlay = {
-      sprints: state.sprints.filter((s) => s.workspaceId === state.workspaceId),
+      version: 2,
+      sprints: [], // server-authoritative; never snapshotted locally
       wip: state.wip,
       notices: state.notices,
       activity: state.activity,
       issues: Object.fromEntries(state.issues.map((i) => [i.id, {
-        sprintId: i.sprintId, order: i.order, assignee: i.assignee, comments: i.comments,
+        order: i.order, assignee: i.assignee, comments: i.comments,
       }])),
     };
     localStorage.setItem(overlayKey(state.workspaceId), JSON.stringify(overlay));
@@ -98,29 +141,42 @@ function dayIndex(ts) {
   return Math.max(0, Math.min(10, Math.floor((t - (Date.now() - 10 * DAY)) / DAY)));
 }
 
-function mapIssue(row, idx, total, overlayIssues, activeSprintId, userName, workspaceId) {
+function mapIssue(row, idx, total, overlayIssues, userName, workspaceId, doneAtById) {
   const ov = overlayIssues[row.id] || {};
   const status = STATUS_TO_UI[row.status] || row.status || "todo";
+  const doneAt = doneAtById?.get(row.id) || (status === "done" ? row.updated_at : null);
   return {
     id: row.id,
     key: row.key,
     title: row.title,
+    // Bootstrap is a summary and omits description bodies; desc stays ""
+    // until a detail fetch fills it. Rows that do carry one keep it.
     desc: row.description || "",
     status,
     priority: PRI_TO_UI[row.priority] || "medium",
     type: ["story", "task", "bug"].includes(row.type) ? row.type : "story",
     points: row.points ?? 0,
     blocked: !!row.blocked,
-    // The issues API has no assignee names; default to the signed-in user
-    // rather than inventing people. Local overlay may relabel.
-    assignee: ov.assignee || (row.labels||[]).find(x=>String(x).startsWith("assignee:"))?.slice(9) || userName,
-    projectId: row.project_id || null, projectKey: row.project_key || String(row.key||"").split("-")[0], projectName: row.project_name || "",
-    epic: row.epic || (row.labels||[])[2] || "", labels: row.labels || [], category: (row.labels||[])[0] || "", component: (row.labels||[])[1] || "",
-    sprintId: "sprintId" in ov ? ov.sprintId : (row.sprint_id || activeSprintId),
+    // The issues API has no assignee names; the seed encodes them as a
+    // label, otherwise default to the signed-in user rather than
+    // inventing people. Local overlay may relabel.
+    assignee: ov.assignee || (row.labels || []).find((x) => String(x).startsWith("assignee:"))?.slice(9) || userName,
+    projectId: row.project_id || null,
+    projectKey: row.project_key || String(row.key || "").split("-")[0],
+    projectName: row.project_name || "",
+    epic: row.epic || (row.labels || [])[2] || "",
+    labels: row.labels || [],
+    category: (row.labels || [])[0] || "",
+    component: (row.labels || [])[1] || "",
+    // Server-authoritative: null sprint_id means backlog. Never coerce
+    // into the active sprint, never let the overlay override it.
+    sprintId: row.sprint_id ?? null,
     workspaceId,
     order: ov.order ?? total - idx,
+    createdAt: row.created_at || null,
+    updatedAt: row.updated_at || null,
     createdDay: dayIndex(row.created_at),
-    completedDay: status === "done" ? dayIndex(row.updated_at) : null,
+    completedDay: status === "done" ? dayIndex(doneAt) : null,
     comments: ov.comments || [],
   };
 }
@@ -139,19 +195,76 @@ export function mapPage(row, workspaceId) {
     title: row.title,
     body: row.body || "",
     workspaceId,
-    linkedIssueIds: Array.isArray(row.linked_issue_ids) ? row.linked_issue_ids : [], projectKey: row.project_key || null,
+    linkedIssueIds: Array.isArray(row.linked_issue_ids) ? row.linked_issue_ids : [],
+    projectKey: row.project_key || null,
     updatedLabel: dateLabel(row.updated_at) || "just now",
     author: row.author || "—",
   };
 }
 
-/* ---------------- boot + workspace load ---------------- */
+/* ---------------- bootstrap: one call for boot + load ---------------- */
 
-// Returns { user, workspaces } when signed in, null when signed out.
+// Cached bootstrap promise per requested workspace ("" = server default).
+// bootSynced and the loadWorkspaceData that follows it share one request
+// when they target the same workspace. Any seed/create/invite write
+// invalidates the cache before re-bootstrapping.
+const bootCache = new Map(); // key -> { promise, at }
+let lastBoot = null; // most recent bootstrap payload, any key
+let lastBootAt = 0;
+let seedInFlight = null; // demo/starter seeding happens at most once
+const seedAttempted = new Set();
+const BOOT_CACHE_TTL_MS = 20000; // dedupes boot+load, never serves stale switches
+
+export function invalidateBootstrapCache() {
+  bootCache.clear();
+  lastBoot = null;
+  lastBootAt = 0;
+}
+
+export function fetchBootstrap(workspaceId = "") {
+  const key = workspaceId || "";
+  const hit = bootCache.get(key);
+  if (hit && Date.now() - hit.at < BOOT_CACHE_TTL_MS) return hit.promise;
+  const promise = fetchJson(
+    `/api/bootstrap${key ? `?workspace_id=${encodeURIComponent(key)}` : ""}`)
+    .then((data) => { lastBoot = data; lastBootAt = Date.now(); return data; })
+    .catch((e) => { bootCache.delete(key); throw e; });
+  bootCache.set(key, { promise, at: Date.now() });
+  return promise;
+}
+
+// Perform the one write bootstrap asked for (demo seed / starter seed /
+// first workspace), then return a fresh bootstrap. Guarded so concurrent
+// boot+load paths seed at most once.
+async function resolveBootstrapFlags(data, workspaceId = "") {
+  if (!data.demoNeedsSeed && !data.needsStarterSeed && !data.needsWorkspace) return data;
+  const attemptKey = `${data.demoNeedsSeed ? "demo" : data.needsWorkspace ? "workspace" : "starter"}:${data.workspace_id || data.user?.email || ""}`;
+  if (seedAttempted.has(attemptKey) && !seedInFlight) return data;
+  seedAttempted.add(attemptKey);
+  if (!seedInFlight) {
+    seedInFlight = (async () => {
+      if (data.demoNeedsSeed) {
+        await post("/api/demo/seed", {}).catch(() => null);
+      } else if (data.needsWorkspace) {
+        const name = `${data.user.name || data.user.email.split("@")[0]}'s workspace`;
+        await post("/api/workspace", { name }).catch(() => null);
+      } else if (data.needsStarterSeed && data.workspace_id) {
+        await post("/api/ws/seed", { workspace_id: data.workspace_id }).catch(() => null);
+      }
+    })().finally(() => { seedInFlight = null; });
+  }
+  await seedInFlight;
+  invalidateBootstrapCache();
+  // After a demo seed the server chooses the demo workspace itself.
+  return fetchBootstrap(data.demoNeedsSeed ? "" : workspaceId);
+}
+
+// Returns { user, workspaces, projects, workspaceId } when signed in
+// (chosen workspace first), null when signed out.
 export async function bootSynced() {
   let data;
   try {
-    data = await fetchJson("/api/workspace");
+    data = await fetchBootstrap();
   } catch (e) {
     if (e.status === 401) return null;
     throw e;
@@ -160,118 +273,119 @@ export async function bootSynced() {
   if (invite) {
     await post("/api/ws/invites/accept", { token: invite }).catch(() => null);
     window.history.replaceState(null, "", window.location.pathname);
-    data = await fetchJson("/api/workspace").catch(() => data);
+    invalidateBootstrapCache();
+    data = await fetchBootstrap().catch(() => data);
   }
-  if (isDemoEmail(data.user.email)) {
-    // Demo account always lands in its seeded demo workspace (admin of
-    // that workspace only), never in a generic empty one.
-    await post("/api/demo/seed", {}).catch(() => null);
-    data = await fetchJson("/api/workspace").catch(() => data);
-    const demoFirst = [...(data.workspaces || [])].sort((a, b) =>
-      String(b.slug || "").startsWith("apex-demo") - String(a.slug || "").startsWith("apex-demo"));
-    if (demoFirst.length) return { user: data.user, workspaces: demoFirst, projects: data.projects || [] };
-  }
-  if (!data.workspaces?.length) {
-    const name = `${data.user.name || data.user.email.split("@")[0]}'s workspace`;
-    await post("/api/workspace", { name });
-    data = await fetchJson("/api/workspace");
-  }
-  return { user: data.user, workspaces: data.workspaces, projects: data.projects || [] };
+  data = await resolveBootstrapFlags(data);
+  if (!data.workspaces?.length) return null;
+  // Chosen workspace (demo workspace for the demo account) first, so the
+  // caller's workspaces[0] is the workspace bootstrap already loaded and
+  // loadWorkspaceData reuses this payload instead of refetching.
+  const chosen = data.workspaces.find((w) => w.id === data.workspace_id);
+  const workspaces = chosen
+    ? [chosen, ...data.workspaces.filter((w) => w.id !== chosen.id)]
+    : data.workspaces;
+  return {
+    user: data.user,
+    workspaces,
+    projects: data.projects || [],
+    workspaceId: data.workspace_id,
+  };
 }
 
+// Module-level context for fire-and-forget transition logging on status
+// changes (patchIssueRemote only receives an issue id).
+let activeWorkspaceId = null;
+const knownStatus = new Map(); // issueId -> UI status
+
 export async function loadWorkspaceData(user, workspaces, wsId, allProjects = []) {
-  const ws = workspaces.find((w) => w.id === wsId) || workspaces[0];
+  let ws = workspaces.find((w) => w.id === wsId) || workspaces[0];
+
+  // Reuse the boot payload when it already describes this workspace and
+  // needs no seeding; otherwise one bootstrap call for this workspace.
+  let data = lastBoot && lastBoot.workspace_id === ws.id
+    && Date.now() - lastBootAt < BOOT_CACHE_TTL_MS
+    && !lastBoot.demoNeedsSeed && !lastBoot.needsStarterSeed
+    ? lastBoot
+    : await fetchBootstrap(ws.id);
+  data = await resolveBootstrapFlags(data, ws.id);
+  if (data.workspace && data.workspace.id !== ws.id) ws = data.workspace;
+  const bootWs = data.workspace || ws;
   const overlay = loadOverlay(ws.id);
+  activeWorkspaceId = ws.id;
 
-  // Starter issues for a fresh workspace (no-op when it already has issues;
-  // viewers get 403 and simply read what is there). Demo workspace is
-  // seeded by /api/demo/seed instead, with real multi-sprint history.
-  if (isDemoEmail(user.email)) {
-    await post("/api/demo/seed", {}).catch(() => null);
-  } else {
-    await post("/api/ws/seed", { workspace_id: ws.id }).catch(() => null);
-  }
-
-  // Server sprints (seeded history) merged with the local overlay: overlay
-  // state edits win for known ids, overlay-only sprints are kept, so
-  // Reports velocity reflects real completed sprints on any device.
-  let serverSprints = [];
-  try {
-    const res = await fetchJson(`/api/ws/sprints?workspace_id=${encodeURIComponent(ws.id)}`);
-    serverSprints = (res.sprints || []).map((sp) => ({
-      id: sp.id, name: sp.name, goal: sp.goal || "", workspaceId: ws.id, projectId: sp.project_id || null,
-      state: sp.state, startLabel: dateLabel(sp.starts_on), endLabel: dateLabel(sp.ends_on),
-    }));
-  } catch { /* older deployment without sprints route: overlay still works */ }
-  const overlayById = Object.fromEntries((overlay.sprints || []).map((sp) => [sp.id, sp]));
-  const merged = serverSprints.map((sp) => overlayById[sp.id] ? { ...sp, state: overlayById[sp.id].state, goal: overlayById[sp.id].goal ?? sp.goal } : sp);
-  const overlayOnly = (overlay.sprints || []).filter((sp) =>
-    !serverSprints.some((x) => x.id === sp.id) &&
-    !(String(sp.id).startsWith("sp-") && serverSprints.some((x) => x.name === sp.name)));
-  const sprints = merged.length || overlayOnly.length
-    ? [...merged, ...overlayOnly]
+  // Server sprints only. A ghost fallback is synthesised only when the
+  // workspace has no sprints at all (pre-starter-seed), and it is never
+  // persisted (overlay v2 stores no sprints).
+  const serverSprints = (data.sprints || []).map((sp) => ({
+    id: sp.id, name: sp.name, goal: sp.goal || "", workspaceId: ws.id,
+    projectId: sp.project_id || null, state: sp.state,
+    startsOn: sp.starts_on || null, endsOn: sp.ends_on || null,
+    startLabel: dateLabel(sp.starts_on), endLabel: dateLabel(sp.ends_on),
+  }));
+  const sprints = serverSprints.length
+    ? serverSprints
     : [{
         id: `sp-${ws.id}-1`, name: "Sprint 1", goal: "Current sprint",
         workspaceId: ws.id, state: "active", startLabel: "", endLabel: "",
       }];
-  const activeSprint = sprints.find((s) => s.state === "active");
 
-  const { issues: rows } = await fetchJson(`/api/ws/issues?workspace_id=${encodeURIComponent(ws.id)}`);
+  const rows = data.issues || [];
   const userName = user.name || user.email.split("@")[0];
+  const doneAtById = new Map(
+    (data.transitionSummary?.cycle || [])
+      .filter((c) => c.issue_id && c.done_at)
+      .map((c) => [c.issue_id, c.done_at]));
   const issues = rows.map((row, idx) =>
-    mapIssue(row, idx, rows.length, overlay.issues || {}, activeSprint?.id ?? null, userName, ws.id));
+    mapIssue(row, idx, rows.length, overlay.issues || {}, userName, ws.id, doneAtById));
+  knownStatus.clear();
+  for (const issue of issues) knownStatus.set(issue.id, issue.status);
 
-  let pages = [];
-  let loadWarning = "";
-  try {
-    const res = await fetchJson(`/api/ws/pages?workspace_id=${encodeURIComponent(ws.id)}`);
-    pages = (res.pages || []).map((p) => mapPage(p, ws.id));
-  } catch {
-    loadWarning = "Pages could not be loaded from the server.";
+  const pages = (data.pages || []).map((p) => mapPage(p, ws.id));
+  const loadWarning = data.meta?.truncated?.issues
+    ? "Showing the most recent issues only — this workspace has more than the summary limit."
+    : "";
+
+  let members = (data.members || []).map((m) => m.user_id === user.id
+    ? { id: m.user_id, name: userName, email: user.email, role: m.role, isSelf: true }
+    : {
+        id: m.user_id,
+        // The API returns user ids only; label honestly instead of
+        // inventing a name.
+        name: `Member ${String(m.user_id).slice(0, 8)}`,
+        email: String(m.user_id),
+        role: m.role,
+        isSelf: false,
+      });
+  if (!members.some((m) => m.isSelf)) {
+    members.unshift({ id: user.id, name: userName, email: user.email, role: bootWs.role, isSelf: true });
   }
+  const invites = (data.invites || []).map((inv) => ({
+    id: `${inv.email}-${inv.expires_at}`,
+    email: inv.email,
+    role: inv.role,
+    sentLabel: inv.expires_at ? `expires ${dateLabel(inv.expires_at)}` : "pending",
+  }));
 
-  let members = [{ id: user.id, name: userName, email: user.email, role: ws.role, isSelf: true }];
-  let invites = [];
-  try {
-    const res = await fetchJson(`/api/ws/invites?workspace_id=${encodeURIComponent(ws.id)}`);
-    members = (res.members || []).map((m) => m.user_id === user.id
-      ? { id: m.user_id, name: userName, email: user.email, role: m.role, isSelf: true }
-      : {
-          id: m.user_id,
-          // The API returns user ids only; label honestly instead of
-          // inventing a name.
-          name: `Member ${String(m.user_id).slice(0, 8)}`,
-          email: String(m.user_id),
-          role: m.role,
-          isSelf: false,
-        });
-    if (!members.some((m) => m.isSelf)) {
-      members.unshift({ id: user.id, name: userName, email: user.email, role: ws.role, isSelf: true });
-    }
-    invites = (res.invites || []).map((inv) => ({
-      id: `${inv.email}-${inv.expires_at}`,
-      email: inv.email,
-      role: inv.role,
-      sentLabel: inv.expires_at ? `expires ${dateLabel(inv.expires_at)}` : "pending",
-    }));
-  } catch { /* members list is best-effort; workspace still usable */ }
-
-  let suiteItems = [];
-  try {
-    const res = await fetchJson(`/api/ws/suite?workspace_id=${encodeURIComponent(ws.id)}`);
-    suiteItems = res.items || [];
-  } catch { /* suite optional on older deploy */ }
   const keyPrefix = issues[0]?.key?.split("-")[0]
-    || (ws.name.replace(/[^A-Za-z]/g, "").slice(0, 3) || "APX").toUpperCase();
+    || (bootWs.name.replace(/[^A-Za-z]/g, "").slice(0, 3) || "APX").toUpperCase();
   const maxKey = issues.reduce((a, i) => {
     const num = parseInt(String(i.key).split("-").pop(), 10);
     return Number.isFinite(num) ? Math.max(a, num) : a;
   }, 1000);
 
-  const projects = (allProjects.length ? allProjects.filter(p=>(p.workspace_id||p.workspaceId)===ws.id) : [...new Map(rows.map(r=>[r.project_id,{id:r.project_id,workspace_id:ws.id,key:r.project_key,name:r.project_name}])).values()])
-    .map(p=>({id:p.id,workspaceId:ws.id,key:p.key,name:p.name||p.key}));
+  const bootProjects = (data.projects || []).filter((p) => p.workspace_id === ws.id);
+  const projects = (bootProjects.length
+    ? bootProjects
+    : allProjects.filter((p) => (p.workspace_id || p.workspaceId) === ws.id))
+    .map((p) => ({ id: p.id, workspaceId: ws.id, key: p.key, name: p.name || p.key }));
   // Attach project key/name to sprints for labels.
-  sprints.forEach(sp=>{const p=projects.find(x=>x.id===sp.projectId); if(p){sp.projectKey=p.key; sp.projectName=p.name;}});
+  sprints.forEach((sp) => {
+    const p = projects.find((x) => x.id === sp.projectId);
+    if (p) { sp.projectKey = p.key; sp.projectName = p.name; }
+  });
+
+  const bootWorkspaces = data.workspaces?.length ? data.workspaces : workspaces;
   return {
     version: 1,
     mode: "synced",
@@ -279,10 +393,10 @@ export async function loadWorkspaceData(user, workspaces, wsId, allProjects = []
     demoEntered: false,
     todayIdx: 10,
     user: { id: user.id, name: userName, email: user.email },
-    role: mapRole(ws.role),
-    realRole: ws.role,
+    role: mapRole(bootWs.role),
+    realRole: bootWs.role,
     workspaceId: ws.id,
-    workspaces: workspaces.map((w) => ({
+    workspaces: bootWorkspaces.map((w) => ({
       id: w.id, name: w.name, role: w.role,
       keyPrefix: w.id === ws.id ? keyPrefix : (w.name.replace(/[^A-Za-z]/g, "").slice(0, 3) || "APX").toUpperCase(),
     })),
@@ -296,7 +410,17 @@ export async function loadWorkspaceData(user, workspaces, wsId, allProjects = []
     wip: overlay.wip || { todo: 8, inprogress: 4, inreview: 3, done: 99 },
     nextKey: maxKey + 1,
     loadWarning,
-    suite: suiteItems,
+    suite: data.suite || [],
+    // Transition history for CFD / control charts: recent raw rows
+    // (normalised to {issueId, projectKey, from, to, at}) plus daily
+    // aggregates and per-issue started->done cycle rows.
+    transitions: (data.transitions || []).map((t) => ({
+      issueId: t.issue_id, issueKey: t.issue_key, projectKey: t.project_key,
+      sprintId: t.sprint_id, from: t.from_status, to: t.to_status,
+      at: t.at, points: t.points, actor: t.actor,
+    })),
+    transitionSummary: data.transitionSummary || { daily: [], cycle: [] },
+    bootstrapMeta: data.meta || null,
   };
 }
 
@@ -330,15 +454,28 @@ export function issuePatchBody(patch) {
   if (patch.points !== undefined) body.points = patch.points;
   if (patch.type) body.type = patch.type;
   if (patch.blocked !== undefined) body.blocked = patch.blocked;
+  // Sprint assignment is server-authoritative; send it through so the
+  // server can persist planning moves. Ghost/local sprint ids have no
+  // server row, so they map to backlog (null) rather than a bogus id.
+  if (patch.sprintId !== undefined) {
+    body.sprint_id = patch.sprintId && !isGhostSprintId(patch.sprintId)
+      && /^[0-9a-f-]{36}$/i.test(patch.sprintId) ? patch.sprintId : null;
+  }
   return body;
 }
 
 export async function patchIssueRemote(id, patch) {
   const body = issuePatchBody(patch);
   if (!Object.keys(body).length) return;
+  const from = knownStatus.get(id) || null;
   await fetchJson(`/api/ws/issues/${encodeURIComponent(id)}`, {
     method: "PATCH", body: JSON.stringify(body),
   });
+  invalidateBootstrapCache();
+  if (patch.status) {
+    knownStatus.set(id, patch.status);
+    // Transition is recorded server-side by PATCH issue.
+  }
 }
 
 export async function createIssueRemote(workspaceId, issue) {
@@ -351,16 +488,25 @@ export async function createIssueRemote(workspaceId, issue) {
     points: issue.points,
     status: STATUS_TO_API[issue.status] || issue.status || "todo",
     project_id: issue.projectId || null, project_key: issue.projectKey || null,
-    sprint_id: issue.sprintId && !String(issue.sprintId).startsWith("sp-") ? issue.sprintId : null,
+    sprint_id: issue.sprintId && !isGhostSprintId(issue.sprintId) ? issue.sprintId : null,
     labels: issue.labels || [],
   });
+  if (row?.id) knownStatus.set(row.id, STATUS_TO_UI[row.status] || issue.status || "todo");
+  invalidateBootstrapCache();
   return row;
 }
 
-export const deleteIssueRemote = (id) =>
-  fetchJson(`/api/ws/issues/${encodeURIComponent(id)}`, { method: "DELETE" });
+export const deleteIssueRemote = async (id) => {
+  const res = await fetchJson(`/api/ws/issues/${encodeURIComponent(id)}`, { method: "DELETE" });
+  invalidateBootstrapCache();
+  return res;
+};
 
-export const createWorkspaceRemote = (name) => post("/api/workspace", { name });
+export const createWorkspaceRemote = async (name) => {
+  const res = await post("/api/workspace", { name });
+  invalidateBootstrapCache();
+  return res;
+};
 
 export const inviteRemote = (workspaceId, email, role) =>
   post("/api/ws/invites", { workspace_id: workspaceId, email, role });
@@ -371,10 +517,13 @@ export const setMemberRoleRemote = (workspaceId, userId, role) =>
     body: JSON.stringify({ workspace_id: workspaceId, user_id: userId, role }),
   });
 
-export const importCsvRemote = (workspaceId, csv) =>
-  post("/api/ws/import", { workspace_id: workspaceId, csv });
+export const importCsvRemote = async (workspaceId, csv) => {
+  const res = await post("/api/ws/import", { workspace_id: workspaceId, csv });
+  invalidateBootstrapCache(); // caller reloads the workspace right after
+  return res;
+};
 
-export const pageCreateRemote = (workspaceId, title, body, projectKey=null) =>
+export const pageCreateRemote = (workspaceId, title, body, projectKey = null) =>
   post("/api/ws/pages", { workspace_id: workspaceId, title, body, linked_issue_ids: [], project_key: projectKey });
 
 export const pageSaveRemote = (id, patch) =>
@@ -390,7 +539,11 @@ export const pageSaveRemote = (id, patch) =>
 export const pageDeleteRemote = (id) =>
   fetchJson(`/api/ws/pages/${encodeURIComponent(id)}`, { method: "DELETE" });
 
-export const suiteCreateRemote=(workspaceId,kind,data)=>post("/api/ws/suite",{workspace_id:workspaceId,kind,data});
-export const suitePatchRemote=(id,data)=>fetchJson("/api/ws/suite",{method:"PATCH",body:JSON.stringify({id,data})});
-export const suiteDeleteRemote=(id)=>fetchJson(`/api/ws/suite?id=${encodeURIComponent(id)}`,{method:"DELETE"});
-export const suiteListRemote=async(workspaceId)=>{const r=await fetchJson(`/api/ws/suite?workspace_id=${encodeURIComponent(workspaceId)}`);return r.items||[];};
+export const suiteCreateRemote = (workspaceId, kind, data) => post("/api/ws/suite", { workspace_id: workspaceId, kind, data });
+export const suitePatchRemote = (id, data) => fetchJson("/api/ws/suite", { method: "PATCH", body: JSON.stringify({ id, data }) });
+export const suiteDeleteRemote = (id) => fetchJson(`/api/ws/suite?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+export const suiteListRemote = async (workspaceId) => { const r = await fetchJson(`/api/ws/suite?workspace_id=${encodeURIComponent(workspaceId)}`); return r.items || []; };
+
+export const issueDetailRemote=async(id)=>{const r=await fetchJson(`/api/ws/issues/${encodeURIComponent(id)}`);return r.issue;};
+export const createSprintRemote=async(workspaceId,data)=>{const r=await post("/api/ws/sprints",{workspace_id:workspaceId,...data});invalidateBootstrapCache();return r.sprint;};
+export const patchSprintRemote=async(id,data)=>{const r=await fetchJson("/api/ws/sprints",{method:"PATCH",body:JSON.stringify({id,...data})});invalidateBootstrapCache();return r;};
