@@ -302,10 +302,8 @@ export async function createIssueRemote(workspaceId, issue) {
     type: issue.type,
     priority: PRI_TO_API[issue.priority] || "medium",
     points: issue.points,
+    status: STATUS_TO_API[issue.status] || "todo",
   });
-  if (issue.status && issue.status !== "todo") {
-    await patchIssueRemote(row.id, { status: issue.status });
-  }
   return row;
 }
 
