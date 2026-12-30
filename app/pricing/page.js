@@ -123,7 +123,7 @@ const PLANS = [
     per: "per user / month, annual estimate, + GST",
     cta: ["Register interest", "mailto:balajinia@gmail.com?subject=Apex%20Starter%20interest", false],
     features: [
-      "Everything in Free",
+      "Everything in Free · up to 15 paid seats",
       "Up to 10 projects",
       "Service desk & incidents for client support",
       "Automation rules (planned cap: 500 runs/month)",
@@ -140,7 +140,7 @@ const PLANS = [
     cta: ["Register interest", "mailto:balajinia@gmail.com?subject=Apex%20Growth%20interest", true],
     features: [
       "Everything in Starter",
-      "Unlimited projects (fair use)",
+      "Up to 50 projects · 50 paid seats (soft limits)",
       "Portfolio view across client projects",
       "Automation rules (planned cap: 5,000 runs/month)",
       "Advanced reports & drill-downs",
@@ -154,11 +154,12 @@ const PLANS = [
     per: "per user / month, annual estimate, + GST",
     cta: ["Talk to us", "mailto:balajinia@gmail.com?subject=Apex%20Business%20enquiry", false],
     features: [
-      "Everything in Growth",
+      "Everything in Growth · up to 200 paid seats · 200 projects",
       "Unlimited automation (fair use)",
       "Admin controls & workspace governance",
       "Onboarding help for Jira migration",
-      "Roadmap, not live yet: SSO, audit log, custom data-retention",
+      "Audit log, workspace export & Jira CSV import",
+      "Roadmap, not live yet: SSO, custom data-retention",
       "Priority support with a named contact",
     ],
   },
@@ -167,7 +168,8 @@ const PLANS = [
 const ROWS = [
   ["Price (annual estimate)", "₹0", "₹299 / user / mo", "₹599 / user / mo", "₹999 / user / mo"],
   ["Taxes", "—", "+ GST as applicable", "+ GST as applicable", "+ GST as applicable"],
-  ["Projects", "Up to 3", "Up to 10", "Unlimited (fair use)", "Unlimited (fair use)"],
+  ["Paid seats (soft limit)", "Up to 5", "Up to 15", "Up to 50", "Up to 200"],
+  ["Projects (soft limit)", "Up to 3", "Up to 10", "Up to 50", "Up to 200"],
   ["Client guests (viewer role)", "Free", "Free", "Free", "Free"],
   ["Board, backlog, sprints, Pages", "✓", "✓", "✓", "✓"],
   ["Reports (burndown, velocity, CFD)", "✓", "✓", "✓ + portfolio", "✓ + portfolio"],

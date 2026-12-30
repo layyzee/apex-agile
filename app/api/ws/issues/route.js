@@ -59,8 +59,7 @@ export async function POST(req) {
         returning id, key, title, description, type, status, priority, points, blocked, labels, sprint_id, project_id, created_at, updated_at`;
       rows[0].project_key = projects[0].key; rows[0].project_name = projects[0].name;
       try {
-        await sql`insert into audit_log (workspace_id, actor_user_id, action, entity, entity_id)
-                  values (${workspaceId}, ${user.id}, 'created', 'issue', ${rows[0].id})`;
+        await sql`insert into audit_log (workspace_id, actor_user_id, action, entity, entity_id, detail) values (${workspaceId}, ${user.id}, 'created', 'issue', ${rows[0].id}, ${JSON.stringify({key:rows[0].key,title:rows[0].title,status:rows[0].status})}::jsonb)`;
       } catch { /* issue exists; audit is best-effort */ }
       const automation = await fireAutomation(workspaceId, "issue_created", rows[0]);
       return Response.json({ issue: rows[0], automation }, { status: 201 });

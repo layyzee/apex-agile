@@ -249,9 +249,9 @@ export default function StatusPage() {
         <h2 style={{ marginTop: 22 }}>Backups &amp; export, briefly</h2>
         <p>
           Signed-in data is stored in Neon Postgres, not only in your browser, but Apex has no paid
-          backup SLA and one-click self-serve export is still on the roadmap. Keep your source
-          files (for example Jira CSVs), and see <a href="/docs">docs → Import, export &amp;
-          backups</a> for how to request an export today.
+          backup SLA. Self-serve JSON/CSV export is live in Settings → Data for write roles
+          (viewer/client guests are read-only). Keep exported files somewhere you control, and see
+          <a href="/docs"> docs → Import, export &amp; backups</a>.
         </p>
       </section>
 
