@@ -555,7 +555,7 @@ function Shell({ state, setState, bootNotice }) {
   >{unread}</span>}
             </button>
             {!synced && <>
-                <span className="header-user-chip mono text-xs px-2 py-1.5 rounded-full whitespace-nowrap" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--dim)" }}>
+                <span className="header-user-chip meta text-xs px-2 py-1.5 rounded-full whitespace-nowrap" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--dim)" }}>
                   Demo workspace
                 </span>
                 <label className="preview-role flex items-center gap-1.5 text-xs" style={{ color: "var(--dim)" }}>
@@ -630,7 +630,7 @@ function Shell({ state, setState, bootNotice }) {
                   <span aria-hidden="true" className="mt-1.5 w-2 h-2 rounded-full shrink-0"
                     style={{ background: n.read ? "transparent" : "var(--accent)" }} />
                   <span className="flex-1" style={n.read ? { color: "var(--dim)" } : undefined}>{n.text}</span>
-                  <span className="mono text-xs" style={{ color: "var(--dim)" }} title={n.at ? new Date(n.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST" : undefined}>{formatWhen(n.at,n.when)}</span>
+                  <span className="meta text-xs" style={{ color: "var(--dim)" }} title={n.at ? new Date(n.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST" : undefined}>{formatWhen(n.at,n.when)}</span>
                   </button>
                 </li>)}
               {state.notices.length === 0 && <li className="py-2 text-sm" style={{ color: "var(--dim)" }}>Nothing yet.</li>}
@@ -667,7 +667,7 @@ function Shell({ state, setState, bootNotice }) {
               </div>)}
             </div>
             <div className="hidden md:block mt-5 apex-sidebar-foot text-xs leading-relaxed" style={{ color: "var(--dim)" }}>
-              <p className="mono">{selectedProject ? `${selectedProject.key} · ${selectedProject.name}` : `${projects.length} projects · portfolio`} · {activeSprint ? activeSprint.name : "no active sprint"}</p>
+              <p className="meta">{selectedProject ? `${selectedProject.key} · ${selectedProject.name}` : `${projects.length} projects · portfolio`} · {activeSprint ? activeSprint.name : "no active sprint"}</p>
               <p className="mt-2 flex items-center gap-1.5 flex-wrap"><span>Press</span><kbd>?</kbd><span>for shortcuts.</span></p>
               <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
                 {isAdmin && <button type="button" onClick={()=>{setView("admin");setTimeout(()=>document.getElementById("apex-import")?.scrollIntoView({behavior:"smooth"}),80);}} style={{color:"var(--accent)"}}>Import CSV</button>}<a href="/docs" style={{ color: "var(--accent)" }}>Docs</a>
@@ -914,7 +914,7 @@ function Landing({ state, onExplore, bootNotice }) {
         <header className="flex items-center gap-2 py-4">
           <ApexMark />
           <span className="font-semibold tracking-tight whitespace-nowrap">Apex Agile</span>
-          <span className="mono text-xs ml-1 hidden sm:inline whitespace-nowrap" style={{ color: "var(--dim)" }}>sprint workspace</span>
+          <span className="meta text-xs ml-1 hidden sm:inline whitespace-nowrap" style={{ color: "var(--dim)" }}>sprint workspace</span>
           <nav className="ml-auto flex items-center gap-1.5 flex-wrap justify-end" aria-label="Public pages">
             <a className="btn btn-sm btn-ghost" href="/pricing">Pricing</a>
             <a className="btn btn-sm btn-ghost" href="/docs">Docs</a>
@@ -951,7 +951,7 @@ function Landing({ state, onExplore, bootNotice }) {
             </ul>
             
             <div className="glass p-4 mt-8" aria-label="Demo board preview">
-              <p className="mono text-xs mb-3" style={{ color: "var(--dim)" }}>
+              <p className="meta text-xs mb-3" style={{ color: "var(--dim)" }}>
                 Sample demo data (Northwind) — not a real customer workspace · {active?.name} · {active?.goal} · tap a card to open the demo
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -964,8 +964,8 @@ function Landing({ state, onExplore, bootNotice }) {
                         aria-label={`Open the demo board (${i.key}: ${i.title})`} title="Open the demo board"
                         className="preview-card w-full text-left rounded-[12px] p-2.5 text-[13px] leading-snug">
                           <span className="block">{i.title}</span>
-                          <span className="mono text-[11px] mt-1.5 block" style={{ color: "var(--dim)" }}>
-                            {i.key} · {ptsLabel(i.points)}
+                          <span className="meta text-[11px] mt-1.5 block" style={{ color: "var(--dim)" }}>
+                            <span className="key">{i.key}</span> · {ptsLabel(i.points)}
                           </span>
                         </button>)}
                       {preview.filter((i) => i.status === col.id).length === 0 &&
@@ -1021,7 +1021,7 @@ function Landing({ state, onExplore, bootNotice }) {
             </div>
             <div className="rounded-[10px] p-4" style={{ background: "var(--surface-solid)", border: "1px solid var(--border)" }}>
               <p className="text-sm font-semibold">Try the public demo account</p>
-              <p className="mono text-xs mt-2 leading-relaxed" style={{ color: "var(--dim)" }}>
+              <p className="meta text-xs mt-2 leading-relaxed" style={{ color: "var(--dim)" }}>
                 {DEMO_EMAIL}<br />password: {DEMO_PASSWORD}
               </p>
               <button type="button" className="btn btn-sm mt-3" onClick={async () => {
@@ -1242,7 +1242,9 @@ function ApexStyles() {
     }
   `}</style>;
 }
-// Progress as altitude: a marker climbs the Apex peak as work completes.
+function humanize(v){return String(v||"").replace(/_/g," ").replace(/^./,c=>c.toUpperCase());}
+function formatIST(v){const d=v?new Date(v):null;return d&&!isNaN(d)?d.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})+" IST":String(v||"");}
+ // Progress as altitude: a marker climbs the Apex peak as work completes.
 function PeakMeter({ pct = 0, label }) {
   const t = Math.max(0, Math.min(100, pct)) / 100;
   const x = 4 + t * 24, y = 31 - t * 26; // up the left slope, summit at 100%
@@ -1253,7 +1255,7 @@ function PeakMeter({ pct = 0, label }) {
       <circle cx={x} cy={y} r="3" fill="var(--accent)" stroke="var(--surface-solid)" strokeWidth="1.4" />
       <circle cx="28" cy="5" r="1.8" fill="var(--accent)" opacity=".55" />
     </svg>
-    <span className="mono text-xs font-semibold" style={{ color: "var(--accent)" }}>{pct}%</span>
+    <span className="meta text-xs font-semibold" style={{ color: "var(--accent)" }}>{pct}%</span>
   </span>;
 }
 // Capacity dial: planned points against velocity capacity (semicircle).
@@ -1374,7 +1376,7 @@ function Portfolio({ projects, issues, sprints, view, onSelect, go, drill }) {
     <ApexStyles />
     <div className="flex flex-wrap items-end gap-3">
       <div className="mr-auto min-w-0">
-        <p className="mono text-xs" style={{ color: "var(--accent)" }}>ALL PROJECTS · PORTFOLIO</p>
+        <p className="eyebrow">All projects · Portfolio</p>
         <h1 className="text-2xl font-semibold tracking-tight mt-0.5">Every peak, one view</h1>
         <p className="text-sm mt-1 max-w-xl" style={{ color: "var(--dim)" }}>
           All projects is a portfolio summary, not one giant {viewLabel.toLowerCase()}.
@@ -1403,7 +1405,7 @@ function Portfolio({ projects, issues, sprints, view, onSelect, go, drill }) {
             ? Math.round(sumPts(h.activeList.filter((i) => i.status === "done")) / Math.max(1, sumPts(h.activeList)) * 100) : 0;
           return <article key={proj.id} className="glass p-4 apex-lift apex-rise min-w-0" style={{ animationDelay: `${idx * 60}ms` }}>
             <div className="flex items-center gap-2 min-w-0">
-              <span className="mono text-xs pill shrink-0" style={{ color: "var(--accent)", borderColor: "color-mix(in srgb, var(--accent) 40%, transparent)" }}>{proj.key}</span>
+              <span className="key pill shrink-0" style={{ color: "var(--accent)", borderColor: "color-mix(in srgb, var(--accent) 40%, transparent)" }}>{proj.key}</span>
               <h2 className="font-semibold truncate">{proj.name}</h2>
               <span className="pill text-xs ml-auto shrink-0" style={{ color: (h.label.startsWith("At risk") || h.label === "Watch") ? "var(--warn)" : h.label === "On track" ? "var(--ok)" : "var(--dim)" }}>{h.label}</span>
             </div>
@@ -1464,7 +1466,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
       <ApexStyles />
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto min-w-0">
-          <p className="mono text-xs" style={{ color: "var(--accent)" }}>{portfolio ? "ALL PROJECTS · PORTFOLIO" : "DASHBOARD"}</p>
+          <p className="eyebrow">{portfolio ? "All projects · Portfolio" : "Dashboard"}</p>
           <h1 className="text-2xl font-semibold tracking-tight mt-0.5">{portfolio ? "Portfolio dashboard" : "Dashboard"}</h1>
           <p className="text-sm mt-1 max-w-xl" style={{ color: "var(--dim)" }}>
             {portfolio
@@ -1500,7 +1502,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
                 className="glass p-4 text-left card-issue apex-lift apex-rise min-w-0"
                 style={{ animationDelay: `${idx * 60}ms`, outline: selected ? "2px solid color-mix(in srgb, var(--accent) 55%, transparent)" : undefined }}>
                 <span className="flex items-center gap-2 min-w-0">
-                  <span className="mono text-xs pill shrink-0" style={{ color: "var(--accent)" }}>{proj.key}</span>
+                  <span className="key pill shrink-0" style={{ color: "var(--accent)" }}>{proj.key}</span>
                   <span className="font-semibold truncate">{proj.name}</span>
                   <span className="pill text-xs ml-auto shrink-0" style={{ color: (h.label.startsWith("At risk") || h.label === "Watch") ? "var(--warn)" : h.label === "On track" ? "var(--ok)" : "var(--dim)" }}>{h.label}</span>
                 </span>
@@ -1552,7 +1554,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
               onClick={() => drill({ assignee: w.name })}>
                 <span className="flex justify-between gap-2 text-sm">
                   <span className="font-medium truncate">{w.name}</span>
-                  <span className="mono text-xs shrink-0" style={{ color: "var(--dim)" }}>{issueLabel(w.open)} · {ptsLabel(w.points)}</span>
+                  <span className="meta text-xs shrink-0" style={{ color: "var(--dim)" }}>{issueLabel(w.open)} · {ptsLabel(w.points)}</span>
                 </span>
                 <span className="block h-2 rounded-full mt-1" style={{ background: "var(--border)" }}>
                   <span className="block h-2 rounded-full" style={{ width: `${w.points / maxPts * 100}%`, background: "var(--accent)", transition: "width .5s ease" }} />
@@ -1595,8 +1597,8 @@ function IssueCard({ issue, canEdit, openIssue, patchIssue, columns=STATUSES }) 
     aria-label={`Open ${issue.key}: ${issue.title}`}
   >
         <span className="card-title text-sm font-medium leading-snug block pr-9">{issue.title}</span>{(issue.projectKey||issue.epic)&&<span className="block text-[11px] mt-1 truncate" style={{color:"var(--dim)"}}>{issue.projectKey}{issue.epic?` · ${issue.epic}`:""}{issue.component?` · ${issue.component}`:""}</span>}
-        <span className="card-meta mono text-[11px] mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5" style={{ color: "var(--dim)" }}>
-          <span>{issue.key}</span>
+        <span className="card-meta meta text-[11px] mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5" style={{ color: "var(--dim)" }}>
+          <span className="key">{issue.key}</span>
           <span aria-hidden>·</span><span>{issue.points ? ptsLabel(issue.points) : "Unestimated"}</span>
 {issue.priority !== "medium" && <span className="ml-auto inline-flex items-center gap-1 pill">
             <span className="w-1.5 h-1.5 rounded-full" style={{ background: priColor[issue.priority] }} />
@@ -1667,15 +1669,26 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
         </div>
       </div>;
   }
-  return <div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="mr-auto">
+  const allSprintIssues = issues.filter((i) => (activeSprint?.ids || [activeSprint?.id]).includes(i.sprintId));
+  const totalPts = sumPts(allSprintIssues), donePts = sumPts(allSprintIssues.filter(i=>i.status==="done"));
+  const pct = totalPts ? Math.round(donePts/totalPts*100) : 0;
+  const blocked = allSprintIssues.filter(i=>i.blocked && i.status!=="done").length;
+  return <div className="board-surface">
+      <div className="sprint-hero">
+        <div className="mr-auto min-w-0">
+          <p className="eyebrow">Active sprint{activeSprint.startLabel ? ` · ${activeSprint.startLabel} – ${activeSprint.endLabel}` : ""}</p>
           <h1 className="text-2xl font-semibold tracking-tight">{activeSprint.name}</h1>
-          <p className="text-sm" style={{ color: "var(--dim)" }}>
-            {activeSprint.goal} · {activeSprint.startLabel} – {activeSprint.endLabel}
-            {!canEdit && " \xB7 read-only (viewer/guest)"}
+          <p className="text-sm mt-0.5" style={{ color: "var(--dim)" }}>
+            {activeSprint.goal}{!canEdit && " · read-only (viewer/guest)"}
           </p>
+          <div className="sprint-progress" role="img" aria-label={`Sprint progress ${pct}%, ${donePts} of ${totalPts} points done`}>
+            <span style={{width:`${pct}%`}} />
+          </div>
+          <p className="meta text-xs mt-1.5" style={{color:"var(--dim)"}}>{donePts} of {totalPts} pts done · {pct}%{blocked?` · ${blocked} blocked`:""}</p>
         </div>
+        <PeakMeter pct={pct} label={`Sprint altitude ${pct}%`} />
+      </div>
+      <div className="board-toolbar">
         <button
     type="button"
     className="btn btn-sm"
@@ -1747,10 +1760,10 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
 
       <div className="mt-4 space-y-3">
         {lanes.map((lane)=>{const isCollapsed=collapsed[lane.id];return <section key={lane.id} aria-label={swim==="off"?"Board":`Swimlane ${lane.label}`} className={swim==="off"?"":"glass p-3"}>
-          {swim!=="off"&&<button type="button" className="w-full flex items-center gap-2.5 text-left px-1 py-1.5 mb-2" aria-expanded={!isCollapsed} onClick={()=>setCollapsed(c=>({...c,[lane.id]:!c[lane.id]}))}><span aria-hidden>{isCollapsed?"▸":"▾"}</span><span className="font-semibold text-sm">{lane.label}</span><span className="mono text-xs ml-auto shrink-0 pill" style={{color:"var(--dim)"}}>{issueLabel(lane.issues.length)} · {ptsLabel(lane.issues.reduce((a,i)=>a+i.points,0))}</span></button>}
+          {swim!=="off"&&<button type="button" className="w-full flex items-center gap-2.5 text-left px-1 py-1.5 mb-2" aria-expanded={!isCollapsed} onClick={()=>setCollapsed(c=>({...c,[lane.id]:!c[lane.id]}))}><span aria-hidden>{isCollapsed?"▸":"▾"}</span><span className="font-semibold text-sm">{lane.label}</span><span className="meta text-xs ml-auto shrink-0 pill" style={{color:"var(--dim)"}}>{issueLabel(lane.issues.length)} · {ptsLabel(lane.issues.reduce((a,i)=>a+i.points,0))}</span></button>}
           {!isCollapsed&&<div className="board-grid grid gap-3 items-start overflow-x-auto pb-2" style={{"--cols":columns.length,gridTemplateColumns:`repeat(${columns.length},minmax(210px,1fr))`}}>
-            {columns.map((col)=>{const colIssues=lane.issues.filter(i=>i.status===col.id).sort((a,b)=>a.order-b.order);const limit=state.wip[col.id]??99;const over=swim==="off"&&colIssues.length>limit;const dropKey=`${lane.id}:${col.id}`;return <section key={col.id} aria-label={`${col.label} column${swim!=="off"?` in ${lane.label}`:""}`} className={`glass p-3 board-column ${overCol===dropKey?"col-over":""}`} onDragOver={(e)=>{e.preventDefault();setOverCol(dropKey);}} onDragLeave={()=>setOverCol(null)} onDrop={(e)=>{e.preventDefault();setOverCol(null);const id=e.dataTransfer.getData("text/issue-id");const issue=issues.find(i=>i.id===id);if(issue&&issue.status!==col.id){patchIssue(id,{status:col.id},`${issue.key} moved to ${col.label}`);if(swim==="off"&&colIssues.length+1>limit)setToast(`${col.label} is over its WIP limit of ${limit}. Finish before starting more.`);}}}>
-              <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pb-2.5 min-h-8"><h2 className="text-sm font-semibold truncate">{col.label}</h2><span className="mono text-xs shrink-0" style={{color:over?"var(--warn)":"var(--dim)"}}>{colIssues.length}{swim==="off"&&limit<99?` / ${limit}`:""}</span>{over&&<span className="pill text-xs font-semibold shrink-0" style={{color:"var(--warn)"}}>over WIP</span>}<span className="mono text-xs ml-auto shrink-0" style={{color:"var(--dim)"}}>{ptsLabel(colIssues.reduce((a,i)=>a+i.points,0))}</span></header>
+            {columns.map((col)=>{const colIssues=lane.issues.filter(i=>i.status===col.id).sort((a,b)=>a.order-b.order);const limit=state.wip[col.id]??99;const over=swim==="off"&&colIssues.length>limit;const dropKey=`${lane.id}:${col.id}`;return <section key={col.id} aria-label={`${col.label} column${swim!=="off"?` in ${lane.label}`:""}`} className={`board-column ${overCol===dropKey?"col-over":""}`} data-status={col.id} onDragOver={(e)=>{e.preventDefault();setOverCol(dropKey);}} onDragLeave={()=>setOverCol(null)} onDrop={(e)=>{e.preventDefault();setOverCol(null);const id=e.dataTransfer.getData("text/issue-id");const issue=issues.find(i=>i.id===id);if(issue&&issue.status!==col.id){patchIssue(id,{status:col.id},`${issue.key} moved to ${col.label}`);if(swim==="off"&&colIssues.length+1>limit)setToast(`${col.label} is over its WIP limit of ${limit}. Finish before starting more.`);}}}>
+              <header className="board-col-head"><span className="status-dot" data-status={col.id} aria-hidden="true" /><h2 className="text-sm font-semibold truncate">{col.label}</h2><span className="meta text-xs shrink-0" style={{color:over?"var(--warn)":"var(--dim)"}}>{colIssues.length}{swim==="off"&&limit<99?` / ${limit}`:""}</span>{over&&<span className="pill text-xs font-semibold shrink-0" style={{color:"var(--warn)"}}>over WIP</span>}<span className="meta text-xs ml-auto shrink-0" style={{color:"var(--dim)"}}>{ptsLabel(colIssues.reduce((a,i)=>a+i.points,0))}</span></header>
               <div className="space-y-2">{colIssues.map(i=><IssueCard key={i.id} issue={i} canEdit={canEdit} openIssue={openIssue} patchIssue={patchIssue} columns={columns}/>)}
               {colIssues.length===0&&<div className="px-1 py-2">
                 <p className="text-xs" style={{color:"var(--dim)"}}>Nothing here{activeFilters?" with these filters":""}.</p>
@@ -1845,7 +1858,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
       <ApexStyles />
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto min-w-0">
-          <p className="mono text-xs" style={{ color: "var(--accent)" }}>BACKLOG · PLANNING</p>
+          <p className="eyebrow">Backlog · Planning</p>
           <h1 className="text-2xl font-semibold tracking-tight mt-0.5">Plan the next climb</h1>
           <p className="text-sm mt-1 max-w-xl" style={{ color: "var(--dim)" }}>
             Planned sprints sit above the backlog. Drag work up into a sprint,
@@ -1903,7 +1916,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
               const issue = issues.find((i) => i.id === id);
               if (issue && issue.sprintId !== sprint.id) planInto([id], sprint);
             }}>
-            <span aria-hidden="true" className="absolute -left-8 top-5 hidden sm:grid place-items-center w-[27px] h-[27px] rounded-full mono text-[10px] font-bold"
+            <span aria-hidden="true" className="absolute -left-8 top-5 hidden sm:grid place-items-center w-[27px] h-[27px] rounded-full meta text-[10px] font-bold"
               style={{ background: sprint.state === "active" ? "var(--accent)" : "var(--surface-solid)",
                 color: sprint.state === "active" ? "var(--on-accent)" : "var(--accent)",
                 border: "1px solid color-mix(in srgb, var(--accent) 45%, transparent)" }}>
@@ -1934,13 +1947,13 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                     title={canEdit ? "Drag to another sprint or back to the backlog" : undefined}
                     className={`apex-row ${canEdit ? "apex-draggable" : ""} ${dragId === i.id ? "apex-dragging" : ""} flex items-center gap-2.5 py-2 px-1 rounded-md`}>
                     {canEdit && <span aria-hidden="true" className="apex-grip shrink-0">⠿</span>}
-                    <span className="mono text-xs w-14 shrink-0" style={{ color: "var(--dim)" }}>{i.key}</span>
+                    <span className="key w-14 shrink-0" style={{ color: "var(--dim)" }}>{i.key}</span>
                     <button type="button" className="flex-1 text-left text-sm min-w-0" onClick={() => openIssue(i.id)}
                       aria-label={`Open ${i.key}: ${i.title}`}>
                       <span className="block truncate">{i.title}</span>
                     </button>
                     <span className="pill text-xs shrink-0 hidden sm:inline-flex">{statusLabel(i.status)}</span>
-                    <span className="mono text-xs shrink-0" style={{ color: "var(--dim)" }}>{ptsLabel(i.points)}</span>
+                    <span className="meta text-xs shrink-0" style={{ color: "var(--dim)" }}>{ptsLabel(i.points)}</span>
                     <button type="button" className="btn btn-sm btn-ghost shrink-0" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
                       aria-label={`Move ${i.key} back to backlog`}
                       onClick={() => patchIssue(i.id, { sprintId: null }, `${i.key} returned to backlog`)}>
@@ -2030,7 +2043,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
               {canEdit && <span aria-hidden="true" className="apex-grip shrink-0">⠿</span>}
               <input type="checkbox" aria-label={`Select ${issue.key}`} checked={selected.includes(issue.id)}
                 onChange={() => toggle(issue.id)} className="w-4 h-4 shrink-0" />
-              <span className="mono text-xs w-14 shrink-0" style={{ color: "var(--dim)" }}>{issue.key}</span>
+              <span className="key w-14 shrink-0" style={{ color: "var(--dim)" }}>{issue.key}</span>
               <button type="button" className="flex-1 text-left text-sm font-medium min-w-[150px]"
                 onClick={() => openIssue(issue.id)} aria-label={`Open ${issue.key}: ${issue.title}`}>
                 <span className="block truncate">{issue.title}</span>
@@ -2038,8 +2051,8 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                   {[issue.epic, issue.assignee].filter(Boolean).join(" · ")}
                 </span>}
               </button>
-              <span className="mono text-xs hidden sm:inline" style={{ color: priColor[issue.priority] }}>{issue.priority}</span>
-              <span className="mono text-xs shrink-0" style={{ color: "var(--dim)" }}>{issue.points ? ptsLabel(issue.points) : "Unestimated"}</span>
+              <span className="meta text-xs hidden sm:inline" style={{ color: priColor[issue.priority] }}>{issue.priority}</span>
+              <span className="meta text-xs shrink-0" style={{ color: "var(--dim)" }}>{issue.points ? ptsLabel(issue.points) : "Unestimated"}</span>
               <button type="button" className="btn btn-sm btn-ghost !px-2 shrink-0" disabled={!canEdit || idx === 0} title={!canEdit ? "Viewer/guest role is read-only" : idx === 0 ? "Already at the top" : "Move up"}
                 aria-label={`Move ${issue.key} up`} onClick={() => moveBy(issue.id, -1)}>↑</button>
               <button type="button" className="btn btn-sm btn-ghost !px-2 shrink-0" disabled={!canEdit || idx === backlogAll.length - 1} title={!canEdit ? "Viewer/guest role is read-only" : idx === backlogAll.length - 1 ? "Already at the bottom" : "Move down"}
@@ -2154,7 +2167,7 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
     className="flex items-center gap-2.5 px-3 py-2.5"
     style={idx === cursor ? { background: "rgba(99,102,241,.08)" } : void 0}
   >
-            <span className="mono text-xs w-14 shrink-0" style={{ color: "var(--dim)" }}>{issue.key}</span>
+            <span className="key w-14 shrink-0" style={{ color: "var(--dim)" }}>{issue.key}</span>
             <button
     type="button"
     className="flex-1 text-left text-sm font-medium min-w-0"
@@ -2169,10 +2182,10 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
                 {issue.type} · {sprintName(issue.sprintId)} · {issue.assignee}
               </span>
             </button>
-            <span className="mono text-xs hidden sm:inline" style={{ color: priColor[issue.priority] }}>
+            <span className="meta text-xs hidden sm:inline" style={{ color: priColor[issue.priority] }}>
               {issue.priority}
             </span>
-            <span className="mono text-xs" style={{ color: "var(--dim)" }}>{ptsLabel(issue.points)}</span>
+            <span className="meta text-xs" style={{ color: "var(--dim)" }}>{ptsLabel(issue.points)}</span>
             <select
     aria-label={`Status of ${issue.key}${canEdit ? "" : " (read-only role)"}`}
     title={canEdit ? undefined : "Viewer/guest role is read-only"}
@@ -2218,7 +2231,7 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
   const shown = sprints.filter((sp) => bucket(sp) === tab);
   return <div className="apex-rise">
       <ApexStyles />
-      <p className="mono text-xs" style={{ color: "var(--accent)" }}>SPRINTS</p>
+      <p className="eyebrow">Sprints</p>
       <h1 className="text-2xl font-semibold tracking-tight mt-0.5">The journey so far</h1>
       <p className="text-sm mt-1 max-w-xl" style={{ color: "var(--dim)" }}>
         Plan, start and complete sprints. Completing one returns unfinished work to the backlog.
@@ -2275,7 +2288,7 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
         {tabs.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id}
           onClick={() => setTab(t.id)}
           className={`btn btn-sm apex-tab ${tab === t.id ? "btn-primary" : ""}`}>
-          {t.label} <span className="mono text-xs opacity-80">{t.count}</span>
+          {t.label} <span className="meta text-xs opacity-80">{t.count}</span>
         </button>)}
       </div>
 
@@ -2304,11 +2317,11 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
                 aria-label={`${donePts} of ${pts} points done`}>
                 <div className="h-2 rounded-full" style={{ width: `${pct}%`, background: "var(--accent)", transition: "width .5s ease" }} />
               </div>
-              <p className="mono text-xs mt-1.5" style={{ color: "var(--dim)" }}>{donePts}/{pts} pts · {issueLabel(list.length)}</p>
+              <p className="meta text-xs mt-1.5" style={{ color: "var(--dim)" }}>{donePts}/{pts} pts · {issueLabel(list.length)}</p>
               <div className="flex flex-wrap gap-1.5 mt-3">
                 {list.slice(0, 24).map((i) => <button key={i.id} type="button" className="btn btn-sm"
                     onClick={() => openIssue(i.id)} aria-label={`Open ${i.key}: ${i.title}, ${statusLabel(i.status)}`}>
-                    <span className="mono text-xs">{i.key}</span> {bucket(sprint) === "completed" && i.status !== "done" ? "Carried over" : statusLabel(i.status)}
+                    <span className="key">{i.key}</span> {bucket(sprint) === "completed" && i.status !== "done" ? "Carried over" : statusLabel(i.status)}
                   </button>)}
                 {list.length > 24 && <button type="button" className="btn btn-sm btn-ghost" onClick={() => drill({ sprintId: sprint.id })}>+{list.length - 24} more — view all</button>}
                 {list.length === 0 && <span className="text-sm" style={{ color: "var(--dim)" }}>
@@ -2524,7 +2537,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
 
   return <div className="apex-rise">
       <ApexStyles />
-      <p className="mono text-xs" style={{ color: "var(--accent)" }}>REPORTS</p>
+      <p className="eyebrow">Reports</p>
       <h1 className="text-2xl font-semibold tracking-tight mt-0.5">Proof, not theatre</h1>
       <p className="text-sm mt-1 max-w-xl" style={{ color: "var(--dim)" }}>
         Counted live from the same issues as the board
@@ -2550,7 +2563,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
           {portfolioVelocity.map(({ project: proj, health: h }, idx) =>
             <article key={proj.id} className="glass p-4 apex-lift apex-rise min-w-0" style={{ animationDelay: `${idx * 60}ms` }}>
               <div className="flex items-center gap-2 min-w-0">
-                <span className="mono text-xs pill shrink-0" style={{ color: "var(--accent)" }}>{proj.key}</span>
+                <span className="key pill shrink-0" style={{ color: "var(--accent)" }}>{proj.key}</span>
                 <h2 className="font-semibold truncate">{proj.name}</h2>
                 <span className="pill text-xs ml-auto shrink-0"
                   style={{ color: (h.label.startsWith("At risk") || h.label === "Watch") ? "var(--warn)" : h.label === "On track" ? "var(--ok)" : "var(--dim)" }}>{h.label}</span>
@@ -2589,7 +2602,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
               <span className="font-semibold text-sm leading-tight">{r.name}</span>
             </span>
             <span className="block text-xs mt-1.5 leading-snug" style={{ color: "var(--dim)" }}>{r.blurb}</span>
-            <span className="block mono text-[11px] mt-2 truncate" style={{ color: "var(--accent)" }}>{insight[r.id]}</span>
+            <span className="block meta text-[11px] mt-2 truncate" style={{ color: "var(--accent)" }}>{insight[r.id]}</span>
           </button>;
         })}
       </div>
@@ -2665,11 +2678,11 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
                 </tr></thead>
                 <tbody>
                   {srIssues.slice(0, 50).map((i) => <tr key={i.id} className="apex-row" style={{ borderTop: "1px solid var(--border)" }}>
-                    <td className="py-1.5 pr-2 mono text-xs">{i.key}</td>
+                    <td className="py-1.5 pr-2 key">{i.key}</td>
                     <td className="py-1.5 pr-2"><button type="button" className="text-left font-medium apex-row rounded px-1 -ml-1"
                       onClick={() => openIssue?.(i.id)} aria-label={`Open ${i.key}: ${i.title}`}>{i.title}</button></td>
                     <td className="py-1.5 pr-2"><span className="pill text-xs">{statusLabel(i.status)}</span></td>
-                    <td className="py-1.5 pr-2 mono text-xs">{i.points}</td>
+                    <td className="py-1.5 pr-2 meta text-xs">{i.points}</td>
                     <td className="py-1.5">{i.assignee}</td>
                   </tr>)}
                 </tbody>
@@ -2934,7 +2947,7 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi, requested
                 <div className="flex items-start gap-2">
                   <div className="mr-auto min-w-0">
                     <h2 className="text-xl font-semibold tracking-tight">{page.title}</h2>
-                    <p className="mono text-xs mt-1" style={{ color: "var(--dim)" }}>
+                    <p className="meta text-xs mt-1" style={{ color: "var(--dim)" }}>
                       {page.author} · updated {page.updatedLabel}
                     </p>
                   </div>
@@ -2977,7 +2990,7 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi, requested
       onClick={() => openIssue(id)}
       aria-label={`Open linked issue ${issue.key}: ${issue.title}`}
     >
-                        <span className="mono text-xs shrink-0">{issue.key}</span>
+                        <span className="key shrink-0">{issue.key}</span>
                         <span className="truncate max-w-[220px] sm:max-w-[340px]">{issue.title}</span>
                       </button>
                       {canEdit && <button
@@ -3144,7 +3157,7 @@ function Admin({ state, update, setToast, log, adminApi, go }) {
           </form>
           {inviteLink && <div className="mt-3">
               <label className="block text-xs font-medium">Invite link (shown once — copy it now)
-                <input aria-label="Invite link" className="block w-full mt-1 mono !text-xs" readOnly value={inviteLink} onFocus={(e) => e.target.select()} />
+                <input aria-label="Invite link" className="block w-full mt-1 code !text-xs" readOnly value={inviteLink} onFocus={(e) => e.target.select()} />
               </label>
               <button type="button" className="btn btn-sm mt-2" onClick={async () => {
                 try {
@@ -3160,7 +3173,7 @@ function Admin({ state, update, setToast, log, adminApi, go }) {
           <ul className="mt-4 space-y-2">
             {state.invites.map((inv) => <li key={inv.id} className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-medium">{inv.email}</span>
-                <span className="mono text-xs capitalize" style={{ color: "var(--dim)" }}>
+                <span className="meta text-xs capitalize" style={{ color: "var(--dim)" }}>
                   {roleLabel(inv.role)} · {synced ? inv.sentLabel : `sent ${inv.sentLabel}`}
                 </span>
                 {!synced && <span className="ml-auto flex gap-1.5">
@@ -3310,7 +3323,7 @@ function Admin({ state, update, setToast, log, adminApi, go }) {
         <label className="block text-xs font-medium mt-3">CSV contents
           <textarea
     aria-label="CSV contents"
-    className="block w-full mt-1 min-h-28 mono !text-xs"
+    className="block w-full mt-1 min-h-28 code !text-xs"
     value={csv}
     onChange={(e) => {
       setCsv(e.target.value);
@@ -3348,7 +3361,7 @@ function Admin({ state, update, setToast, log, adminApi, go }) {
         {preview.length > 0 && <div className="mt-3">
             <p className="text-sm font-medium">{preview.length} issue(s) ready to import:</p>
             <ul className="text-sm mt-1.5 space-y-1" style={{ color: "var(--dim)" }}>
-              {preview.slice(0, 6).map((r, idx) => <li key={idx} className="mono text-xs">
+              {preview.slice(0, 6).map((r, idx) => <li key={idx} className="meta text-xs">
                   {r.title} · {r.type} · {r.priority} · {ptsLabel(r.points)}{synced ? "" : ` · ${r.assignee}`} · {statusLabel(r.status)}
                 </li>)}
             </ul>
@@ -3637,7 +3650,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
           <span className="flex items-center gap-2"><strong>{p.name}</strong>{plan.id === p.id && <span className="pill">selected</span>}</span>
           <span className="plan-price">{p.price === 0 ? "₹0" : `${inr(p.price)} / user / mo`}</span>
           <span className="text-xs" style={{ color: "var(--dim)" }}>{p.blurb}</span>
-          <span className="text-xs mono" style={{ color: "var(--dim)" }}>{p.limits.seats} seats · {p.limits.projects} projects · {p.limits.issues.toLocaleString("en-IN")} issues</span>
+          <span className="text-xs meta" style={{ color: "var(--dim)" }}>{p.limits.seats} seats · {p.limits.projects} projects · {p.limits.issues.toLocaleString("en-IN")} issues</span>
         </button>)}
       </div>
       <p className="text-sm mt-3">
@@ -3651,7 +3664,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
           const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
           return <li key={label}>
             <div className="flex flex-wrap gap-2 text-sm"><span className="flex-1 min-w-40">{label}</span>
-              <span className="mono text-xs" style={{ color: used > limit ? "var(--warn)" : "var(--dim)" }}>{used} / {limit}{used > limit ? " · over soft limit" : ""}</span></div>
+              <span className="meta text-xs" style={{ color: used > limit ? "var(--warn)" : "var(--dim)" }}>{used} / {limit}{used > limit ? " · over soft limit" : ""}</span></div>
             <div className="usage-bar mt-1" role="progressbar" aria-valuenow={used} aria-valuemax={limit} aria-label={label}><span style={{ width: `${pct}%` }} /></div>
           </li>;
         })}
@@ -3696,7 +3709,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
           ["slackWebhook", "Slack webhook URL (local only, never sent to server)", "https://hooks.slack.com/services/…"],
           ["webhookUrl", "Generic webhook URL (local only)", "https://example.com/apex-hook"]].map(([key, label, ph]) =>
           <label key={key} className="text-xs font-medium">{label}
-            <input aria-label={label} className="block w-full mt-1 mono !text-xs" value={form[key] || ""} placeholder={ph}
+            <input aria-label={label} className="block w-full mt-1 meta !text-xs" value={form[key] || ""} placeholder={ph}
               disabled={!isAdmin} title={isAdmin ? undefined : "Only owners and admins can edit integrations"} onChange={(e) => setField(key, e.target.value)} />
             {form[key] && !urlOk(form[key]) && <span className="block mt-1" style={{ color: "var(--warn)" }}>That does not look like a valid URL.</span>}
           </label>)}
@@ -3743,7 +3756,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
         {auditLoading && <p className="text-sm mt-2" role="status" style={{color:"var(--dim)"}}>Loading audit log…</p>}
         <ul className="mt-2 space-y-1.5 max-h-72 overflow-y-auto">
           {auditRows.slice(0, 50).map((r, idx) => <li key={r.id ?? idx} className="text-sm flex flex-wrap gap-x-2">
-            <span className="mono text-xs" style={{ color: "var(--dim)" }} title={r.created_at?new Date(r.created_at).toISOString():undefined}>{r.created_at ? new Date(r.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})+" IST" : r.at || ""}</span>
+            <span className="meta text-xs" style={{ color: "var(--dim)" }} title={r.created_at?new Date(r.created_at).toISOString():undefined}>{r.created_at ? new Date(r.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})+" IST" : r.at || ""}</span>
             <span className="flex-1 min-w-40">{String(r.action || r.event || r.text || "event").replaceAll("_"," ")}{r.entity ? ` · ${r.entity}` : ""}{r.detail?.key ? ` ${r.detail.key}` : ""}{r.actor || r.actor_user_id ? ` · by ${r.actor || memberName(r.actor_user_id)}` : ""}{detailText(r.detail) ? <span className="block text-xs" style={{color:"var(--dim)"}}>{detailText(r.detail)}</span> : null}</span>
           </li>)}
           {auditRows.length === 0 && !auditLoading && <li className="text-sm" style={{ color: "var(--dim)" }}>{auditRowsAll.length?"No audit entries match this filter.":"Nothing recorded yet."}</li>}
@@ -3841,7 +3854,7 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo, go }) {
     onChange={(e) => setYourName(e.target.value)}
   />
               </label>
-              <p className="text-xs mono" style={{ color: "var(--dim)" }}>
+              <p className="text-xs meta" style={{ color: "var(--dim)" }}>
                 {state.user?.email} · role: {synced ? roleLabel(state.realRole) : `${state.role} (preview)`}
               </p>
               {!synced && <button type="submit" className="btn btn-primary"
@@ -3962,7 +3975,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
     style={{ background: "var(--surface-solid)", borderLeft: "1px solid var(--border)" }}
   >
         <div className="flex items-center gap-2">
-          <span className="mono text-xs" style={{ color: "var(--dim)" }}>
+          <span className="meta text-xs" style={{ color: "var(--dim)" }}>
             {issue.key} · {issue.type}
           </span>
           {!canEdit && <span className="text-xs font-semibold" style={{ color: "var(--warn)" }}>read-only</span>}
@@ -4257,7 +4270,7 @@ function CreateIssue({ state, close, onCreate }) {
   >
         <div className="flex items-center">
           <h2 className="text-lg font-semibold">New issue</h2>
-          <span className="mono text-xs ml-2" style={{ color: "var(--dim)" }}>
+          <span className="meta text-xs ml-2" style={{ color: "var(--dim)" }}>
             {state.mode === "synced" ? "key assigned on create" : `${project?.key ?? ws?.keyPrefix}-${state.nextKey}`}
           </span>
           <button
@@ -4390,7 +4403,7 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
  if(kind==="triage"){
    const queue=issues.filter(i=>i.status!=="done"&&(i.priority==="urgent"||i.priority==="high"||i.blocked));
    return <div><h1 className="text-2xl font-semibold">Triage</h1><p className="text-sm mt-1" style={{color:"var(--dim)"}}>Urgent, high and blocked open work, live from your issues. Accept moves it to In progress; open to edit.</p>
-   <div className="space-y-2 mt-4">{queue.map(i=><div key={i.id} className="glass p-3 flex flex-wrap gap-2 items-center"><span className="mono text-xs">{i.key}</span><button type="button" className="font-medium text-left flex-1 min-w-40" onClick={()=>openIssue(i.id)} aria-label={`Open ${i.key}: ${i.title}`}>{i.title}</button><span className="pill">{i.priority}{i.blocked?" · blocked":""} · {statusLabel(i.status)}</span>{i.status==="inprogress"
+   <div className="space-y-2 mt-4">{queue.map(i=><div key={i.id} className="glass p-3 flex flex-wrap gap-2 items-center"><span className="key">{i.key}</span><button type="button" className="font-medium text-left flex-1 min-w-40" onClick={()=>openIssue(i.id)} aria-label={`Open ${i.key}: ${i.title}`}>{i.title}</button><span className="pill">{i.priority}{i.blocked?" · blocked":""} · {statusLabel(i.status)}</span>{i.status==="inprogress"
      ? <button type="button" className="btn btn-sm" disabled title="Already in progress — open it to unblock or move it">Already in progress</button>
      : <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={()=>patchIssue(i.id,{status:"inprogress"},`${i.key} triaged to In progress`)}>Accept → In progress</button>}</div>)}
    {queue.length===0&&<p className="glass p-4 text-sm">Triage queue is clear.</p>}</div></div>;
@@ -4454,8 +4467,8 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
  </form>
  <div className="space-y-2 mt-4">{items.map(item=>{const d=item.data||{};return <div key={item.id} className="glass p-3 flex flex-wrap gap-2 items-center">
    <span className="font-medium flex-1 min-w-40">{d.title||d.name||"Untitled"}</span>
-   {d.projectKey&&<span className="pill mono">{d.projectKey}</span>}{d.category&&<span className="pill">{d.category}</span>}{d.status&&<span className="pill">{d.status}</span>}{d.severity&&<span className="pill">{d.severity}</span>}{d.priority&&d.priority!=="medium"&&<span className="pill">{d.priority}</span>}{d.sla&&<span className="pill">{`SLA: ${d.sla}`}</span>}
-   {kind==="automation"&&<span className="text-xs mono" style={{color:"var(--dim)"}}>{`When ${d.when} · If ${d.ifField} = ${d.ifValue} · Then ${d.thenAction}${d.thenValue?` ${d.thenValue}`:""}`}</span>}
+   {d.projectKey&&<span className="pill key">{d.projectKey}</span>}{d.category&&<span className="pill">{d.category}</span>}{d.status&&<span className="pill">{d.status}</span>}{d.severity&&<span className="pill">{d.severity}</span>}{d.priority&&d.priority!=="medium"&&<span className="pill">{d.priority}</span>}{d.sla&&<span className="pill">{`SLA: ${d.sla}`}</span>}
+   {kind==="automation"&&<span className="text-xs meta" style={{color:"var(--dim)"}}>{`When ${humanize(d.when)} · If ${humanize(d.ifField)} is ${d.ifValue} · Then ${humanize(d.thenAction)}${d.thenValue?` — ${d.thenValue}`:""}`}</span>}
    {kind==="workflows"&&<span className="text-xs">{(d.statuses||[]).join(" → ")} · board columns</span>}
    {(kind==="service"||kind==="incidents")&&<select aria-label="Status" value={d.status||"open"} disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onChange={e=>patch(item,{status:e.target.value})}><option>open</option><option>in_progress</option><option>investigating</option><option>resolved</option><option>closed</option></select>}
    {kind==="automation"&&<button className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={()=>patch(item,{enabled:d.enabled===false})}>{d.enabled===false?"Enable":"Disable"}</button>}
@@ -4465,7 +4478,7 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
      : <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={()=>setConfirmId(item.id)}>Delete</button>}
  </div>;})}
  {items.length===0&&<p className="glass p-4 text-sm" style={{color:"var(--dim)"}}>Nothing here yet — add the first one above.</p>}</div>
- {kind==="automation"&&<section className="glass p-4 mt-4" aria-label="Automation log"><h2 className="font-semibold">Automation log</h2>{logs.length===0?<p className="text-sm mt-1" style={{color:"var(--dim)"}}>No firings yet. Create or move a matching issue and it will appear here.</p>:logs.slice(0,20).map(l=><p key={l.id} className="text-sm mt-1 mono">{l.data?.at} · {l.data?.ruleName} · {l.data?.event} · {l.data?.issueKey} · {l.data?.result}</p>)}</section>}
+ {kind==="automation"&&<section className="glass p-4 mt-4" aria-label="Automation log"><h2 className="font-semibold">Automation log</h2>{logs.length===0?<p className="text-sm mt-1" style={{color:"var(--dim)"}}>No firings yet. Create or move a matching issue and it will appear here.</p>:logs.slice(0,20).map(l=><p key={l.id} className="text-sm mt-1.5 meta" style={{color:"var(--dim)"}}><span style={{color:"var(--text)",fontWeight:550}}>{l.data?.ruleName}</span>{l.data?.issueKey?<> · <span className="key">{l.data.issueKey}</span></>:null} · {humanize(l.data?.event)} · {l.data?.result} · {formatIST(l.data?.at)}</p>)}</section>}
  </div>;
 }
 
@@ -4568,7 +4581,7 @@ function Palette({ state, issues, close, go, openIssue, onCreate, canEdit = true
     onMouseEnter={() => setCursor(idx)}
   >
                 <span className="flex-1 truncate">{r.label}</span>
-                <span className="mono text-[11px]" style={{ color: "var(--dim)" }}>{r.hint}</span>
+                <span className="meta text-[11px]" style={{ color: "var(--dim)" }}>{r.hint}</span>
               </button>
             </li>)}
           {serverNote && <li className="px-4 py-2 text-xs" style={{ color: "var(--dim)" }}>{serverNote}</li>}
@@ -4633,7 +4646,7 @@ function Standup({ state, issues, activeSprint, close, openIssue }) {
   />
       <div className="relative glass p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="flex items-center">
-          <p className="mono text-xs" style={{ color: "var(--dim)" }}>
+          <p className="meta text-xs" style={{ color: "var(--dim)" }}>
             STANDUP · {activeSprint?.name} · {people.length ? `${idx + 1} of ${people.length}` : "no one"}
           </p>
           <button
@@ -4656,7 +4669,7 @@ function Standup({ state, issues, activeSprint, close, openIssue }) {
     onClick={() => openIssue(i.id)}
     aria-label={`Open ${i.key}: ${i.title}, ${statusLabel(i.status)}`}
   >
-                  <span className="mono text-xs">{i.key}</span>
+                  <span className="key">{i.key}</span>
                   <span className="flex-1 truncate">{i.title}</span>
                   <span className="text-xs" style={{ color: "var(--dim)" }}>{statusLabel(i.status)}</span>
                 </button>)}
