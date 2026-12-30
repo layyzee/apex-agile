@@ -22,11 +22,11 @@ export const dynamic = "force-dynamic";
 // Writes are bulk jsonb_to_recordset inserts with deterministic ids
 // (derived from workspace + natural key) and ON CONFLICT DO NOTHING, so a
 // reset is a handful of queries and two tabs seeding at once converge
-// instead of duplicating. Marker demo_seeded_v4: a v2 workspace auto-
+// instead of duplicating. Marker demo_seeded_v5: a v2 workspace auto-
 // upgrades on next demo boot (bootstrap flags demoNeedsSeed, client posts
 // here once).
 const DEMO_WORKSPACE_NAME = "Apex Demo — 5 projects";
-const SEED_MARKER = "demo_seeded_v4"; // keep in sync with app/api/bootstrap
+const SEED_MARKER = "demo_seeded_v5"; // keep in sync with app/api/bootstrap
 const PEOPLE = ["Priya Nair", "Arjun Mehta", "Sara Thomas", "Dev Patel", "Balaji Palani", "Meera Iyer", "Kavya Reddy"];
 const PROJECTS = [
  {
@@ -443,7 +443,7 @@ function generate(user, ws, now) {
 
   PROJECTS.forEach((p, pi) => {
     const extra = EXTRA[p.key];
-    const rand = rng(`apex-demo-v4:${p.key}`);
+    const rand = rng(`apex-demo-v5:${p.key}`);
     const team = Array.from({ length: extra.team }, (_, i) => PEOPLE[(pi + i) % PEOPLE.length]);
     const projectId = detId(ws.id, `project:${p.key}`);
     projects.push({ id: projectId, workspace_id: ws.id, key: p.key, name: p.name, lead_user_id: user.id });
@@ -603,7 +603,7 @@ function generate(user, ws, now) {
       const profiles = [
         { n: 18, target: 54, doneCount: 7, donePct: 0.50, progress: 4, review: 2, blocked: 1 },
         { n: 17, target: 48, doneCount: 8, donePct: 0.65, progress: 3, review: 2, blocked: 0 },
-        { n: 19, target: 56, doneCount: 6, donePct: 0.39, progress: 5, review: 3, blocked: 2 },
+        { n: 19, target: 56, doneCount: 6, donePct: 0.39, progress: 4, review: 3, blocked: 2 },
         { n: 16, target: 44, doneCount: 7, donePct: 0.59, progress: 3, review: 2, blocked: 0 },
         { n: 18, target: 50, doneCount: 5, donePct: 0.36, progress: 4, review: 3, blocked: 1 },
       ];
@@ -674,14 +674,14 @@ function generate(user, ws, now) {
         // Top of backlog is the oldest, groomed work; the tail is newer
         // rough captures. (Bootstrap returns newest first and the client
         // orders oldest-first, so this ordering is the backlog order.)
-        const createdDaysAgo = refined
-          ? 46 - (i / Math.max(1, refinedCount)) * 18 + rand() * 2
-          : 20 - ((i - refinedCount) / Math.max(1, total - refinedCount)) * 17 + rand();
+        // Strictly decreasing age with i (no jitter): backlog order,
+        // issue keys and priority all descend together, no inversions.
+        const createdDaysAgo = 48 - i * (44 / Math.max(1, total));
         addIssue({
           title: refined ? (backlogTopTitles[i] || nextGenerated()) : nextGenerated(),
           sprintIdx: null, status: "todo",
           points: refined ? pick(rand, [2, 3, 3, 5, 5, 8]) : 0,
-          priority: refined ? pick(rand, ["high", "medium", "medium"]) : pick(rand, ["low", "medium", "low"]),
+          priority: i < Math.ceil(refinedCount / 2) ? "high" : refined ? "medium" : "low",
           type,
           assignee: refined && rand() < 0.5 ? team[Math.floor(rand() * team.length)] : "Unassigned",
           refined, createdDaysAgo,

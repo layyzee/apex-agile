@@ -381,7 +381,7 @@ function Shell({ state, setState, bootNotice }) {
       const next = await loadWorkspaceData(state.user, state.workspaces, state.workspaceId, state.projects || []);
       // Imported issues land in the backlog, as the import copy promises.
       next.issues = next.issues.map((i) => before.has(i.id) ? i : { ...i, sprintId: null });
-      next.activity = [`Imported ${res.imported} issues from Jira CSV`, ...next.activity].slice(0, 30);
+      next.activity = [`Imported ${issueLabel(res.imported)} from Jira CSV`, ...next.activity].slice(0, 30);
       setState(next);
       return res;
     }
@@ -862,7 +862,7 @@ function Landing({ state, onExplore, bootNotice }) {
                       {preview.filter((i) => i.status === col.id).slice(0, 2).map((i) => <div key={i.id} className="rounded-[10px] p-2.5 text-[13px] leading-snug" style={{ background: "var(--surface-solid)", border: "1px solid var(--border)" }}>
                           {i.title}
                           <p className="mono text-[11px] mt-1.5" style={{ color: "var(--dim)" }}>
-                            {i.key} · {i.points} pts
+                            {i.key} · {ptsLabel(i.points)}
                           </p>
                         </div>)}
                     </div>
@@ -944,6 +944,20 @@ function Landing({ state, onExplore, bootNotice }) {
 
 /* ---- shared helpers (portfolio, capacity, reports) ---- */
 const sumPts = (list) => list.reduce((a, i) => a + (i.points || 0), 0);
+const ptsLabel = (n) => `${n} ${n === 1 ? "pt" : "pts"}`;
+const issueLabel = (n) => `${n} ${n === 1 ? "issue" : "issues"}`;
+const PRI_RANK = { urgent: 0, high: 1, medium: 2, low: 3 };
+const keyNum = (i) => { const n = parseInt(String(i.key || "").split("-").pop(), 10); return Number.isFinite(n) ? n : 0; };
+// Sprint window from real dates so board + reports agree: day 0 = start
+// date, today = elapsed days, length = inclusive duration.
+function sprintWindow(sprint) {
+  const start = sprint?.startsOn ? Date.parse(sprint.startsOn) : NaN;
+  const end = sprint?.endsOn ? Date.parse(sprint.endsOn) : NaN;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  const length = Math.round((end - start) / 86400000) + 1;
+  const today = Math.max(0, Math.min(length - 1, Math.floor((Date.now() - start) / 86400000)));
+  return { start, end, length, today };
+}
 const normStatus = (v) => {
   const n = String(v || "todo").toLowerCase().replace(/[\s-]+/g, "_");
   return ({ to_do: "todo", todo: "todo", in_progress: "inprogress", inprogress: "inprogress",
@@ -985,13 +999,15 @@ function projectHealth(proj, issues, sprints) {
   const open = list.filter((i) => i.status !== "done");
   const done = list.filter((i) => i.status === "done");
   const blocked = open.filter((i) => i.blocked).length;
-  const high = open.filter((i) => i.priority === "urgent" || i.priority === "high").length;
+  const highAll = open.filter((i) => i.priority === "urgent" || i.priority === "high").length;
   const active = sprints.find((sp) => sp.state === "active" && sprintInProject(sp, proj, issues)) || null;
   const activeList = active ? list.filter((i) => i.sprintId === active.id) : [];
   const vel = velocityFor(sprints.filter((sp) => sprintInProject(sp, proj, issues)), issues);
   const activePts = sumPts(activeList);
   const activeDonePts = sumPts(activeList.filter((i) => i.status === "done"));
   const sprintPct = activePts ? Math.round(activeDonePts / activePts * 100) : 0;
+  // Health judges the active sprint, not backlog priority volume.
+  const high = activeList.filter((i) => i.status !== "done" && (i.priority === "urgent" || i.priority === "high")).length;
   const label = !active ? "No active sprint"
     : blocked >= 2 || sprintPct < 40 ? "At risk"
     : blocked === 1 || sprintPct < 50 || high >= 6 ? "Watch"
@@ -1000,15 +1016,16 @@ function projectHealth(proj, issues, sprints) {
     backlog: list.filter((i) => !i.sprintId && i.status !== "done"),
     pct: active ? sprintPct : (list.length ? Math.round(done.length / list.length * 100) : 0) };
 }
-function burndownData(issues, sprintId, todayIdx = 6) {
+function burndownData(issues, sprintId, todayIdx = 6, length = 11) {
   const sprintIssues = issues.filter((i) => (Array.isArray(sprintId)?sprintId:[sprintId]).includes(i.sprintId));
   const total = sprintIssues.reduce((a, i) => a + i.points, 0);
-  return Array.from({ length: 11 }, (_, day) => {
+  const last = Math.max(1, length - 1);
+  return Array.from({ length }, (_, day) => {
     const done = sprintIssues.filter((i) => i.completedDay !== null && i.completedDay <= day).reduce((a, i) => a + i.points, 0);
     return {
-      day: `D${day}`,
+      day: `D${day + 1}`,
       remaining: day <= todayIdx ? total - done : null,
-      ideal: Math.round(total * (10 - day) / 10)
+      ideal: Math.round(total * (last - day) / last)
     };
   });
 }
@@ -1311,7 +1328,10 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
             <button type="button" className="btn btn-sm btn-ghost shrink-0" onClick={() => go("reports")}>Full reports</button>
           </div>
           <div className="h-44 mt-2 min-w-0">
-            <Chart kind="line" data={burndownData(issues, activeSprint?.ids || activeSprint?.id, state.todayIdx ?? 6)}
+            <Chart kind="line" data={(() => { const w = sprintWindow(activeSprint); const t = state.todayIdx ?? 6;
+              const mapped = issues.map((i) => ({ ...i, completedDay: i.completedDay === null || i.completedDay === undefined ? null
+                : w ? Math.max(0, Math.min(w.today, w.today - (t - i.completedDay))) : i.completedDay }));
+              return burndownData(mapped, activeSprint?.ids || activeSprint?.id, w ? w.today : t, w ? w.length : 11); })()}
               xLabel="Sprint day" yLabel="Remaining points"
               series={[
                 { key: "remaining", name: "Remaining points", color: "var(--accent)" },
@@ -1332,7 +1352,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
               onClick={() => drill({ assignee: w.name })}>
                 <span className="flex justify-between gap-2 text-sm">
                   <span className="font-medium truncate">{w.name}</span>
-                  <span className="mono text-xs shrink-0" style={{ color: "var(--dim)" }}>{w.open} issues · {w.points} pts</span>
+                  <span className="mono text-xs shrink-0" style={{ color: "var(--dim)" }}>{issueLabel(w.open)} · {ptsLabel(w.points)}</span>
                 </span>
                 <span className="block h-2 rounded-full mt-1" style={{ background: "var(--border)" }}>
                   <span className="block h-2 rounded-full" style={{ width: `${w.points / maxPts * 100}%`, background: "var(--accent)", transition: "width .5s ease" }} />
@@ -1376,7 +1396,7 @@ function IssueCard({ issue, canEdit, openIssue, patchIssue, columns=STATUSES }) 
         <span className="card-title text-sm font-medium leading-snug block pr-9">{issue.title}</span>{(issue.projectKey||issue.epic)&&<span className="block text-[11px] mt-1 truncate" style={{color:"var(--dim)"}}>{issue.projectKey}{issue.epic?` · ${issue.epic}`:""}{issue.component?` · ${issue.component}`:""}</span>}
         <span className="card-meta mono text-[11px] mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5" style={{ color: "var(--dim)" }}>
           <span>{issue.key}</span>
-          <span aria-hidden>·</span><span>{issue.points ? `${issue.points} pts` : "Unestimated"}</span>
+          <span aria-hidden>·</span><span>{issue.points ? ptsLabel(issue.points) : "Unestimated"}</span>
 {issue.priority !== "medium" && <span className="ml-auto inline-flex items-center gap-1 pill">
             <span className="w-1.5 h-1.5 rounded-full" style={{ background: priColor[issue.priority] }} />
             {issue.priority}
@@ -1472,7 +1492,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
     onChange={(e) => setFAssignee(e.target.value)}
   >
               <option value="">Everyone</option>
-              {[...new Set([...state.members.map(m=>m.name),...issues.map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
+              {[...new Set([...state.members.map(m=>m.name),...(state.issues||[]).map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Priority
@@ -1510,10 +1530,10 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
 
       <div className="mt-4 space-y-3">
         {lanes.map((lane)=>{const isCollapsed=collapsed[lane.id];return <section key={lane.id} aria-label={swim==="off"?"Board":`Swimlane ${lane.label}`} className={swim==="off"?"":"glass p-3"}>
-          {swim!=="off"&&<button type="button" className="w-full flex items-center gap-2.5 text-left px-1 py-1.5 mb-2" aria-expanded={!isCollapsed} onClick={()=>setCollapsed(c=>({...c,[lane.id]:!c[lane.id]}))}><span aria-hidden>{isCollapsed?"▸":"▾"}</span><span className="font-semibold text-sm">{lane.label}</span><span className="mono text-xs ml-auto shrink-0 pill" style={{color:"var(--dim)"}}>{lane.issues.length} issues · {lane.issues.reduce((a,i)=>a+i.points,0)} pts</span></button>}
+          {swim!=="off"&&<button type="button" className="w-full flex items-center gap-2.5 text-left px-1 py-1.5 mb-2" aria-expanded={!isCollapsed} onClick={()=>setCollapsed(c=>({...c,[lane.id]:!c[lane.id]}))}><span aria-hidden>{isCollapsed?"▸":"▾"}</span><span className="font-semibold text-sm">{lane.label}</span><span className="mono text-xs ml-auto shrink-0 pill" style={{color:"var(--dim)"}}>{issueLabel(lane.issues.length)} · {ptsLabel(lane.issues.reduce((a,i)=>a+i.points,0))}</span></button>}
           {!isCollapsed&&<div className="board-grid grid gap-3 items-start overflow-x-auto pb-2" style={{"--cols":columns.length,gridTemplateColumns:`repeat(${columns.length},minmax(210px,1fr))`}}>
             {columns.map((col)=>{const colIssues=lane.issues.filter(i=>i.status===col.id).sort((a,b)=>a.order-b.order);const limit=state.wip[col.id]??99;const over=swim==="off"&&colIssues.length>limit;const dropKey=`${lane.id}:${col.id}`;return <section key={col.id} aria-label={`${col.label} column${swim!=="off"?` in ${lane.label}`:""}`} className={`glass p-3 board-column ${overCol===dropKey?"col-over":""}`} onDragOver={(e)=>{e.preventDefault();setOverCol(dropKey);}} onDragLeave={()=>setOverCol(null)} onDrop={(e)=>{e.preventDefault();setOverCol(null);const id=e.dataTransfer.getData("text/issue-id");const issue=issues.find(i=>i.id===id);if(issue&&issue.status!==col.id){patchIssue(id,{status:col.id},`${issue.key} moved to ${col.label}`);if(swim==="off"&&colIssues.length+1>limit)setToast(`${col.label} is over its WIP limit of ${limit}. Finish before starting more.`);}}}>
-              <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pb-2.5 min-h-8"><h2 className="text-sm font-semibold truncate">{col.label}</h2><span className="mono text-xs shrink-0" style={{color:over?"var(--warn)":"var(--dim)"}}>{colIssues.length}{swim==="off"&&limit<99?` / ${limit}`:""}</span>{over&&<span className="pill text-xs font-semibold shrink-0" style={{color:"var(--warn)"}}>over WIP</span>}<span className="mono text-xs ml-auto shrink-0" style={{color:"var(--dim)"}}>{colIssues.reduce((a,i)=>a+i.points,0)} pts</span></header>
+              <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pb-2.5 min-h-8"><h2 className="text-sm font-semibold truncate">{col.label}</h2><span className="mono text-xs shrink-0" style={{color:over?"var(--warn)":"var(--dim)"}}>{colIssues.length}{swim==="off"&&limit<99?` / ${limit}`:""}</span>{over&&<span className="pill text-xs font-semibold shrink-0" style={{color:"var(--warn)"}}>over WIP</span>}<span className="mono text-xs ml-auto shrink-0" style={{color:"var(--dim)"}}>{ptsLabel(colIssues.reduce((a,i)=>a+i.points,0))}</span></header>
               <div className="space-y-2">{colIssues.map(i=><IssueCard key={i.id} issue={i} canEdit={canEdit} openIssue={openIssue} patchIssue={patchIssue} columns={columns}/>)}
               {colIssues.length===0&&<p className="text-xs px-1 py-3" style={{color:"var(--dim)"}}>Nothing here{activeFilters?" with these filters":""}.</p>}</div>
             </section>;})}
@@ -1535,14 +1555,16 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
   const [sprintName, setSprintName] = useState("");
   const [sprintGoal, setSprintGoal] = useState("");
   const [dropSprint, setDropSprint] = useState(null);
-  const backlogAll = issues.filter((i) => !i.sprintId).sort((a, b) => a.order - b.order);
+  const backlogAll = issues.filter((i) => !i.sprintId).sort((a, b) => a.order - b.order || keyNum(a) - keyNum(b));
   const q = query.trim().toLowerCase();
   const backlog = backlogAll.filter((i) => !q ||
     `${i.key} ${i.title} ${i.assignee || ""} ${i.epic || ""} ${i.category || ""}`.toLowerCase().includes(q));
   const groupKey = (i) => groupBy === "epic" ? (i.epic || i.category || "No epic")
     : groupBy === "priority" ? i.priority : null;
   const ordered = groupBy === "order" ? backlog
-    : [...backlog].sort((a, b) => String(groupKey(a)).localeCompare(String(groupKey(b))) || a.order - b.order);
+    : [...backlog].sort((a, b) => groupBy === "priority"
+        ? (PRI_RANK[a.priority] ?? 9) - (PRI_RANK[b.priority] ?? 9) || a.order - b.order || keyNum(a) - keyNum(b)
+        : String(groupKey(a)).localeCompare(String(groupKey(b))) || a.order - b.order || keyNum(a) - keyNum(b));
   const shown = ordered.slice(0, visible);
   // Planning stack: active + planned (upcoming) sprints above the backlog.
   const stack = state.sprints
@@ -1580,7 +1602,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
   const bulk = (patch, label) => {
     if (!canEdit || selected.length === 0) return;
     selected.forEach((id) => patchIssue(id, patch));
-    update((st) => ({ ...st, activity: [`Bulk edit: ${selected.length} issues ${label}`, ...st.activity] }));
+    update((st) => ({ ...st, activity: [`Bulk edit: ${issueLabel(selected.length)} ${label}`, ...st.activity] }));
     setToast(`${selected.length} issue(s) ${label}.`);
     setSelected([]);
   };
@@ -1604,7 +1626,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
           <p className="text-sm mt-1 max-w-xl" style={{ color: "var(--dim)" }}>
             Planned sprints sit above the backlog. Drag work up into a sprint,
             or select issues and plan them in bulk.{" "}
-            {backlogAll.length} issues · {sumPts(backlogAll)} estimated points · {backlogAll.filter((i) => !i.points).length} unestimated waiting.
+            {issueLabel(backlogAll.length)} · {sumPts(backlogAll)} estimated points · {backlogAll.filter((i) => !i.points).length} unestimated waiting.
           </p>
         </div>
         <div className="glass px-3 py-2">
@@ -1691,7 +1713,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                       <span className="block truncate">{i.title}</span>
                     </button>
                     <span className="pill text-xs shrink-0 hidden sm:inline-flex">{statusLabel(i.status)}</span>
-                    <span className="mono text-xs shrink-0" style={{ color: "var(--dim)" }}>{i.points} pts</span>
+                    <span className="mono text-xs shrink-0" style={{ color: "var(--dim)" }}>{ptsLabel(i.points)}</span>
                     <button type="button" className="btn btn-sm btn-ghost shrink-0" disabled={!canEdit}
                       aria-label={`Move ${i.key} back to backlog`}
                       onClick={() => patchIssue(i.id, { sprintId: null }, `${i.key} returned to backlog`)}>
@@ -1715,7 +1737,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
       <div className="flex flex-wrap items-center gap-2 mt-6">
         <h2 className="font-semibold mr-auto">Backlog
           <span className="text-sm font-normal ml-2" style={{ color: "var(--dim)" }}>
-            {backlog.length} of {backlogAll.length} · {sumPts(backlog)} pts
+            {backlog.length} of {backlogAll.length} · {ptsLabel(sumPts(backlog))}
           </span>
         </h2>
         <input aria-label="Search backlog" value={query} onChange={(e) => { setQuery(e.target.value); setVisible(50); }}
@@ -1731,7 +1753,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
       </div>
 
       {selected.length > 0 && <div className="glass p-3 mt-3 flex flex-wrap gap-2 items-center apex-rise" aria-label="Bulk edit bar">
-          <span className="text-sm font-semibold">{selected.length} selected · {sumPts(backlogAll.filter((i) => selected.includes(i.id)))} pts</span>
+          <span className="text-sm font-semibold">{selected.length} selected · {ptsLabel(sumPts(backlogAll.filter((i) => selected.includes(i.id))))}</span>
           <select aria-label="Bulk plan into sprint" defaultValue="" disabled={!canEdit} className="max-w-full"
             onChange={(e) => { const sp = stack.find((x) => x.id === e.target.value); if (sp) planInto(selected, sp); }}>
             <option value="">Plan into sprint…</option>
@@ -1740,7 +1762,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
           <select aria-label="Bulk assign to" defaultValue="" disabled={!canEdit}
             onChange={(e) => { if (e.target.value) bulk({ assignee: e.target.value }, `assigned to ${e.target.value}`); }}>
             <option value="">Assign to…</option>
-            {[...new Set([...state.members.map(m=>m.name),...issues.map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
+            {[...new Set([...state.members.map(m=>m.name),...(state.issues||[]).map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
           <select aria-label="Bulk set priority" defaultValue="" disabled={!canEdit}
             onChange={(e) => { if (e.target.value) bulk({ priority: e.target.value }, `set to ${e.target.value} priority`); }}>
@@ -1782,7 +1804,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                 </span>}
               </button>
               <span className="mono text-xs hidden sm:inline" style={{ color: priColor[issue.priority] }}>{issue.priority}</span>
-              <span className="mono text-xs shrink-0" style={{ color: "var(--dim)" }}>{issue.points ? `${issue.points} pts` : "Unestimated"}</span>
+              <span className="mono text-xs shrink-0" style={{ color: "var(--dim)" }}>{issue.points ? ptsLabel(issue.points) : "Unestimated"}</span>
               <button type="button" className="btn btn-sm btn-ghost !px-2 shrink-0" disabled={!canEdit || idx === 0}
                 aria-label={`Move ${issue.key} up`} onClick={() => moveBy(issue.id, -1)}>↑</button>
               <button type="button" className="btn btn-sm btn-ghost !px-2 shrink-0" disabled={!canEdit || idx === backlogAll.length - 1}
@@ -1859,7 +1881,7 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
     onChange={(e) => setFilter({ ...filter, assignee: e.target.value || void 0 })}
   >
             <option value="">Everyone</option>
-            {[...new Set([...state.members.map(m=>m.name),...issues.map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
+            {[...new Set([...state.members.map(m=>m.name),...(state.issues||[]).map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </label>
         <label className="text-xs font-medium">Priority
@@ -1911,7 +1933,7 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
             <span className="mono text-xs hidden sm:inline" style={{ color: priColor[issue.priority] }}>
               {issue.priority}
             </span>
-            <span className="mono text-xs" style={{ color: "var(--dim)" }}>{issue.points} pts</span>
+            <span className="mono text-xs" style={{ color: "var(--dim)" }}>{ptsLabel(issue.points)}</span>
             <select
     aria-label={`Status of ${issue.key}`}
     value={issue.status}
@@ -2037,7 +2059,7 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
                 aria-label={`${donePts} of ${pts} points done`}>
                 <div className="h-2 rounded-full" style={{ width: `${pct}%`, background: "var(--accent)", transition: "width .5s ease" }} />
               </div>
-              <p className="mono text-xs mt-1.5" style={{ color: "var(--dim)" }}>{donePts}/{pts} pts · {list.length} issues</p>
+              <p className="mono text-xs mt-1.5" style={{ color: "var(--dim)" }}>{donePts}/{pts} pts · {issueLabel(list.length)}</p>
               <div className="flex flex-wrap gap-1.5 mt-3">
                 {list.slice(0, 24).map((i) => <button key={i.id} type="button" className="btn btn-sm"
                     onClick={() => openIssue(i.id)} aria-label={`Open ${i.key}: ${i.title}, ${statusLabel(i.status)}`}>
@@ -2130,6 +2152,12 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
   const activeIds = activeList.map((sp) => sp.id);
   const sprintIssues = scopeIssues.filter((i) => activeIds.includes(i.sprintId));
   const vel = velocityFor(scopeSprints, scopeIssues);
+  // Board and reports share the sprint's real dates: day 1 = starts_on.
+  const win = sprintWindow(activeList[0]);
+  const sprintToday = win ? win.today : todayIdx;
+  const sprintLength = win ? win.length : 11;
+  const toSprintDay = (dayIdx) => dayIdx === null || dayIdx === undefined ? null
+    : win ? sprintToday - (todayIdx - dayIdx) : dayIdx;
 
   // Transitions (optional backend data), scoped + normalised to day index.
   const transitions = (Array.isArray(state.transitions) ? state.transitions : [])
@@ -2151,18 +2179,18 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
 
   // Burndown / burnup (active sprint scope)
   const burnIssues = sprintIssues.map((i) => {
-    const d = doneDayOf(i);
+    const d = toSprintDay(doneDayOf(i));
     return { ...i, completedDay: i.status === "done"
-      ? Math.max(0, Math.min(todayIdx, d === null || d === undefined ? todayIdx : d))
+      ? Math.max(0, Math.min(sprintToday, d === null || d === undefined ? sprintToday : d))
       : null };
   });
-  const burndown = burndownData(burnIssues, activeIds, todayIdx);
+  const burndown = burndownData(burnIssues, activeIds, sprintToday, sprintLength);
   const burnTotal = sumPts(sprintIssues);
   const burnDone = sumPts(sprintIssues.filter((i) => i.status === "done"));
-  const burnup = days.map((day) => ({
-    day: `D${day}`,
-    scope: sumPts(sprintIssues.filter((i) => (i.createdDay ?? 0) <= day)),
-    completed: day <= todayIdx
+  const burnup = Array.from({ length: sprintLength }, (_, day) => ({
+    day: `D${day + 1}`,
+    scope: sumPts(sprintIssues.filter((i) => (toSprintDay(i.createdDay ?? 0) ?? 0) <= day)),
+    completed: day <= sprintToday
       ? sumPts(burnIssues.filter((i) => i.completedDay !== null && i.completedDay <= day)) : null,
   }));
 
@@ -2187,21 +2215,22 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
 
   // CFD
   const statusAt = (i, day) => {
-    const tr = transByIssue.get(i.id) || [];
+    const tr = (transByIssue.get(i.id) || []).map((t) => ({ ...t, day: toSprintDay(t.day) }));
     if (tr.length) {
       if (tr[0].day > day) return "todo";
       let st = tr[0].from || "todo";
       tr.forEach((t) => { if (t.day <= day) st = t.to; });
       return st;
     }
-    if ((i.createdDay ?? 0) > day) return null;
-    if (i.completedDay !== null && i.completedDay !== undefined && i.completedDay <= day) return "done";
+    if ((toSprintDay(i.createdDay ?? 0) ?? 0) > day) return null;
+    const cd = toSprintDay(i.completedDay);
+    if (cd !== null && cd !== undefined && cd <= day) return "done";
     return i.status === "done" ? "inprogress" : i.status;
   };
-  const cfd = days.map((day) => {
-    const row = { day: `D${day}`, "To do": 0, "In progress": 0, "In review": 0, Done: 0 };
+  const cfd = Array.from({ length: sprintLength }, (_, day) => {
+    const row = { day: `D${day + 1}`, "To do": 0, "In progress": 0, "In review": 0, Done: 0 };
     sprintIssues.forEach((i) => {
-      const st = day >= todayIdx ? i.status : statusAt(i, day);
+      const st = day >= sprintToday ? i.status : statusAt(i, day);
       if (st) row[statusLabel(st)] = (row[statusLabel(st)] || 0) + 1;
     });
     return row;
@@ -2332,7 +2361,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
           ? <p className="text-sm mt-3" style={{ color: "var(--dim)" }}>No active sprint in this scope. Start one from Sprints and the burndown lights up.</p>
           : <>
             <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>
-              {activeList.map((sp) => sp.name).join(" + ")} — remaining points by sprint day against the ideal line.
+              {activeList.map((sp) => `${sp.name}${sp.startLabel ? ` (${sp.startLabel} – ${sp.endLabel})` : ""}`).join(" + ")} — remaining points by sprint day (today is day {sprintToday + 1} of {sprintLength}) against the ideal line.
             </p>
             {chartBox(<Chart kind="line" data={burndown} xLabel="Sprint day" yLabel="Remaining points" series={[
               { key: "remaining", name: "Remaining points", color: "var(--accent)" },
@@ -2428,7 +2457,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
 
         {report === "cfd" && <>
           <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>
-            Active-sprint issues per status over the last 11 days{hasTransitions ? ", reconstructed from recorded transitions" : ", from created/completed days"}. Today reconciles to the board.
+            Active-sprint issues per status by sprint day{hasTransitions ? ", reconstructed from recorded transitions" : ", from created/completed days"}. Today reconciles to the board.
             A widening band means work is piling up there.
           </p>
           {chartBox(<Chart kind="area" data={cfd} xLabel="Day" yLabel="Issues" series={[
@@ -2979,7 +3008,7 @@ function Admin({ state, update, setToast, log, adminApi }) {
             <p className="text-sm font-medium">{preview.length} issue(s) ready to import:</p>
             <ul className="text-sm mt-1.5 space-y-1" style={{ color: "var(--dim)" }}>
               {preview.slice(0, 6).map((r, idx) => <li key={idx} className="mono text-xs">
-                  {r.title} · {r.priority} · {r.points} pts{synced ? "" : ` · ${r.assignee}`} · {statusLabel(r.status)}
+                  {r.title} · {r.priority} · {ptsLabel(r.points)}{synced ? "" : ` · ${r.assignee}`} · {statusLabel(r.status)}
                 </li>)}
             </ul>
             <button type="button" className="btn btn-primary mt-3" disabled={busy} onClick={async () => {
@@ -3019,7 +3048,7 @@ function Admin({ state, update, setToast, log, adminApi }) {
       }));
       return log(
         { ...s, issues: [...s.issues, ...imported], nextKey: key },
-        `Imported ${imported.length} issues from Jira CSV`
+        `Imported ${issueLabel(imported.length)} from Jira CSV`
       );
     });
     setCsv("");
@@ -3240,7 +3269,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
       `${issue.key} assigned to ${e.target.value}`
     )}
   >
-              {[...new Set([...state.members.map(m=>m.name),...issues.map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
+              {[...new Set([...state.members.map(m=>m.name),...(state.issues||[]).map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
               {!state.members.some((m) => m.name === issue.assignee) && <option value={issue.assignee}>{issue.assignee}</option>}
             </select>
           </label>
@@ -3480,7 +3509,7 @@ function CreateIssue({ state, close, onCreate }) {
     value={assignee}
     onChange={(e) => setAssignee(e.target.value)}
   >
-              {[...new Set([...state.members.map(m=>m.name),...issues.map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
+              {[...new Set([...state.members.map(m=>m.name),...(state.issues||[]).map(i=>i.assignee)])].map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium">Sprint
