@@ -8,43 +8,40 @@
 
 </div>
 
-A sprint workspace for Scrum Masters, built by one. When off-the-shelf tools left gaps in standups, refinement and release notes, I built the replacement — and kept the numbers honest.
+A sprint workspace for Scrum teams, built by a Scrum Master. Board, backlog, sprints, reports and docs in one calm place — metrics counted from your own issues, nothing invented.
 
-## ✨ What it does
+## What it does
 
-- **Board, backlog, sprints, epics** — issues with subtasks, comments, links and labels
-- **JQL-style filters** (`blocked = true`, `points >= 8`, `type = 'bug'`) with saved views
-- **Standup mode** — walk the board person by person, with a timer and blocker flagging in the call
-- **Reports from your own data** — velocity (completed sprints only), burndown, flow, workload
-- **Releases** with a CAB notes template you fill in — it does not invent rollback plans
-- **Pages, retro board, service desk queue, admin/RBAC view, audit log**
-- **Cmd+K palette**, keyboard shortcuts, dark mode, mobile bottom nav
-- **Accounts & workspaces** — sign in and your workspace is created automatically; the board syncs to it
-- **Invites** — 7-day invite links with a members/pending list
-- **Jira CSV import** — bring your existing backlog with you (file, paste, or sample)
+- **Board, backlog, issues, sprints** — drag to move, WIP limits, one-button filters, standup mode
+- **Reports that drill down** — burndown, velocity, cumulative flow and priority, all derived from the same issue data; click a chart to see the work behind it
+- **Pages** — planning notes and retros beside the work, linked to issues
+- **Roles, enforced on the server** — owner, admin, scrum master, developer, QA, viewer
+- **Invites** — 7-day invite links with role, members and pending list in Admin
+- **Jira CSV import** — file, paste, or sample, with imported count
+- **Keyboard first** — Cmd+K search, C to create, j/k to move, ? for shortcuts
+- **Accounts & workspaces** — sign in and your workspace syncs to Neon; signed out, a labelled demo runs in your browser only
 
-## 🧭 Honest status
+## Honest status
 
 Working product, still hardening — not a finished SaaS yet.
 
-- Signed in, board data syncs to your Neon workspace. Signed out, you get a demo that lives in your browser.
-- Some modules beyond the board still run on local data while they migrate.
-- No fake integrations: GitHub shows "not connected" until it really is. PRs can be linked by hand.
-- Every number on screen is counted from the data in front of you. No made-up metrics.
-- Zero budget by design: Vercel Hobby + Neon Free + Better Auth. No card on file.
+- Signed-in issues, pages, invites and roles sync to Neon and are enforced server-side.
+- Sprint assignment, WIP settings, comments and notifications still use a browser-local overlay in places; they are not yet shared across devices.
+- No invented metrics, no customer logos we don't have, no fake integrations.
+- Zero budget by design: Vercel Hobby + Neon Free + Neon Auth. No card on file.
 
-## 🛠️ Stack
+## Stack
 
-Next.js 16 · React 19 · Tailwind CSS 4 · Neon Postgres (Singapore, free tier) · Better Auth · Vercel
+Next.js 16 · React 19 · Tailwind CSS 4 · Neon Postgres (free tier) · Neon Auth · Vercel
 
-## ▶️ Run locally
+## Run locally
 
 ```bash
 npm install
 npm run dev   # http://localhost:3004
 ```
 
-Demo mode works with no environment variables. Accounts/board sync need Neon + Better Auth env vars configured.
+Demo mode works with no environment variables. Accounts/board sync need Neon + Neon Auth env vars configured.
 
 ---
 

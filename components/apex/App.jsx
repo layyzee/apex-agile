@@ -52,6 +52,15 @@ import {
   initials,
   statusLabel
 } from "./data";
+function ApexMark({ size = 32 }) {
+  return <span aria-hidden="true" className="grid place-items-center shrink-0" style={{ width: size, height: size, borderRadius: 9, background: "var(--accent)" }}>
+    <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 24 24" fill="none">
+      <path d="M3 19 L12 4 L21 19" stroke="var(--on-accent)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M7.5 19 L12 11.5 L16.5 19" stroke="var(--on-accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity=".55" />
+      <circle cx="12" cy="4" r="1.6" fill="var(--on-accent)" />
+    </svg>
+  </span>;
+}
 const uid = () => Math.random().toString(36).slice(2, 9);
 const priColor = {
   urgent: "var(--danger)",
@@ -381,10 +390,7 @@ function Shell({ state, setState }) {
   }
         <header className="flex flex-wrap items-center gap-2 py-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span
-    className="grid place-items-center w-8 h-8 rounded-[9px] text-sm font-bold shrink-0"
-    style={{ background: "var(--accent)", color: "var(--on-accent)" }}
-  >A</span>
+            <ApexMark />
             <select
     aria-label="Workspace"
     value={state.workspaceId}
@@ -702,7 +708,7 @@ function Landing({ state, onExplore }) {
   return <div className="min-h-screen">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 pb-20 pt-2">
         <header className="flex items-center gap-2 py-4">
-          <span className="grid place-items-center w-8 h-8 rounded-[9px] text-sm font-bold" style={{ background: "var(--accent)", color: "var(--on-accent)" }}>A</span>
+          <ApexMark />
           <span className="font-semibold tracking-tight whitespace-nowrap">Apex Agile</span>
           <span className="mono text-xs ml-1 hidden sm:inline whitespace-nowrap" style={{ color: "var(--dim)" }}>sprint workspace</span>
           <button type="button" className="btn btn-sm ml-auto" onClick={onExplore}>
@@ -713,13 +719,13 @@ function Landing({ state, onExplore }) {
         <div className="grid lg:grid-cols-2 gap-10 mt-8 lg:mt-14 items-start">
           <div>
             <h1 className="text-4xl sm:text-5xl font-semibold tracking-tight leading-[1.05]">
-              Sprint work,<br />without the chip soup.
+              Sprint work,<br />kept calm.
             </h1>
             <p className="mt-4 text-base leading-relaxed max-w-md" style={{ color: "var(--dim)" }}>
               A calm board, backlog, sprints, reports and docs in one place.
-              Cards show what matters; everything else is one keystroke away.
+              Cards show what matters. Everything else is one keystroke away.
               Built for teams who left Jira's density behind but still need
-              roles, WIP limits and honest metrics.
+              roles, WIP limits and metrics you can trace.
             </p>
             <ul className="mt-6 space-y-2.5 text-sm">
               {[
@@ -727,17 +733,13 @@ function Landing({ state, onExplore }) {
                 "Reports are derived from your issues. Click any chart to see the work behind it.",
                 "Owner, admin, scrum master, developer, QA and viewer roles, enforced on the server.",
                 "Keyboard first: ⌘K search, C to create, j/k to move, ? for the full list.",
-                "Runs on a ₹0 stack: Vercel Hobby, Neon Free, Neon Auth."
+                "Invite your team with a link; import your backlog from Jira CSV."
               ].map((line) => <li key={line} className="flex gap-2.5">
                   <span className="mt-[7px] w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "var(--accent)" }} />
                   <span>{line}</span>
                 </li>)}
             </ul>
-            <p className="mt-6 text-xs" style={{ color: "var(--dim)" }}>
-              No invented metrics, no customer logos we don't have. The preview
-              below is the labelled demo data, and everything in it works.
-            </p>
-
+            
             <div className="glass p-4 mt-8" aria-label="Demo board preview">
               <p className="mono text-xs mb-3" style={{ color: "var(--dim)" }}>
                 Demo preview · {active?.name} · {active?.goal}
@@ -822,7 +824,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go }) {
   const totalPts = sprintIssues.reduce((a, i) => a + i.points, 0);
   const donePts = sprintIssues.filter((i) => i.status === "done").reduce((a, i) => a + i.points, 0);
   const open = issues.filter((i) => i.status !== "done");
-  const urgent = open.filter((i) => i.priority === "urgent" || i.priority === "high");
+  const urgent = open.filter((i) => i.priority === "high");
   const backlog = issues.filter((i) => !i.sprintId && i.status !== "done");
   const pct = totalPts ? Math.round(donePts / totalPts * 100) : 0;
   const metrics = [
@@ -841,7 +843,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go }) {
     {
       label: "High priority open",
       value: String(urgent.length),
-      sub: "urgent and high, not done",
+      sub: "high priority, not done",
       onClick: () => drill({ priority: "high" })
     },
     {
@@ -1718,7 +1720,7 @@ function Reports({ state, issues, activeSprint, drill }) {
                 <YAxis tick={{ fontSize: 11 }} width={28} />
                 <Tooltip />
                 <Area isAnimationActive={false} type="monotone" dataKey="To do" stackId="1" stroke="#9aa1b1" fill="#9aa1b1" fillOpacity={0.35} />
-                <Area isAnimationActive={false} type="monotone" dataKey="In progress" stackId="1" stroke="#6366f1" fill="#6366f1" fillOpacity={0.45} />
+                <Area isAnimationActive={false} type="monotone" dataKey="In progress" stackId="1" stroke="#0f766e" fill="#0f766e" fillOpacity={0.45} />
                 <Area isAnimationActive={false} type="monotone" dataKey="In review" stackId="1" stroke="#b45309" fill="#b45309" fillOpacity={0.4} />
                 <Area isAnimationActive={false} type="monotone" dataKey="Done" stackId="1" stroke="#067647" fill="#067647" fillOpacity={0.4} />
               </AreaChart>
@@ -1760,7 +1762,7 @@ function Reports({ state, issues, activeSprint, drill }) {
   >
                   {byPriority.map((row) => <Cell
     key={row.name}
-    fill={row.name === "urgent" ? "#b42318" : row.name === "high" ? "#b45309" : "#6366f1"}
+    fill={row.name === "urgent" ? "#b42318" : row.name === "high" ? "#b45309" : "#0f766e"}
   />)}
                 </Bar>
               </BarChart>
@@ -2350,7 +2352,7 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
     onChange={(e) => setWsName(e.target.value)}
   />
             </label>
-            <button type="submit" className="btn btn-primary" disabled={!isAdmin || synced}>Save workspace</button>
+            {!synced && <button type="submit" className="btn btn-primary" disabled={!isAdmin}>Save workspace</button>}
             {synced && <p className="text-xs" style={{ color: "var(--dim)" }}>Renaming a synced workspace is not available yet.</p>}
           </form>
 
@@ -2401,19 +2403,14 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo }) {
               <p className="text-xs mono" style={{ color: "var(--dim)" }}>
                 {state.user?.email} · role: {synced ? roleLabel(state.realRole) : `${state.role} (preview)`}
               </p>
-              <button type="submit" className="btn btn-primary" disabled={synced}>Save profile</button>
+              {!synced && <button type="submit" className="btn btn-primary">Save profile</button>}
               {synced && <p className="text-xs" style={{ color: "var(--dim)" }}>Your name comes from your sign-in account.</p>}
             </form>
           </section>
 
-          <section className="glass p-4" aria-label="Plan and stack">
-            <h2 className="font-semibold">Plan</h2>
-            <p className="text-sm mt-2 leading-relaxed">
-              ₹0 stack: Vercel Hobby for hosting, Neon Free for Postgres,
-              Neon Auth for sign-in. No paid tier appears until a real team
-              outgrows the free limits.
-            </p>
-            <p className="text-sm mt-2" style={{ color: "var(--dim)" }}>
+          <section className="glass p-4" aria-label="Workspace and sync">
+            <h2 className="font-semibold">Workspace</h2>
+                        <p className="text-sm mt-2" style={{ color: "var(--dim)" }}>
               {synced
                 ? "Synced to Neon: issues, pages, members and roles live on the server. Sprint planning, WIP limits and notifications are kept in this browser for now."
                 : "Demo workspace: sample data is stored only in this browser. Sign in to sync a real workspace to Neon."}
@@ -2781,6 +2778,7 @@ function Palette({ state, issues, close, go, openIssue, onCreate }) {
     { label: "Go to Sprints", view: "sprints" },
     { label: "Go to Reports", view: "reports" },
     { label: "Go to Pages", view: "pages" },
+    { label: "Go to Admin", view: "admin" },
     { label: "Go to Settings", view: "settings" }
   ];
   const rows = [
@@ -2829,7 +2827,7 @@ function Palette({ state, issues, close, go, openIssue, onCreate }) {
               <button
     type="button"
     className="w-full text-left px-4 py-2.5 text-sm flex gap-2 items-center"
-    style={idx === cursor ? { background: "rgba(99,102,241,.10)" } : void 0}
+    style={idx === cursor ? { background: "rgba(15,118,110,.10)" } : void 0}
     aria-label={r.label}
     onClick={r.run}
     onMouseEnter={() => setCursor(idx)}

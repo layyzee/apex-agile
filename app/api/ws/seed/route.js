@@ -21,10 +21,10 @@ export async function POST(req) {
             values (${sprintId}, ${workspaceId}, ${projects[0].id}, 'Sprint 1', 'Get the workspace running with real work', 'active', current_date, current_date + 13)`;
   const starter = [
     ["Set up your first sprint goal with the team", "task", "high", 3, "todo", false],
-    ["Import your backlog (CSV import is on the roadmap)", "task", "medium", 5, "todo", false],
-    ["Invite your squad from Admin", "task", "high", 2, "in_progress", false],
-    ["Agree Definition of Ready with Product", "story", "medium", 3, "in_review", false],
-    ["First standup: walk the board right to left", "task", "medium", 1, "done", false],
+    ["Import your backlog from Admin (Jira CSV)", "task", "medium", 5, "todo", false],
+    ["Invite your squad from Admin", "task", "high", 2, "todo", false],
+    ["Agree Definition of Ready with Product", "story", "medium", 3, "todo", false],
+    ["First standup: walk the board right to left", "task", "medium", 1, "todo", false],
   ];
   let i = 0;
   for (const [title, type, priority, points, status, blocked] of starter) {

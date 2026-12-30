@@ -31,9 +31,9 @@ export default function LoginPage() {
 
   const input = { width: "100%", padding: "10px 12px", border: "1px solid #d4d4d8", borderRadius: 8, fontSize: 14, marginTop: 6 };
   return (
-    <main style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: "#fafafa", fontFamily: "Inter, system-ui, sans-serif", padding: 16 }}>
+    <main style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: "#fafafa", fontFamily: "var(--font-sans)", padding: 16 }}>
       <form onSubmit={submit} style={{ width: "100%", maxWidth: 380, background: "#fff", border: "1px solid #e4e4e7", borderRadius: 12, padding: 28 }}>
-        <div style={{ fontWeight: 700, fontSize: 20, letterSpacing: -0.4 }}>Apex Agile</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 9, background: "#0f766e", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 20 }}>∧</span><span style={{ fontWeight: 700, fontSize: 20, letterSpacing: -0.4 }}>Apex Agile</span></div>
         <p style={{ color: "#52525b", fontSize: 14, margin: "6px 0 20px" }}>{mode === "up" ? "Create your account. Your workspace is set up on first sign-in." : "Sign in to your workspace."}</p>
         {mode === "up" && <label style={{ fontSize: 13, fontWeight: 600 }}>Name<input style={input} value={name} onChange={e => setName(e.target.value)} autoComplete="name" /></label>}
         <label style={{ fontSize: 13, fontWeight: 600, display: "block", marginTop: 14 }}>Email<input style={input} type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" /></label>
