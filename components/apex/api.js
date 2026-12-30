@@ -100,7 +100,7 @@ function dayIndex(ts) {
 
 function mapIssue(row, idx, total, overlayIssues, activeSprintId, userName, workspaceId) {
   const ov = overlayIssues[row.id] || {};
-  const status = STATUS_TO_UI[row.status] || "todo";
+  const status = STATUS_TO_UI[row.status] || row.status || "todo";
   return {
     id: row.id,
     key: row.key,
@@ -316,7 +316,7 @@ export function demoState() {
 // UI patch -> API patch. Returns the body sent ({} when nothing syncs).
 export function issuePatchBody(patch) {
   const body = {};
-  if (patch.status) body.status = STATUS_TO_API[patch.status];
+  if (patch.status) body.status = STATUS_TO_API[patch.status] || patch.status;
   if (patch.title !== undefined) body.title = patch.title;
   if (patch.desc !== undefined) body.description = patch.desc;
   if (patch.priority) body.priority = PRI_TO_API[patch.priority];
@@ -342,7 +342,7 @@ export async function createIssueRemote(workspaceId, issue) {
     type: issue.type,
     priority: PRI_TO_API[issue.priority] || "medium",
     points: issue.points,
-    status: STATUS_TO_API[issue.status] || "todo",
+    status: STATUS_TO_API[issue.status] || issue.status || "todo",
   });
   return row;
 }

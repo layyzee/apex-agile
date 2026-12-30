@@ -6,7 +6,7 @@ export const STATUSES = [
   { id: "inreview", label: "In review" },
   { id: "done", label: "Done" }
 ];
-export const statusLabel = (s) => STATUSES.find((x) => x.id === s)?.label ?? s;
+export const statusLabel = (s) => STATUSES.find((x) => x.id === s)?.label ?? String(s||"").replace(/_/g," ").replace(/\b\w/g,(c)=>c.toUpperCase());
 export const PRIORITIES = ["urgent", "high", "medium", "low"];
 export const TYPES = ["story", "task", "bug", "spike"];
 export const ROLES = ["owner", "admin", "member", "viewer"];

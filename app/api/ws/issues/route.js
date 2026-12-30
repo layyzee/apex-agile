@@ -30,7 +30,7 @@ export async function POST(req) {
   if (!projects[0]) return Response.json({ error: "no_project" }, { status: 400 });
   const type = ["story", "bug", "task"].includes(body.type) ? body.type : "story";
   const priority = ["critical", "high", "medium", "low"].includes(body.priority) ? body.priority : "medium";
-  const status = ["todo", "in_progress", "in_review", "done"].includes(body.status) ? body.status : "todo";
+  const status = /^[a-z][a-z0-9_]{0,39}$/.test(body.status||"") ? body.status : "todo";
   const points = Number.isFinite(body.points) ? Math.max(0, Math.min(100, Math.round(body.points))) : null;
   const description = body.description ? String(body.description).slice(0, 5000) : null;
   // Key is max(existing suffix, 1000) + 1. Retry on the unique
