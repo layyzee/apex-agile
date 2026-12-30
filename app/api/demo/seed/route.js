@@ -4,14 +4,14 @@ import { requireUser } from "../../../../lib/auth/require";
 import { DEMO_EMAIL } from "../../../../lib/auth/shared";
 import { ensureSuiteTable } from "../../../../lib/suite";
 export const dynamic = "force-dynamic";
-// Public demo seed/reset v3: five realistic projects, isolated to the demo
+// Public demo seed/reset v4: five realistic projects, isolated to the demo
 // account's own workspace. Never touches another user's workspace.
 //
 // Per project (team of 6-7, 2-week sprints, capacity ~48-56 pts):
 //   4 completed sprints  15-18 issues, 82-95% of committed points done
 //                        (1-3 spillover issues stay visible in the sprint)
-//   1 active sprint      16-19 issues, 42-58 pts, ~50% of points done,
-//                        exactly 1 blocked, day 8 of 14
+//   1 active sprint      16-19 issues, 42-58 pts, project health varies
+//                        (36-68% done, 0-2 blocked), day 8 of 14
 //   1 planned sprint     75-85% of capacity, refined and estimated
 //   backlog              38-55 issues; top ~40% refined + estimated,
 //                        tail rough and unestimated (points 0)
@@ -22,11 +22,11 @@ export const dynamic = "force-dynamic";
 // Writes are bulk jsonb_to_recordset inserts with deterministic ids
 // (derived from workspace + natural key) and ON CONFLICT DO NOTHING, so a
 // reset is a handful of queries and two tabs seeding at once converge
-// instead of duplicating. Marker demo_seeded_v3: a v2 workspace auto-
+// instead of duplicating. Marker demo_seeded_v4: a v2 workspace auto-
 // upgrades on next demo boot (bootstrap flags demoNeedsSeed, client posts
 // here once).
 const DEMO_WORKSPACE_NAME = "Apex Demo — 5 projects";
-const SEED_MARKER = "demo_seeded_v3"; // keep in sync with app/api/bootstrap
+const SEED_MARKER = "demo_seeded_v4"; // keep in sync with app/api/bootstrap
 const PEOPLE = ["Priya Nair", "Arjun Mehta", "Sara Thomas", "Dev Patel", "Balaji Palani", "Meera Iyer", "Kavya Reddy"];
 const PROJECTS = [
  {
@@ -324,6 +324,18 @@ const TEMPLATES = [
   (f) => `Export ${f} data to CSV`,
   (f) => `Onboarding hints for ${f}`,
   (f) => `Audit trail for ${f} changes`,
+  (f) => `Empty-state copy and recovery for ${f}`,
+  (f) => `Keyboard flow for ${f}`,
+  (f) => `Loading skeleton that matches ${f}`,
+  (f) => `Error message rewrite for ${f}`,
+  (f) => `Mobile layout check for ${f}`,
+  (f) => `Search and filter polish for ${f}`,
+  (f) => `Permission check before ${f} actions`,
+  (f) => `Undo support for ${f}`,
+  (f) => `Telemetry dashboard for ${f}`,
+  (f) => `Help article: getting started with ${f}`,
+  (f) => `Refactor ${f} state handling`,
+  (f) => `Regression tests around ${f}`,
 ];
 // [startDaysAgo, endDaysAgo] per sprint: 4 completed, active (day 8/14), planned.
 const SPRINT_WINDOWS = [[63, 50], [49, 36], [35, 22], [21, 8], [7, -6], [-7, -20]];
@@ -400,43 +412,38 @@ function spillSubset(pts, targetPct) {
       for (let k = j + 1; k < pts.length; k++) consider([i, j, k]);
   return new Set(best ? best.idxs : []);
 }
-// Done-set for the active sprint: greedy fill to ~half the points, then
-// swap-improve. Keeps done points within a few % of 50.
-function doneSubset(rand, pts) {
+// Done-set for the active sprint: exact issue count, points closest to
+// the project's health target. This keeps To do populated instead of
+// greedily completing every small card.
+function doneSubset(rand, pts, doneCount, targetPct) {
   const total = pts.reduce((a, b) => a + b, 0);
-  const target = total / 2;
-  const order = shuffle(rand, pts.map((_, i) => i));
-  const done = new Set();
-  let donePts = 0;
-  for (const i of order) {
-    if (donePts + pts[i] <= target + 2 && done.size < pts.length - 6) {
-      done.add(i); donePts += pts[i];
+  const target = total * targetPct;
+  let best = null;
+  const chosen = [];
+  function visit(start) {
+    if (chosen.length === doneCount) {
+      const donePts = chosen.reduce((a, i) => a + pts[i], 0);
+      const score = Math.abs(donePts - target);
+      if (!best || score < best.score) best = { idxs: [...chosen], score };
+      return;
     }
+    if (start >= pts.length || chosen.length + (pts.length - start) < doneCount) return;
+    chosen.push(start); visit(start + 1); chosen.pop();
+    visit(start + 1);
   }
-  let improved = true;
-  while (improved) {
-    improved = false;
-    for (const i of [...done]) {
-      for (let j = 0; j < pts.length; j++) {
-        if (done.has(j)) continue;
-        const next = donePts - pts[i] + pts[j];
-        if (Math.abs(next - target) < Math.abs(donePts - target)) {
-          done.delete(i); done.add(j); donePts = next; improved = true;
-        }
-      }
-    }
-  }
-  return done;
+  visit(0);
+  return new Set(best ? best.idxs : []);
 }
 
 /* ---------- data generation (pure; no queries) ---------- */
 function generate(user, ws, now) {
   const projects = [], epics = [], sprints = [], issues = [], pages = [], suite = [];
+  const usedTitles = new Set(PROJECTS.flatMap((proj) => [...proj.titles, ...EXTRA[proj.key].backlogTitles]));
   const stats = [];
 
   PROJECTS.forEach((p, pi) => {
     const extra = EXTRA[p.key];
-    const rand = rng(`apex-demo-v3:${p.key}`);
+    const rand = rng(`apex-demo-v4:${p.key}`);
     const team = Array.from({ length: extra.team }, (_, i) => PEOPLE[(pi + i) % PEOPLE.length]);
     const projectId = detId(ws.id, `project:${p.key}`);
     projects.push({ id: projectId, workspace_id: ws.id, key: p.key, name: p.name, lead_user_id: user.id });
@@ -464,7 +471,17 @@ function generate(user, ws, now) {
       extra.features.flatMap((f) => TEMPLATES.map((t) => t(f))))
       .filter((t) => !p.titles.includes(t) && !extra.backlogTitles.includes(t));
     let genIdx = 0;
-    const nextGenerated = () => generated[genIdx++ % generated.length];
+    const titleVariants = ["for client workspaces", "for large teams", "in dark mode", "on slow networks", "for guest viewers", "with keyboard access", "for audit review", "in the mobile view"];
+    const nextGenerated = () => {
+      for (let guard = 0; guard < generated.length * 3; guard++) {
+        const base = generated[genIdx++ % generated.length];
+        const cycle = Math.floor((genIdx - 1) / generated.length);
+        const title = cycle === 0 ? base : `${base} ${titleVariants[(cycle - 1) % titleVariants.length]}`;
+        if (!usedTitles.has(title)) { usedTitles.add(title); return title; }
+      }
+      const title = `${p.name} improvement ${usedTitles.size + 1}`;
+      usedTitles.add(title); return title;
+    };
     const activeTitles = p.titles.slice(8, 24);
     const plannedTitles = [...p.titles.slice(24), ...extra.backlogTitles.slice(0, 12)];
     const backlogTopTitles = extra.backlogTitles.slice(12);
@@ -583,14 +600,21 @@ function generate(user, ws, now) {
 
     // --- active sprint: ~50% of points done, exactly 1 blocked ---
     {
-      const n = 16 + (pi % 4); // 16-19
-      const target = [50, 46, 54, 44, 48][pi]; // 42-58 pts
-      const pts = pointsFor(rand, n, target);
-      const done = doneSubset(rand, pts);
-      const rest = pts.map((_, i) => i).filter((i) => !done.has(i));
-      const inProgress = new Set(rest.slice(0, 4));
-      const inReview = new Set(rest.slice(4, 6));
-      let blockedAssigned = false;
+      const profiles = [
+        { n: 18, target: 54, doneCount: 7, donePct: 0.50, progress: 4, review: 2, blocked: 1 },
+        { n: 17, target: 48, doneCount: 8, donePct: 0.65, progress: 3, review: 2, blocked: 0 },
+        { n: 19, target: 56, doneCount: 6, donePct: 0.39, progress: 5, review: 3, blocked: 2 },
+        { n: 16, target: 44, doneCount: 7, donePct: 0.59, progress: 3, review: 2, blocked: 0 },
+        { n: 18, target: 50, doneCount: 5, donePct: 0.36, progress: 4, review: 3, blocked: 1 },
+      ];
+      const profile = profiles[pi];
+      const n = profile.n;
+      const pts = pointsFor(rand, n, profile.target);
+      const done = doneSubset(rand, pts, profile.doneCount, profile.donePct);
+      const rest = shuffle(rand, pts.map((_, i) => i).filter((i) => !done.has(i)));
+      const inProgress = new Set(rest.slice(0, profile.progress));
+      const inReview = new Set(rest.slice(profile.progress, profile.progress + profile.review));
+      let blockedAssigned = 0;
       pts.forEach((points, i) => {
         const status = done.has(i) ? "done"
           : inProgress.has(i) ? "in_progress"
@@ -603,15 +627,18 @@ function generate(user, ws, now) {
           assignee: team[Math.floor(rand() * team.length)], refined: true,
           createdDaysAgo, chain: chainFor(status, 4, createdDaysAgo),
         });
-        if (status === "in_progress" && !blockedAssigned) {
-          issue.blocked = true; issue.priority = "critical"; blockedAssigned = true;
+        if (status === "in_progress" && blockedAssigned < profile.blocked) {
+          issue.blocked = true;
+          issue.priority = blockedAssigned === 0 ? "critical" : "high";
+          blockedAssigned += 1;
         }
       });
       const committed = pts.reduce((a, b) => a + b, 0);
       const donePts = pts.reduce((a, v, i) => a + (done.has(i) ? v : 0), 0);
       projectStat.sprints.push({
         name: `Sprint ${p.start + 4}`, state: "active", issues: n, committed,
-        done: donePts, completionPct: Math.round((donePts / committed) * 100), blocked: 1,
+        done: donePts, completionPct: Math.round((donePts / committed) * 100), blocked: profile.blocked,
+        statuses: { todo: n - done.size - inProgress.size - inReview.size, inProgress: inProgress.size, inReview: inReview.size, done: done.size },
       });
     }
 
@@ -810,7 +837,7 @@ export async function POST(req) {
   const ws = await ensureDemoWorkspace(user);
   const seeded = await sql`select count(*)::int as n from audit_log where workspace_id=${ws.id} and action=${SEED_MARKER}`;
   if (seeded[0].n > 0 && !reset) {
-    return Response.json({ ok: true, seeded: 0, reason: "already_seeded", seedVersion: 3, workspace_id: ws.id, role: "admin", ...(await counts(ws)) });
+    return Response.json({ ok: true, seeded: 0, reason: "already_seeded", seedVersion: 4, workspace_id: ws.id, role: "admin", ...(await counts(ws)) });
   }
   if (reset) {
     const recent = await sql`select count(*)::int as n from audit_log where workspace_id=${ws.id} and action='demo_reset' and created_at>now()-interval '60 seconds'`;
@@ -826,7 +853,7 @@ export async function POST(req) {
             where not exists (select 1 from audit_log where workspace_id=${ws.id} and action=${SEED_MARKER})`;
   const totals = await counts(ws);
   return Response.json({
-    ok: true, seeded: totals.issues, seedVersion: 3, ...totals,
+    ok: true, seeded: totals.issues, seedVersion: 4, ...totals,
     workspace_id: ws.id, role: "admin", reset, upgraded: !reset,
     seedMs: Date.now() - t0, stats: data.stats,
   }, { status: 201 });

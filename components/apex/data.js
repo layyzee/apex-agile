@@ -119,10 +119,10 @@ export function seedState() {
     issues: [...issues, ...side],
     projects: [{id:"proj-nw",workspaceId:"ws1",key:"NW",name:"Northwind Product"}],
     sprints: [
-      { id: "s12", name: "Sprint 12", goal: "Workspaces and invites", workspaceId: "ws1", state: "completed", startLabel: "24 Nov", endLabel: "5 Dec" },
-      { id: "s13", name: "Sprint 13", goal: "Pages and search", workspaceId: "ws1", state: "completed", startLabel: "8 Dec", endLabel: "19 Dec" },
-      { id: "s14", name: "Sprint 14", goal: "Quiet board, full keyboard model", workspaceId: "ws1", state: "active", startLabel: "22 Dec", endLabel: "2 Jan" },
-      { id: "s15", name: "Sprint 15", goal: "Onboarding and release notes", workspaceId: "ws1", state: "planned", startLabel: "5 Jan", endLabel: "16 Jan" }
+      { id: "s12", name: "Sprint 12", goal: "Workspaces and invites", workspaceId: "ws1", projectId: "proj-nw", projectKey: "NW", state: "completed", startLabel: "24 Nov", endLabel: "5 Dec" },
+      { id: "s13", name: "Sprint 13", goal: "Pages and search", workspaceId: "ws1", projectId: "proj-nw", projectKey: "NW", state: "completed", startLabel: "8 Dec", endLabel: "19 Dec" },
+      { id: "s14", name: "Sprint 14", goal: "Quiet board, full keyboard model", workspaceId: "ws1", projectId: "proj-nw", projectKey: "NW", state: "active", startLabel: "22 Dec", endLabel: "2 Jan" },
+      { id: "s15", name: "Sprint 15", goal: "Onboarding and release notes", workspaceId: "ws1", projectId: "proj-nw", projectKey: "NW", state: "planned", startLabel: "5 Jan", endLabel: "16 Jan" }
     ],
     pages: [
       {
