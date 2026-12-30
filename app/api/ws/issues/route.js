@@ -11,7 +11,7 @@ export async function GET(req) {
   const role = await requireMembership(user.id, workspaceId);
   if (!role) return Response.json({ error: "forbidden" }, { status: 403 });
   const rows = await sql`
-    select id, key, title, type, status, priority, points, blocked, labels, created_at, updated_at
+    select id, key, title, description, type, status, priority, points, blocked, labels, created_at, updated_at
     from issues where workspace_id = ${workspaceId} order by created_at desc limit 200`;
   return Response.json({ issues: rows });
 }

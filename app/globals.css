@@ -1,214 +1,134 @@
+/* Revamp A theme: LocalMind-quiet glass. Ported from the approved mockup. */
+@import url('https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 @theme {
-  --color-status-done: #1F845A;
-  --color-status-done-bg: #DCFFF1;
-  --color-status-progress: #0C66E4;
-  --color-status-progress-bg: #E9F2FF;
-  --color-status-review: #6E5DC6;
-  --color-status-review-bg: #F3F0FF;
-  --color-status-warning: #A54800;
-  --color-status-warning-bg: #FFF7D6;
-  
-  --color-issue-story: #22A06B;
-  --color-issue-bug: #E34935;
-  --color-issue-task: #1D7AFC;
-  --color-issue-epic: #8270DB;
-
-  --color-light-primary: #004FB6;
-  --color-light-on-primary: #FFFFFF;
-  --color-light-primary-container: #0C66E4;
-  --color-light-on-primary-container: #ECEFFF;
-
-  --color-light-surface: #FAF8FF;
-  --color-light-surface-container-lowest: #FFFFFF;
-  --color-light-surface-container-low: #F2F3FE;
-  --color-light-surface-container: #ECEDF8;
-  --color-light-surface-container-high: #E7E7F2;
-  --color-light-surface-container-highest: #E1E2ED;
-  --color-light-on-surface: #191B23;
-  --color-light-on-surface-variant: #424654;
-  --color-light-outline: #727786;
-  --color-light-outline-variant: #C2C6D7;
-  --color-light-error-container: #FFDAD6;
-  --color-light-on-error-container: #93000A;
-
-  --spacing-gutter-xs: 4px;
-  --spacing-gutter-sm: 8px;
-  --spacing-gutter-md: 12px;
-  --spacing-gutter-lg: 16px;
-  --spacing-gutter-xl: 24px;
+  --text-xs: 12px; --text-xs--line-height: 16px;
+  --text-sm: 14px; --text-sm--line-height: 20px;
+  --text-base: 16px; --text-base--line-height: 24px;
+  --text-lg: 18px; --text-lg--line-height: 28px;
+  --text-xl: 20px; --text-xl--line-height: 28px;
+  --text-2xl: 24px; --text-2xl--line-height: 32px;
+  --text-3xl: 30px; --text-3xl--line-height: 36px;
+  --text-4xl: 36px; --text-4xl--line-height: 42px;
+  --font-sans: "General Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 
 :root {
-  --bg-canvas: #F8FAFC;
-  --bg-surface: #FFFFFF;
-  --bg-surface-low: #F8FAFC;
-  --bg-surface-container: #F1F5F9;
-  --bg-surface-high: #E2E8F0;
-  --bg-card: #FFFFFF;
-  --bg-card-hover: #F8FAFC;
-  --text-main: #0F172A;
-  --text-muted: #475569;
-  --text-subtle: #64748B;
-  --border-subtle: #E2E8F0;
-  --border-strong: #94A3B8;
-  
-  --primary-cobalt: #0C66E4;
-  --primary-interactive: #004FB6;
-  --primary-on: #FFFFFF;
-
-  --status-done: #1F845A;
-  --status-done-bg: #DCFFF1;
-  --status-progress: #0C66E4;
-  --status-progress-bg: #E9F2FF;
-  --status-review: #6E5DC6;
-  --status-review-bg: #F3F0FF;
-  --status-warning: #A54800;
-  --status-warning-bg: #FFF7D6;
-  
-  --issue-story: #22A06B;
-  --issue-bug: #E34935;
-  --issue-task: #1D7AFC;
-  --issue-epic: #8270DB;
+  color-scheme: light;
+  --bg: #eceef2;
+  --surface: rgba(255,255,255,.74);
+  --surface-solid: #ffffff;
+  --text: #171a21;
+  --dim: #68707e;
+  --border: rgba(23,26,33,.09);
+  --accent: #4f46e5;
+  --on-accent: #ffffff;
+  --warn: #b45309;
+  --danger: #b42318;
+  --ok: #067647;
+  --radius: 14px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
 }
 
-.dark {
-  --bg-canvas: #0B0D14;
-  --bg-surface: #0F172A;
-  --bg-surface-low: #111827;
-  --bg-surface-container: #1E293B;
-  --bg-surface-high: #334155;
-  --bg-card: #0F172A;
-  --bg-card-hover: #1E293B;
-  --text-main: #F1F5F9;
-  --text-muted: #94A3B8;
-  --text-subtle: #64748B;
-  --border-subtle: #1E293B;
-  --border-strong: #475569;
-  
-  --primary-cobalt: #0C66E4;
-  --primary-interactive: #B0C6FF;
-  --primary-on: #002D6E;
-
-  --status-done: #46A758;
-  --status-done-bg: rgba(31, 132, 90, 0.2);
-  --status-progress: #52A9FF;
-  --status-progress-bg: rgba(12, 102, 228, 0.2);
-  --status-review: #A078F0;
-  --status-review-bg: rgba(110, 93, 198, 0.2);
-  --status-warning: #F1A10D;
-  --status-warning-bg: rgba(165, 72, 0, 0.2);
-
-  /* Override Tailwind v4 @theme light-* tokens in dark mode */
-  --color-light-primary: #60A5FA;
-  --color-light-on-primary: #0F172A;
-  --color-light-primary-container: #3B82F6;
-  --color-light-surface: #0B0D14;
-  --color-light-surface-container-lowest: #0F172A;
-  --color-light-surface-container-low: #111827;
-  --color-light-surface-container: #1E293B;
-  --color-light-surface-container-high: #334155;
-  --color-light-surface-container-highest: #475569;
-  --color-light-on-surface: #F1F5F9;
-  --color-light-on-surface-variant: #94A3B8;
-  --color-light-outline: #64748B;
-  --color-light-outline-variant: #1E293B;
-  --color-light-error-container: rgba(220, 38, 38, 0.2);
-  --color-light-on-error-container: #FCA5A5;
-  --color-status-done-bg: rgba(31, 132, 90, 0.2);
-  --color-status-progress-bg: rgba(12, 102, 228, 0.2);
-  --color-status-review-bg: rgba(110, 93, 198, 0.2);
-  --color-status-warning-bg: rgba(165, 72, 0, 0.2);
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #101218;
+    --surface: rgba(28,31,42,.78);
+    --surface-solid: #1c1f2a;
+    --text: #eceef4;
+    --dim: #9aa1b1;
+    --border: rgba(236,238,244,.10);
+    --accent: #8b85f5;
+    --on-accent: #14131f;
+    --warn: #f0b269;
+    --danger: #ff8a7a;
+    --ok: #5fd3a5;
+  }
 }
 
 body {
-  background-color: var(--bg-canvas);
-  color: var(--text-main);
-  font-family: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  font-family: var(--font-sans);
+  margin: 0;
+  min-height: 100dvh;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(99,102,241,.14), transparent 60%),
+    radial-gradient(700px 420px at -10% 110%, rgba(20,184,166,.10), transparent 60%),
+    var(--bg);
+  color: var(--text);
 }
 
-/* Spacing & Gutter Explicit Utilities */
-.p-gutter-xs { padding: 4px !important; }
-.p-gutter-sm { padding: 8px !important; }
-.p-gutter-md { padding: 12px !important; }
-.p-gutter-lg { padding: 16px !important; }
-.p-gutter-xl { padding: 24px !important; }
-
-.px-gutter-xs { padding-left: 4px !important; padding-right: 4px !important; }
-.px-gutter-sm { padding-left: 8px !important; padding-right: 8px !important; }
-.px-gutter-md { padding-left: 12px !important; padding-right: 12px !important; }
-.px-gutter-lg { padding-left: 16px !important; padding-right: 16px !important; }
-.px-gutter-xl { padding-left: 24px !important; padding-right: 24px !important; }
-
-.py-gutter-xs { padding-top: 4px !important; padding-bottom: 4px !important; }
-.py-gutter-sm { padding-top: 8px !important; padding-bottom: 8px !important; }
-.py-gutter-md { padding-top: 12px !important; padding-bottom: 12px !important; }
-.py-gutter-lg { padding-top: 16px !important; padding-bottom: 16px !important; }
-.py-gutter-xl { padding-top: 24px !important; padding-bottom: 24px !important; }
-
-.gap-gutter-xs { gap: 4px !important; }
-.gap-gutter-sm { gap: 8px !important; }
-.gap-gutter-md { gap: 12px !important; }
-.gap-gutter-lg { gap: 16px !important; }
-.gap-gutter-xl { gap: 24px !important; }
-
-/* Stitch Typography Utility Classes */
-.font-headline, .font-display { font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif; }
-.font-body, .font-title, .font-label { font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif; }
-.font-mono { font-family: 'Space Mono', 'JetBrains Mono', ui-monospace, Menlo, monospace; }
-
-.text-headline-lg { font-size: 28px; line-height: 34px; letter-spacing: -0.25px; font-weight: 600; }
-.text-headline-md { font-size: 22px; line-height: 28px; letter-spacing: -0.15px; font-weight: 600; }
-.text-headline-sm { font-size: 18px; line-height: 24px; font-weight: 600; }
-.text-title-lg { font-size: 16px; line-height: 22px; font-weight: 600; }
-.text-title-md { font-size: 14px; line-height: 20px; font-weight: 600; }
-.text-title-sm { font-size: 13px; line-height: 18px; font-weight: 600; }
-.text-body-lg { font-size: 15px; line-height: 22px; font-weight: 400; }
-.text-body-md { font-size: 14px; line-height: 20px; font-weight: 400; }
-.text-body-sm { font-size: 12px; line-height: 18px; font-weight: 400; }
-.text-label-lg { font-size: 14px; line-height: 20px; font-weight: 500; }
-.text-label-md { font-size: 12px; line-height: 16px; letter-spacing: 0.2px; font-weight: 600; }
-.text-label-sm { font-size: 11px; line-height: 14px; letter-spacing: 0.3px; font-weight: 600; }
-.text-mono-md { font-size: 12px; line-height: 16px; font-weight: 500; }
-.text-mono-sm { font-size: 11px; line-height: 14px; font-weight: 500; }
-
-/* Micro Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(140, 144, 160, 0.25);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(140, 144, 160, 0.45);
+.glass {
+  background: var(--surface);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 2px rgba(23,26,33,.04), 0 12px 32px -18px rgba(23,26,33,.18);
 }
 
-/* Micro Transitions */
-button, a, input, select, textarea {
-  transition-property: color, background-color, border-color, opacity, transform;
-  transition-duration: 150ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+.mono { font-family: var(--font-mono); }
+
+input, select, textarea {
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 11px;
+  font-size: 14px;
+  color: var(--text);
+  outline: none;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,.18); }
+input:disabled, select:disabled, textarea:disabled { opacity: .55; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 550;
+  border: 1px solid var(--border); background: var(--surface-solid); color: var(--text);
+  cursor: pointer; white-space: nowrap; min-height: 36px;
+}
+.btn:hover { border-color: rgba(99,102,241,.45); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--dim); }
+.btn-ghost:hover { color: var(--text); background: var(--surface); }
+.btn-sm { padding: 5px 10px; font-size: 13px; min-height: 32px; border-radius: 8px; }
+
+.navitem {
+  display: flex; align-items: center; gap: 9px; width: 100%;
+  padding: 7px 10px; border-radius: 9px; font-size: 14px; color: var(--dim);
+  cursor: pointer; text-align: left; background: transparent; border: none; min-height: 34px;
+}
+.navitem:hover { color: var(--text); background: var(--surface); }
+.navitem.active { color: var(--text); background: var(--surface-solid); box-shadow: 0 1px 3px rgba(23,26,33,.08); font-weight: 600; }
+
+.card-issue { transition: border-color .15s, transform .15s; cursor: pointer; }
+.card-issue:hover { border-color: rgba(99,102,241,.4); }
+.card-issue.dragging { opacity: .45; }
+.col-over { outline: 2px dashed rgba(99,102,241,.5); outline-offset: -6px; }
+
+kbd {
+  font-family: var(--font-mono); font-size: 11px; padding: 1px 6px;
+  border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px;
+  background: var(--surface-solid); color: var(--dim);
 }
 
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--primary-cobalt);
-  outline-offset: 2px;
+@layer base {
+  button, [role="button"], select, summary { min-height: 2rem; }
 }
+
+/* Scrollbar + motion (kept from the previous shell) */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(140, 144, 160, 0.25); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(140, 144, 160, 0.45); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
