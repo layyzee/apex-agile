@@ -7,7 +7,7 @@
 export const metadata = {
   title: "Pricing — Apex Agile",
   description:
-    "Free today. Planned India-first pricing for IT-services teams, agencies and startups: Starter ₹299, Growth ₹599, Business ₹999 per user/month (annual estimate, + GST). Client guests are free. No checkout yet — Razorpay and Stripe are not connected.",
+    "Free today. Planned India-first pricing for IT-services teams, agencies and startups: Starter ₹299, Growth ₹599, Business ₹999 per user/month (annual estimate, + GST). Client guests are free. Mock checkout in Settings → Setup lab only — Razorpay and Stripe are not really connected and nothing is charged.",
 };
 
 const CSS = `

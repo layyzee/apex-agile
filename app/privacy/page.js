@@ -91,7 +91,7 @@ export default function PrivacyPage() {
           <li><strong>Basic technical logs</strong> — our hosting providers keep standard server logs (for example IP address, request time and errors) to run and secure the service.</li>
         </ul>
         <p>
-          We do not collect payment details: there is no checkout and no payment provider (Razorpay
+          We do not collect payment details: checkout is a labelled browser-only mock and no payment provider (Razorpay
           / Stripe) is connected today. If paid plans launch, this notice will be updated before
           any card or UPI details are handled, and payment data would be processed by the payment
           provider, not stored by Apex.

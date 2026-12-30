@@ -304,7 +304,7 @@ export default function DocsPage() {
               <li>Exports are capped for safety and labelled if truncated; keep the downloaded file somewhere you control.</li>
               <li>Before any big change (bulk import, restructuring projects, removing members), keep your source files — Jira CSVs, sprint plans, retro Pages copied somewhere you control.</li>
               <li>Do not use the public demo account for real client work: it is shared, seeded and resettable.</li>
-              <li>Apex runs on free tiers with no paid backup SLA today. If your client contract requires guaranteed backup/retention terms, tell us before you rely on Apex for that work — see <a href="/status">status</a> and the <a href="/terms">terms draft</a>.</li>
+              <li>Settings → Setup lab includes clearly labelled mock storage, GitHub/Slack, backup/restore, payments and SSO flows; they run only in your browser and do not connect real services. Apex runs on free tiers with no paid backup SLA today. If your client contract requires guaranteed backup/retention terms, tell us before you rely on Apex for that work — see <a href="/status">status</a> and the <a href="/terms">terms draft</a>.</li>
             </ul>
           </section>
 
