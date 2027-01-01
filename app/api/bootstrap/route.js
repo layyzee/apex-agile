@@ -117,12 +117,28 @@ export async function GET(req) {
       where i.workspace_id = ${wsId}
       order by i.created_at desc
       limit ${ISSUE_LIMIT}`,
-    sql`
-      select id, workspace_id, project_id, name, goal, state,
-             starts_on, ends_on, created_at
-      from sprints where workspace_id = ${wsId}
-      order by starts_on nulls last, created_at
-      limit 200`,
+    // Sprint planning columns are additive (lib/sprints.js); before the
+    // first sprint write they may not exist, so fall back to the old
+    // column set instead of failing the whole boot.
+    (async () => {
+      try {
+        return await sql`
+          select id, workspace_id, project_id, name, goal, state,
+                 starts_on, ends_on, capacity_points, sort_order,
+                 actual_started_at, actual_completed_at, created_at
+          from sprints where workspace_id = ${wsId}
+          order by sort_order, starts_on nulls last, created_at
+          limit 200`;
+      } catch (e) {
+        if (e?.code !== "42703") throw e;
+        return sql`
+          select id, workspace_id, project_id, name, goal, state,
+                 starts_on, ends_on, created_at
+          from sprints where workspace_id = ${wsId}
+          order by starts_on nulls last, created_at
+          limit 200`;
+      }
+    })(),
     optional(sql`
       select id, workspace_id, title,
              left(body, ${PAGE_BODY_CAP}) as body,
