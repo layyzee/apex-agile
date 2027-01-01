@@ -2,6 +2,7 @@ import { sql } from "../../../../../lib/neon";
 import { requireUser, requireMembership } from "../../../../../lib/auth/require";
 import { fireAutomation } from "../../../../../lib/suite";
 import { canWrite } from "../../../../../lib/roles";
+import { recordStatusHistory } from "../../../../../lib/integrations";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,10 @@ export async function PATCH(req, { params }) {
   if(changed.length) { try{ await sql`insert into audit_log (workspace_id, actor_user_id, action, entity, entity_id, detail) values (${rows[0].workspace_id}, ${user.id}, 'updated', 'issue', ${id}, ${JSON.stringify({key:rows[0].key,changed,from_status:rows[0].old_status,to_status:status||rows[0].old_status})}::jsonb)`; }catch{} }
   updated[0].project_key = rows[0].project_key; updated[0].project_name = rows[0].project_name;
   if(status&&status!==rows[0].old_status){try{await sql`insert into workspace_suite_items(id,workspace_id,kind,data,created_by) values(${crypto.randomUUID()},${rows[0].workspace_id},'transition',${JSON.stringify({issueId:id,issueKey:rows[0].key,projectKey:rows[0].project_key,projectId:rows[0].project_id,sprintId,from:rows[0].old_status,to:status,at:new Date().toISOString(),points:updated[0].points??rows[0].old_points??0,actor:user.name||user.email})}::jsonb,${user.id})`;}catch{}}
+  if (status && status !== rows[0].old_status)
+    await recordStatusHistory({ workspaceId: rows[0].workspace_id, issueId: id,
+      issueKey: rows[0].key, fromStatus: rows[0].old_status, toStatus: status,
+      source: "apex", actorUserId: user.id });
   const automation = status ? await fireAutomation(rows[0].workspace_id, "issue_transitioned", updated[0]) : [];
   return Response.json({ issue: updated[0], automation });
 }

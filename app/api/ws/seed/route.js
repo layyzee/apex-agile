@@ -1,6 +1,7 @@
 import { sql } from "../../../../lib/neon";
 import { requireUser, requireMembership } from "../../../../lib/auth/require";
 import { canWrite } from "../../../../lib/roles";
+import { recordStatusHistory } from "../../../../lib/integrations";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +33,11 @@ export async function POST(req) {
   let i = 0;
   for (const [title, type, priority, points, status, blocked] of starter) {
     i += 1;
-    await sql`insert into issues (workspace_id, project_id, sprint_id, key, title, type, priority, points, status, blocked, reporter_user_id, assignee_user_id)
-              values (${workspaceId}, ${projects[0].id}, ${sprintId}, ${projects[0].key + "-" + (1000 + i)}, ${title}, ${type}, ${priority}, ${points}, ${status}, ${blocked}, ${user.id}, ${user.id})`;
+    const ins = await sql`insert into issues (workspace_id, project_id, sprint_id, key, title, type, priority, points, status, blocked, reporter_user_id, assignee_user_id)
+              values (${workspaceId}, ${projects[0].id}, ${sprintId}, ${projects[0].key + "-" + (1000 + i)}, ${title}, ${type}, ${priority}, ${points}, ${status}, ${blocked}, ${user.id}, ${user.id})
+              returning id, key, status`;
+    await recordStatusHistory({ workspaceId, issueId: ins[0].id, issueKey: ins[0].key,
+      fromStatus: null, toStatus: ins[0].status, source: "seed", actorUserId: user.id });
   }
   await sql`insert into audit_log (workspace_id, actor_user_id, action, entity, entity_id) values (${workspaceId}, ${user.id}, 'seeded', 'workspace', ${workspaceId})`;
   return Response.json({ seeded: starter.length, sprint: "Sprint 1" }, { status: 201 });

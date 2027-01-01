@@ -2,6 +2,7 @@ import { sql } from "../../../../lib/neon";
 import { requireUser, requireMembership } from "../../../../lib/auth/require";
 import { fireAutomation } from "../../../../lib/suite";
 import { canWrite } from "../../../../lib/roles";
+import { recordStatusHistory } from "../../../../lib/integrations";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,8 @@ export async function POST(req) {
       try {
         await sql`insert into audit_log (workspace_id, actor_user_id, action, entity, entity_id, detail) values (${workspaceId}, ${user.id}, 'created', 'issue', ${rows[0].id}, ${JSON.stringify({key:rows[0].key,title:rows[0].title,status:rows[0].status})}::jsonb)`;
       } catch { /* issue exists; audit is best-effort */ }
+      await recordStatusHistory({ workspaceId, issueId: rows[0].id, issueKey: rows[0].key,
+        fromStatus: null, toStatus: rows[0].status, source: "apex", actorUserId: user.id });
       const automation = await fireAutomation(workspaceId, "issue_created", rows[0]);
       return Response.json({ issue: rows[0], automation }, { status: 201 });
     } catch (e) {
