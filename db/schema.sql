@@ -205,3 +205,17 @@ create table if not exists external_issue_links (
   primary key (workspace_id, source, external_id)
 );
 create index if not exists idx_external_links_issue on external_issue_links(issue_id);
+
+-- Blocked-by links between issues (lib/integrations.js also creates this
+-- lazily). Dependency Radar reads these through an issues:read token;
+-- the issues.blocked flag remains the quick signal.
+create table if not exists issue_links (
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  issue_id uuid not null references issues(id) on delete cascade,
+  blocked_by_issue_id uuid not null references issues(id) on delete cascade,
+  created_by text,
+  created_at timestamptz not null default now(),
+  primary key (workspace_id, issue_id, blocked_by_issue_id),
+  check (issue_id <> blocked_by_issue_id)
+);
+create index if not exists idx_issue_links_blocker on issue_links(workspace_id, blocked_by_issue_id);

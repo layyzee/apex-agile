@@ -101,7 +101,7 @@ export async function GET(req) {
   const tData = Date.now();
   const [
     issues, sprints, pages, members, invites, suite,
-    transitions, transitionDaily, transitionCycle, seedState,
+    transitions, transitionDaily, transitionCycle, seedState, issueLinks,
   ] = await Promise.all([
     // Bounded issue summary: everything board/backlog/reports need, no
     // description. Newest first so the cap drops the oldest history.
@@ -180,7 +180,13 @@ export async function GET(req) {
                where workspace_id = ${wsId} and action = ${DEMO_SEED_MARKER}) as demo_seeded,
         exists(select 1 from audit_log
                where workspace_id = ${wsId} and action = 'seeded') as starter_seeded`,
-  ]);
+      optional((async () => {
+      const { ensureIntegrationTables } = await import("../../../lib/integrations");
+      await ensureIntegrationTables();
+      return sql`select issue_id, blocked_by_issue_id from issue_links
+                 where workspace_id = ${wsId} order by created_at limit 1000`;
+    })(), []),
+]);
   const dataMs = Date.now() - tData;
 
   // P2: plan + soft-limit usage + settings. Reads only (no DDL): a
@@ -214,6 +220,7 @@ export async function GET(req) {
     transitionSummary: { daily: transitionDaily, cycle: transitionCycle },
     plan, usage, plan_warnings: warnings, billing_note: BILLING_NOTE,
     settings: visibleSettings,
+    issue_links: issueLinks,
     demoNeedsSeed,
     needsWorkspace: false,
     needsStarterSeed,

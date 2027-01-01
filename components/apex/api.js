@@ -409,6 +409,9 @@ export async function loadWorkspaceData(user, workspaces, wsId, allProjects = []
       keyPrefix: w.id === ws.id ? keyPrefix : (w.name.replace(/[^A-Za-z]/g, "").slice(0, 3) || "APX").toUpperCase(),
     })),
     issues,
+    issueLinks: (data.issue_links || []).map((l) => ({
+      issueId: l.issue_id, blockedByIssueId: l.blocked_by_issue_id,
+    })),
     sprints,
     pages,
     members,
@@ -665,8 +668,13 @@ export async function listApiTokensRemote(workspaceId) {
   const r = await fetchJson(`/api/ws/api-tokens?workspace_id=${encodeURIComponent(workspaceId)}`);
   return r.tokens || [];
 }
-export const createApiTokenRemote = (workspaceId, name, expiresInDays) =>
-  post("/api/ws/api-tokens", { workspace_id: workspaceId, name, expires_in_days: expiresInDays });
+export const createApiTokenRemote = (workspaceId, name, expiresInDays, scope) =>
+  post("/api/ws/api-tokens", { workspace_id: workspaceId, name, expires_in_days: expiresInDays, scope });
+export const addIssueLinkRemote = (workspaceId, issueId, blockedByIssueId) =>
+  post("/api/ws/issue-links", { workspace_id: workspaceId, issue_id: issueId, blocked_by_issue_id: blockedByIssueId });
+export const removeIssueLinkRemote = (workspaceId, issueId, blockedByIssueId) =>
+  fetchJson(`/api/ws/issue-links?workspace_id=${encodeURIComponent(workspaceId)}&issue_id=${encodeURIComponent(issueId)}&blocked_by_issue_id=${encodeURIComponent(blockedByIssueId)}`,
+    { method: "DELETE" });
 export const revokeApiTokenRemote = (workspaceId, id) =>
   fetchJson(`/api/ws/api-tokens?workspace_id=${encodeURIComponent(workspaceId)}&id=${encodeURIComponent(id)}`,
     { method: "DELETE" });
