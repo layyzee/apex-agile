@@ -3,7 +3,7 @@ import { requireUser, requireMembership } from "../../../../lib/auth/require";
 import { isAdminRole } from "../../../../lib/roles";
 import { writeAudit } from "../../../../lib/audit";
 import {
-  EXPIRY_CHOICES_DAYS, TOKEN_SCOPE, ensureIntegrationTables,
+  EXPIRY_CHOICES_DAYS, TOKEN_SCOPE, isValidScope, ensureIntegrationTables,
   generateToken, hashToken,
 } from "../../../../lib/integrations";
 
@@ -64,15 +64,23 @@ export async function POST(req) {
     return Response.json(
       { error: "invalid_expiry", detail: `expires_in_days must be one of ${EXPIRY_CHOICES_DAYS.join(", ")}` },
       { status: 400 });
+  // One scope per token, chosen at creation: issues:create pushes work
+  // in (SpecForge/IncidentOps); issues:read only reads the dependency
+  // snapshot (Dependency Radar). A token never carries both.
+  const scope = String(body.scope || TOKEN_SCOPE).trim();
+  if (!isValidScope(scope))
+    return Response.json(
+      { error: "invalid_scope", detail: "scope must be issues:create or issues:read" },
+      { status: 400 });
   await ensureIntegrationTables();
   const token = generateToken();
   const expiresAt = new Date(Date.now() + days * 86400_000).toISOString();
   const rows = await sql`
     insert into api_tokens (workspace_id, name, token_hash, scope, created_by, expires_at)
-    values (${workspaceId}, ${name}, ${hashToken(token)}, ${TOKEN_SCOPE}, ${user.id}, ${expiresAt})
+    values (${workspaceId}, ${name}, ${hashToken(token)}, ${scope}, ${user.id}, ${expiresAt})
     returning id, name, scope, created_by, expires_at, revoked_at, last_used_at, created_at`;
   await writeAudit(workspaceId, user.id, "api_token_created", "api_token", rows[0].id,
-    { name, scope: TOKEN_SCOPE, expires_at: expiresAt });
+    { name, scope, expires_at: expiresAt });
   // Shown once: the caller must copy it now; it cannot be retrieved again.
   return Response.json(
     { token, api_token: publicToken(rows[0]) },

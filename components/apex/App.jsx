@@ -52,7 +52,8 @@ import {
   pageDeleteRemote, pageSaveRemote, patchIssueRemote, persistState,
   roleLabel, setMemberRoleRemote, issueDetailRemote, createSprintRemote, patchSprintRemote, suiteCreateRemote, suiteDeleteRemote, suiteListRemote, suitePatchRemote,
   loadLocalSettings, saveWorkspaceSettings, fetchWorkspaceSettings, exportWorkspaceRemote, auditLogRemote, searchRemote, deleteWorkspaceRemote, importPreviewRemote, attachmentsRemote, attachmentCreateRemote, attachmentDeleteRemote,
-  listApiTokensRemote, createApiTokenRemote, revokeApiTokenRemote
+  listApiTokensRemote, createApiTokenRemote, revokeApiTokenRemote,
+  addIssueLinkRemote, removeIssueLinkRemote
 } from "./api";
 import {
   PRIORITIES,
@@ -3732,6 +3733,7 @@ function ApiTokensPanel({ state, setToast }) {
   const [tokens, setTokens] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [name, setName] = useState("SpecForge / IncidentOps");
+  const [scope, setScope] = useState("issues:create");
   const [expiry, setExpiry] = useState(90);
   const [busy, setBusy] = useState(false);
   const [shownToken, setShownToken] = useState("");
@@ -3769,7 +3771,7 @@ function ApiTokensPanel({ state, setToast }) {
     if (!name.trim()) { setToast("Give the token a name first."); return; }
     setBusy(true);
     try {
-      const res = await createApiTokenRemote(state.workspaceId, name.trim(), Number(expiry));
+      const res = await createApiTokenRemote(state.workspaceId, name.trim(), Number(expiry), scope);
       setShownToken(res.token);
       setTokens((rows) => [res.api_token, ...(rows || [])]);
       setToast("Token created. Copy it now — it will not be shown again.");
@@ -3778,7 +3780,7 @@ function ApiTokensPanel({ state, setToast }) {
     } finally { setBusy(false); }
   };
   const copyToken = async () => {
-    try { await navigator.clipboard.writeText(shownToken); setToast("Token copied. Paste it into SpecForge or IncidentOps."); }
+    try { await navigator.clipboard.writeText(shownToken); setToast("Token copied. Paste it into the app it was made for."); }
     catch { setToast("Copy failed — select the token text and copy it manually."); }
   };
   const revoke = async (t) => {
@@ -3794,8 +3796,9 @@ function ApiTokensPanel({ state, setToast }) {
   return <div className="mt-3">
     <h3 className="font-semibold text-sm">Integration API tokens</h3>
     <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
-      A token lets SpecForge push approved stories and IncidentOps push open follow-up actions into this workspace as issues (create-issue only, this workspace only). The same token works for both.
-      Paste it into the app once; Apex stores only a hash of it.
+      Two kinds, one scope each. A <strong>create</strong> token lets SpecForge push approved stories and IncidentOps push open follow-up actions into this workspace as issues — the same create token works for both, and it cannot read anything back.
+      A <strong>read</strong> token lets Dependency Radar fetch blocked issues and blocked-by links from this workspace — it cannot create or change anything.
+      Paste the token into the app once; Apex stores only a hash of it.
     </p>
     {shownToken && <div className="mt-3 p-3" role="status" style={{ border: "1px solid var(--border)", borderRadius: 10 }}>
       <p className="text-sm font-medium">Copy this token now — it won&rsquo;t be shown again.</p>
@@ -3806,6 +3809,21 @@ function ApiTokensPanel({ state, setToast }) {
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => setShownToken("")}>Done</button>
       </div>
     </div>}
+    <fieldset className="mt-3">
+      <legend className="text-xs font-medium">Token kind</legend>
+      <div className="flex flex-wrap gap-2 mt-1" role="radiogroup" aria-label="Token kind">
+        <label className="text-sm flex items-center gap-1.5">
+          <input type="radio" name="token-scope" value="issues:create" checked={scope === "issues:create"}
+            onChange={() => { setScope("issues:create"); if (name === "Dependency Radar") setName("SpecForge / IncidentOps"); }} />
+          Create issues — SpecForge + IncidentOps (cannot read)
+        </label>
+        <label className="text-sm flex items-center gap-1.5">
+          <input type="radio" name="token-scope" value="issues:read" checked={scope === "issues:read"}
+            onChange={() => { setScope("issues:read"); if (name === "SpecForge / IncidentOps") setName("Dependency Radar"); }} />
+          Read dependencies — Dependency Radar (cannot write)
+        </label>
+      </div>
+    </fieldset>
     <div className="flex flex-wrap items-end gap-2 mt-3">
       <label className="text-xs font-medium">Token name
         <input aria-label="Token name" className="block mt-1" value={name} maxLength={80}
@@ -3833,7 +3851,7 @@ function ApiTokensPanel({ state, setToast }) {
         return <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="font-medium">{t.name}</span>
           <span className="pill">{st}</span>
-          <span style={{ color: "var(--dim)" }}>{t.scope} · expires {fmtDate(t.expires_at)} · last used {t.last_used_at ? fmtDate(t.last_used_at) : "never"}</span>
+          <span style={{ color: "var(--dim)" }}>{t.scope === "issues:read" ? "Read dependencies (Dependency Radar)" : "Create issues (SpecForge + IncidentOps)"} · {t.scope} · expires {fmtDate(t.expires_at)} · last used {t.last_used_at ? fmtDate(t.last_used_at) : "never"}</span>
           {st === "Active" && (confirmRevokeId === t.id
             ? <span className="ml-auto flex gap-1.5">
                 <button type="button" className="btn btn-sm" style={{ color: "var(--danger)" }} disabled={busy}
@@ -4072,7 +4090,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
 
     <section id="apex-settings-integrations" className="glass p-4" aria-label="Integrations" style={{scrollMarginTop:150}}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Integrations</h2><span className="pill">{synced ? "SpecForge + IncidentOps: token API live" : "SpecForge + IncidentOps: sign in to create a token"}</span><span className="mock-badge">GitHub/Slack: Mock</span><span className="pill">GitHub: mock in Setup lab</span><span className="pill">Slack: mock in Setup lab</span>
+        <h2 className="font-semibold">Integrations</h2><span className="pill">{synced ? "SpecForge + IncidentOps + Dependency Radar: token API live" : "SpecForge + IncidentOps + Dependency Radar: sign in to create a token"}</span><span className="mock-badge">GitHub/Slack: Mock</span><span className="pill">GitHub: mock in Setup lab</span><span className="pill">Slack: mock in Setup lab</span>
       </div>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
         Honest status: SpecForge can push approved stories and IncidentOps can push open follow-up actions here with an API token{synced ? "" : " once you are signed in to a synced workspace"}. No real GitHub or Slack app is connected and no external events are sent to them; saving a URL below does not connect anything.
@@ -4320,6 +4338,44 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
   };
   const [comment, setComment] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [blockerPick, setBlockerPick] = useState("");
+  const issueLinks = state.issueLinks || [];
+  const blockers = issueLinks.filter((l) => l.issueId === issue.id)
+    .map((l) => state.issues.find((i) => i.id === l.blockedByIssueId)).filter(Boolean);
+  const blockerCandidates = state.issues.filter((i) =>
+    i.workspaceId === state.workspaceId && i.id !== issue.id && i.status !== "done"
+    && !blockers.some((b) => b.id === i.id));
+  const addBlocker = async () => {
+    const target = blockerCandidates.find((i) => i.id === blockerPick);
+    if (!target) { setToast("Pick the blocking issue first."); return; }
+    const link = { issueId: issue.id, blockedByIssueId: target.id };
+    update((st) => ({ ...st, issueLinks: [...(st.issueLinks || []), link] }));
+    if (!issue.blocked && issue.status !== "done") patchIssue(issue.id, { blocked: true });
+    setBlockerPick("");
+    if (state.mode === "synced") {
+      try { await addIssueLinkRemote(state.workspaceId, issue.id, target.id); }
+      catch {
+        update((st) => ({ ...st, issueLinks: (st.issueLinks || []).filter((l) => l !== link) }));
+        setToast(`Could not save blocked-by ${target.key} on the server.`);
+        return;
+      }
+    }
+    setToast(`${issue.key} is now blocked by ${target.key}.`);
+  };
+  const removeBlocker = async (target) => {
+    const prev = issueLinks;
+    update((st) => ({ ...st, issueLinks: (st.issueLinks || []).filter(
+      (l) => !(l.issueId === issue.id && l.blockedByIssueId === target.id)) }));
+    if (state.mode === "synced") {
+      try { await removeIssueLinkRemote(state.workspaceId, issue.id, target.id); }
+      catch {
+        update((st) => ({ ...st, issueLinks: prev }));
+        setToast(`Could not remove blocked-by ${target.key} on the server.`);
+        return;
+      }
+    }
+    setToast(`${issue.key} is no longer blocked by ${target.key}. The blocked flag stays until you clear it.`);
+  };
   const [attachName, setAttachName] = useState("");
   const [attachUrl, setAttachUrl] = useState("");
   const attachments = issue.attachments || [];
@@ -4528,6 +4584,32 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
           {isBlocked(issue) && <span className="text-xs font-semibold" style={{ color: "var(--warn)" }}>needs unblocking</span>}
           {issue.blocked && issue.status === "done" && <span className="text-xs font-semibold" style={{ color: "var(--dim)" }}>Blocked flag is stale — this issue is Done and no longer counts as blocked. {canEdit && <button type="button" className="underline" onClick={() => patchIssue(issue.id, { blocked: false }, `${issue.key} stale blocked flag cleared`)}>Clear flag</button>}</span>}
         </label>
+
+        <div className="mt-4">
+          <h3 className="text-sm font-semibold">Blocked by</h3>
+          <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>Name the issue this one is waiting on. Dependency Radar reads these links{state.mode === "synced" ? "" : " (demo: kept in this browser only)"}.</p>
+          {blockers.length > 0 && <ul className="mt-2 space-y-1.5">
+            {blockers.map((b) => <li key={b.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="key">{b.key}</span><span className="flex-1 min-w-40">{b.title}</span>
+              <span className="pill">{statusLabel(b.status)}</span>
+              {canEdit && <button type="button" className="btn btn-sm btn-ghost"
+                aria-label={`Remove blocked by ${b.key}`} onClick={() => removeBlocker(b)}>Remove</button>}
+            </li>)}
+          </ul>}
+          {blockers.length === 0 && <p className="text-sm mt-2" style={{ color: "var(--dim)" }}>No blocker named{issue.blocked && issue.status !== "done" ? " — Radar will show this as an unnamed blocker" : ""}.</p>}
+          {canEdit && <div className="flex flex-wrap gap-2 mt-2">
+            <label className="text-xs font-medium flex-1 min-w-56">Blocking issue
+              <select aria-label="Blocking issue" className="block w-full mt-1" value={blockerPick}
+                onChange={(e) => setBlockerPick(e.target.value)}>
+                <option value="">Pick an open issue…</option>
+                {blockerCandidates.slice(0, 200).map((i) => <option key={i.id} value={i.id}>{i.key} — {i.title}</option>)}
+              </select>
+            </label>
+            <button type="button" className="btn btn-sm self-end" disabled={!blockerPick}
+              title={!blockerPick ? "Pick the blocking issue first" : undefined}
+              onClick={addBlocker}>Add blocker</button>
+          </div>}
+        </div>
 
         <div className="mt-6">
           <h3 className="text-sm font-semibold">Attachments <span className="pill">{attachments.length}</span></h3>
