@@ -168,6 +168,15 @@ function Shell({ state, setState, bootNotice }) {
     try { localStorage.setItem("apex-sidebar-collapsed", next ? "1" : "0"); } catch {}
     return next;
   });
+  // Collapsed-rail tooltip is rendered fixed (portal-style) because the
+  // sidebar scrolls (overflow-y:auto), which clips a CSS ::after tooltip.
+  const [navTip, setNavTip] = useState(null);
+  const showNavTip = (label) => (e) => {
+    if (!sidebarCollapsed) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    setNavTip({ label, x: r.right + 12, y: r.top + r.height / 2 });
+  };
+  const hideNavTip = () => setNavTip(null);
   // "" = not chosen yet: defaults to Northwind (NW) / first project once
   // projects load. "all" is an explicit user choice (portfolio view).
   const [selectedProjectId, setSelectedProjectId] = useState("");
@@ -561,17 +570,17 @@ function Shell({ state, setState, bootNotice }) {
     aria-label="Workspace"
     value={state.workspaceId}
     disabled={wsBusy}
-    title={wsBusy ? "Loading workspace…" : ws?.name}
+    title={wsBusy ? "Loading workspace…" : ws?.name ? `Workspace: ${ws.name}` : "Workspace"}
     onChange={(e) => switchWorkspace(e.target.value)}
     className="header-select workspace-select !py-1.5 font-semibold"
   >
-              {state.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+              {state.workspaces.map((w) => <option key={w.id} value={w.id} title={w.name}>{w.name}</option>)}
             </select>
             <CreateWorkspace canCreate={synced ? true : canEdit} onCreate={createWorkspace} setToast={setToast} />
             <span aria-hidden="true" className="apex-crumb-sep">/</span>
             <select aria-label="Project" value={effectiveProjectId} onChange={(e)=>{setSelectedProjectId(e.target.value); setPeekId(null);}} className="header-select project-select !py-1.5 font-medium" title={effectiveProjectId === "all" ? "All projects · portfolio" : projects.find((p) => p.id === effectiveProjectId) ? `${projects.find((p) => p.id === effectiveProjectId).key} · ${projects.find((p) => p.id === effectiveProjectId).name}` : "Pick a project"}>
-              <option value="all">All projects · portfolio ({projects.length})</option>
-              {projectOptions(projects).map(p=><option key={p.id} value={p.id}>{p.key} · {p.name}</option>)}
+              <option value="all" title="All projects · portfolio">All projects · portfolio ({projects.length})</option>
+              {projectOptions(projects).map(p=><option key={p.id} value={p.id} title={`${p.key} · ${p.name}`}>{p.key} · {p.name}</option>)}
             </select>
           </div>
           <div className="apex-header-actions">
@@ -664,7 +673,7 @@ function Shell({ state, setState, bootNotice }) {
                     aria-label={`${n.text}${n.read ? "" : " (unread — activate to mark read)"}`}
                     onClick={() => update((s) => ({ ...s, notices: s.notices.map((x) => x.id === n.id ? { ...x, read: true } : x) }))}>
                   <span aria-hidden="true" className="mt-1.5 w-2 h-2 rounded-full shrink-0"
-                    style={{ background: n.read ? "transparent" : "var(--accent)" }} />
+                    style={{ background: n.read ? "transparent" : "var(--danger)" }} />
                   <span className="flex-1" style={n.read ? { color: "var(--dim)" } : undefined}>{n.text}</span>
                   <span className="meta text-xs" style={{ color: "var(--dim)" }} title={n.at ? new Date(n.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST" : undefined}>{formatWhen(n.at,n.when)}</span>
                   </button>
@@ -683,6 +692,9 @@ function Shell({ state, setState, bootNotice }) {
               <button type="button" className="apex-sidebar-toggle" onClick={toggleSidebar}
                 aria-expanded={!sidebarCollapsed}
                 aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                data-tip={sidebarCollapsed ? "Expand sidebar" : undefined}
+                onMouseEnter={showNavTip("Expand sidebar")} onMouseLeave={hideNavTip}
+                onFocus={showNavTip("Expand sidebar")} onBlur={hideNavTip}
                 title={sidebarCollapsed ? "Expand sidebar ( [ )" : "Collapse sidebar ( [ )"}>
                 {sidebarCollapsed ? <PanelLeftOpen size={16} aria-hidden="true" /> : <PanelLeftClose size={16} aria-hidden="true" />}
               </button>
@@ -698,12 +710,17 @@ function Shell({ state, setState, bootNotice }) {
       className={`navitem shrink-0 !w-auto md:!w-full ${view === item.id ? "active" : ""}`}
       aria-current={view === item.id ? "page" : undefined}
       data-tip={locked ? `${item.label} · admin only` : item.label}
-      aria-label={locked ? `${item.label} (admin only)` : item.label}
+      aria-label={locked ? `${item.label} · admin only` : item.label}
+      onMouseEnter={showNavTip(locked ? `${item.label} · admin only` : item.label)}
+      onMouseLeave={hideNavTip}
+      onFocus={showNavTip(locked ? `${item.label} · admin only` : item.label)}
+      onBlur={hideNavTip}
       onClick={() => {
         if (locked) {
           setToast(synced ? "Admin is for owners and admins." : "Admin is for owners and admins. Switch the preview role above to see it.");
           return;
         }
+        hideNavTip();
         setView(item.id);
       }}
     >
@@ -714,14 +731,14 @@ function Shell({ state, setState, bootNotice }) {
               </div>)}
             </div>
             <div className="hidden md:block mt-5 apex-sidebar-foot text-xs leading-relaxed" style={{ color: "var(--dim)" }}>
-              {sidebarCollapsed ? <button type="button" className="apex-sidebar-shortcuts" aria-label="Keyboard shortcuts" data-tip="Keyboard shortcuts ( ? )" title="Keyboard shortcuts ( ? )" onClick={() => setShortcutsOpen(true)}>?</button> : <>
+              {sidebarCollapsed ? <button type="button" className="apex-sidebar-shortcuts" aria-label="Keyboard shortcuts" data-tip="Keyboard shortcuts" title="Keyboard shortcuts ( ? )" onMouseEnter={showNavTip("Keyboard shortcuts")} onMouseLeave={hideNavTip} onFocus={showNavTip("Keyboard shortcuts")} onBlur={hideNavTip} onClick={() => { hideNavTip(); setShortcutsOpen(true); }}>?</button> : <>
               <p className="meta">{selectedProject ? `${selectedProject.key} · ${selectedProject.name}` : `${projects.length} projects · portfolio`} · {activeSprint ? activeSprint.name : "no active sprint"}</p>
               <p className="mt-2 flex items-center gap-1.5 flex-wrap"><span>Press</span><kbd>?</kbd><span>for shortcuts.</span></p>
               <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
-                {isAdmin && <button type="button" onClick={()=>{setView("admin");setTimeout(()=>document.getElementById("apex-import")?.scrollIntoView({behavior:"smooth"}),80);}} style={{color:"var(--accent)"}}>Import CSV</button>}<a href="/docs" style={{ color: "var(--accent)" }}>Docs</a>
-                <a href="/pricing" style={{ color: "var(--accent)" }}>Pricing</a>
-                <a href="/privacy" style={{ color: "var(--accent)" }}>Privacy</a>
-                <a href="/terms" style={{ color: "var(--accent)" }}>Terms</a>
+                {isAdmin && <button type="button" onClick={()=>{setView("admin");setTimeout(()=>document.getElementById("apex-import")?.scrollIntoView({behavior:"smooth"}),80);}} style={{color:"var(--text)",textDecoration:"underline"}}>Import CSV</button>}<a href="/docs" style={{ color: "var(--text)", textDecoration: "underline" }}>Docs</a>
+                <a href="/pricing" style={{ color: "var(--text)", textDecoration: "underline" }}>Pricing</a>
+                <a href="/privacy" style={{ color: "var(--text)", textDecoration: "underline" }}>Privacy</a>
+                <a href="/terms" style={{ color: "var(--text)", textDecoration: "underline" }}>Terms</a>
               </p>
               <p className="mt-2">{synced
                 ? "Synced to Neon. Issues, pages and roles are enforced by the server."
@@ -871,11 +888,12 @@ function Shell({ state, setState, bootNotice }) {
       setPeekId(id);
     }}
   />}
-      {toast && <button type="button" role="status" aria-label={`${toast} (activate to dismiss)`} title="Dismiss"
-        onClick={() => setToast("")}
-        className="apex-toast fixed left-1/2 -translate-x-1/2 bottom-6 z-[70] glass px-4 py-2.5 text-sm font-medium max-w-[92vw] text-center">
-          {toast}
-        </button>}
+      {sidebarCollapsed && navTip && <div role="tooltip" className="apex-nav-tip" style={{ left: navTip.x, top: navTip.y }}>{navTip.label}</div>}
+      {toast && <div role="status" className="apex-toast fixed left-1/2 -translate-x-1/2 bottom-6 z-[70] glass pl-4 pr-2 py-2 text-sm font-medium max-w-[92vw] flex items-center gap-2">
+          <span className="min-w-0">{toast}</span>
+          <button type="button" aria-label="Dismiss notification" title="Dismiss" onClick={() => setToast("")}
+            className="apex-toast-dismiss shrink-0"><X size={14} aria-hidden="true" /><span>Dismiss</span></button>
+        </div>}
     </div>;
 }
 function CreateWorkspace({ canCreate, onCreate, setToast }) {
@@ -994,7 +1012,7 @@ function Landing({ state, onExplore, bootNotice }) {
                 "Owner, admin, scrum master, developer, QA and viewer roles, enforced on the server.",
                 "Keyboard first: ⌘K search, C to create, j/k to move, ? for the full list. Import your backlog from Jira CSV."
               ].map((line) => <li key={line} className="flex gap-2.5">
-                  <span className="mt-[7px] w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "var(--accent)" }} />
+                  <span className="mt-[7px] w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "var(--dim)" }} />
                   <span>{line}</span>
                 </li>)}
             </ul>
@@ -1054,7 +1072,7 @@ function Landing({ state, onExplore, bootNotice }) {
                 {mode === "up" && <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>At least 8 characters. No email verification step — your workspace opens straight away.</p>}
               </div>
               {bootNotice && <p role="status" className="text-sm" style={{ color: "var(--warn)" }}>{bootNotice}</p>}
-              {notice && <p role="status" className="text-sm" style={{ color: "var(--accent)" }}>{notice}</p>}
+              {notice && <p role="status" className="text-sm" style={{ color: "var(--text)" }}>{notice}</p>}
               {error && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
               <button type="submit" className="btn btn-primary w-full justify-center" disabled={busy}>
                 {busy ? "Working…" : mode === "in" ? "Sign in" : "Create account and workspace"}
@@ -1272,17 +1290,17 @@ function ApexStyles() {
     @keyframes apex-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
     .apex-rise{animation:apex-rise .45s cubic-bezier(.22,.8,.32,1) both}
     .apex-lift{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
-    .apex-lift:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 45%,transparent);box-shadow:0 14px 30px -18px color-mix(in srgb,var(--accent) 55%,transparent)}
+    .apex-lift:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--text) 35%,transparent);box-shadow:0 14px 30px -18px rgba(23,26,33,.4)}
     .apex-row{transition:background .15s ease,opacity .15s ease}
     .apex-draggable{cursor:grab}
     .apex-draggable:active{cursor:grabbing}
     .apex-dragging{opacity:.45}
     .apex-grip{cursor:grab;color:var(--dim);user-select:none;line-height:1}
     .apex-drop-hint{border-color:var(--accent)!important;color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 8%,transparent)}
-    .apex-row:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+    .apex-row:hover{background:var(--chrome-hover)}
     .apex-tab{transition:background .18s ease,color .18s ease,transform .18s ease}
     .apex-tab:active{transform:scale(.97)}
-    .apex-skel{border-radius:10px;background:linear-gradient(90deg,var(--border) 25%,color-mix(in srgb,var(--accent) 14%,var(--surface-solid)) 50%,var(--border) 75%);background-size:800px 100%;animation:apex-shimmer 1.4s linear infinite}
+    .apex-skel{border-radius:10px;background:linear-gradient(90deg,var(--border) 25%,color-mix(in srgb,var(--text) 8%,var(--surface-solid)) 50%,var(--border) 75%);background-size:800px 100%;animation:apex-shimmer 1.4s linear infinite}
     .apex-dial-arc{transition:stroke-dashoffset .6s cubic-bezier(.22,.8,.32,1)}
     @media (prefers-reduced-motion: reduce){
       .apex-rise,.apex-skel{animation:none}
@@ -1299,12 +1317,12 @@ function PeakMeter({ pct = 0, label }) {
   const x = 4 + t * 24, y = 31 - t * 26; // up the left slope, summit at 100%
   return <span className="inline-flex items-center gap-2 min-w-0" role="img" aria-label={label || `${pct}% complete`}>
     <svg width="56" height="34" viewBox="0 0 56 34" aria-hidden="true" className="shrink-0">
-      <path d="M4 31 L28 5 L40 20 L46 14 L53 31 Z" fill="color-mix(in srgb, var(--accent) 12%, transparent)" stroke="var(--border)" strokeLinejoin="round" />
-      <path d={`M4 31 L${x} ${y}`} stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-      <circle cx={x} cy={y} r="3" fill="var(--accent)" stroke="var(--surface-solid)" strokeWidth="1.4" />
-      <circle cx="28" cy="5" r="1.8" fill="var(--accent)" opacity=".55" />
+      <path d="M4 31 L28 5 L40 20 L46 14 L53 31 Z" fill="color-mix(in srgb, var(--text) 10%, transparent)" stroke="var(--border)" strokeLinejoin="round" />
+      <path d={`M4 31 L${x} ${y}`} stroke="var(--text)" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+      <circle cx={x} cy={y} r="3" fill="var(--text)" stroke="var(--surface-solid)" strokeWidth="1.4" />
+      <circle cx="28" cy="5" r="1.8" fill="var(--dim)" opacity=".55" />
     </svg>
-    <span className="meta text-xs font-semibold" style={{ color: "var(--accent)" }}>{pct}%</span>
+    <span className="meta text-xs font-semibold" style={{ color: "var(--text)" }}>{pct}%</span>
   </span>;
 }
 // Capacity dial: planned points against velocity capacity (semicircle).
@@ -1318,7 +1336,7 @@ function CapacityDial({ planned, capacity }) {
     <svg width="72" height="44" viewBox="0 0 72 44" aria-hidden="true" className="shrink-0">
       <path d="M6 40 A30 30 0 0 1 66 40" fill="none" stroke="var(--border)" strokeWidth="6" strokeLinecap="round" />
       <path className="apex-dial-arc" d="M6 40 A30 30 0 0 1 66 40" fill="none"
-        stroke={over ? "var(--warn)" : "var(--accent)"} strokeWidth="6" strokeLinecap="round"
+        stroke={over ? "var(--warn)" : "var(--text)"} strokeWidth="6" strokeLinecap="round"
         strokeDasharray={`${arc}`} strokeDashoffset={arc - filled} />
       <text x="36" y="38" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--text)">{planned}</text>
     </svg>
@@ -1332,7 +1350,7 @@ function CapacityDial({ planned, capacity }) {
 // coloured by status. Deterministic, decorative (stats are in text too).
 function Constellation({ issues }) {
   const sample = issues.slice(0, 14);
-  const color = { done: "var(--ok)", inprogress: "var(--accent)", inreview: "var(--warn)", todo: "var(--dim)" };
+  const color = { done: "var(--ok)", inprogress: "var(--status-progress)", inreview: "var(--warn)", todo: "var(--dim)" };
   return <svg viewBox="0 0 120 36" className="w-full h-9" aria-hidden="true" preserveAspectRatio="none">
     <path d="M2 34 L60 4 L88 24 L100 15 L118 34" fill="none" stroke="var(--border)" strokeWidth="1" />
     {sample.map((i, idx) => {
@@ -1388,7 +1406,7 @@ function Chart({ kind = "line", data, series, xKey = "day", xLabel, yLabel = "Po
             <YAxis type="category" dataKey={xKey} tick={{ fontSize: 12, fill: "var(--dim)" }} stroke="var(--border)" width={72}><Label value={yLabel} angle={-90} position="insideLeft" fontSize={12} fill="var(--dim)" /></YAxis></>
         : <><XAxis dataKey={xKey} tick={{ fontSize: 12, fill: "var(--dim)" }} stroke="var(--border)" interval="preserveStartEnd"><Label value={xLabel} position="insideBottom" offset={-14} fontSize={12} fill="var(--dim)" /></XAxis>
             <YAxis tick={{ fontSize: 12, fill: "var(--dim)" }} stroke="var(--border)" width={52} allowDecimals={false}><Label value={yLabel} angle={-90} position="insideLeft" fontSize={12} fill="var(--dim)" /></YAxis></>}
-      <Tooltip cursor={{ fill: "color-mix(in srgb, var(--accent) 10%, transparent)" }}
+      <Tooltip cursor={{ fill: "color-mix(in srgb, var(--text) 8%, transparent)" }}
         contentStyle={{ background: "var(--surface-solid)", border: "1px solid var(--border)", borderRadius: 12, color: "var(--text)", fontSize: 13, boxShadow: "0 16px 40px -18px rgba(16,18,24,.45)" }}
         labelStyle={{ color: "var(--text)", fontWeight: 650 }} itemStyle={{ color: "var(--dim)" }} />
       <Legend verticalAlign="top" align="right" wrapperStyle={{ fontSize: 12, paddingBottom: 8, color: "var(--dim)" }} />
@@ -1441,7 +1459,7 @@ function Portfolio({ projects, issues, sprints, view, onSelect, go, drill }) {
         className="glass p-4 text-left card-issue apex-lift min-w-0">
         <span className="block text-xs font-medium" style={{ color: "var(--dim)" }}>{m.label}</span>
         <span className="block text-3xl font-semibold tracking-tight mt-1">{m.value}</span>
-        <span className="block text-xs mt-1" style={{ color: "var(--accent)" }}>{m.hint} →</span>
+        <span className="block text-xs mt-1" style={{ color: "var(--dim)" }}>{m.hint} →</span>
       </button>)}
     </div>
     {projects.length === 0
@@ -1454,7 +1472,7 @@ function Portfolio({ projects, issues, sprints, view, onSelect, go, drill }) {
             ? Math.round(sumPts(h.activeList.filter((i) => i.status === "done")) / Math.max(1, sumPts(h.activeList)) * 100) : 0;
           return <article key={proj.id} className="glass p-4 apex-lift apex-rise min-w-0" style={{ animationDelay: `${idx * 60}ms` }}>
             <div className="flex items-center gap-2 min-w-0">
-              <span className="key pill shrink-0" style={{ color: "var(--accent)", borderColor: "color-mix(in srgb, var(--accent) 40%, transparent)" }}>{proj.key}</span>
+              <span className="key pill shrink-0" style={{ color: "var(--dim)" }}>{proj.key}</span>
               <h2 className="font-semibold truncate">{proj.name}</h2>
               <span className="pill text-xs ml-auto shrink-0" style={{ color: (h.label.startsWith("At risk") || h.label === "Watch") ? "var(--warn)" : h.label === "On track" ? "var(--ok)" : "var(--dim)" }}>{h.label}</span>
             </div>
@@ -1551,7 +1569,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
                 className="glass p-4 text-left card-issue apex-lift apex-rise min-w-0"
                 style={{ animationDelay: `${idx * 60}ms`, outline: selected ? "2px solid color-mix(in srgb, var(--accent) 55%, transparent)" : undefined }}>
                 <span className="flex items-center gap-2 min-w-0">
-                  <span className="key pill shrink-0" style={{ color: "var(--accent)" }}>{proj.key}</span>
+                  <span className="key pill shrink-0" style={{ color: "var(--dim)" }}>{proj.key}</span>
                   <span className="font-semibold truncate">{proj.name}</span>
                   <span className="pill text-xs ml-auto shrink-0" style={{ color: (h.label.startsWith("At risk") || h.label === "Watch") ? "var(--warn)" : h.label === "On track" ? "var(--ok)" : "var(--dim)" }}>{h.label}</span>
                 </span>
@@ -1581,7 +1599,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
               return burndownData(mapped, activeSprint?.ids || activeSprint?.id, w ? w.today : t, w ? w.length : 11); })()}
               xLabel="Sprint day" yLabel="Remaining points"
               series={[
-                { key: "remaining", name: "Remaining points", color: "var(--accent)" },
+                { key: "remaining", name: "Remaining points", color: "var(--dim)" },
                 { key: "ideal", name: "Ideal", color: "#9aa1b1", dashed: true },
               ]} />
           </div>
@@ -1606,7 +1624,7 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
                   <span className="meta text-xs shrink-0" style={{ color: "var(--dim)" }}>{issueLabel(w.open)} · {ptsLabel(w.points)}</span>
                 </span>
                 <span className="block h-2 rounded-full mt-1" style={{ background: "var(--border)" }}>
-                  <span className="block h-2 rounded-full" style={{ width: `${w.points / maxPts * 100}%`, background: "var(--accent)", transition: "width .5s ease" }} />
+                  <span className="block h-2 rounded-full" style={{ width: `${w.points / maxPts * 100}%`, background: "var(--text)", transition: "width .5s ease" }} />
                 </span>
               </button>)}
             {workload.length === 0 && <p className="text-sm" style={{ color: "var(--dim)" }}>No open work. Quiet indeed.</p>}
@@ -1707,6 +1725,8 @@ function IssueCard({ issue, canEdit, openIssue, patchIssue, columns=STATUSES }) 
         </div>}
     </article>;
 }
+/* VIOLET-DISCIPLINE inline swaps (separable): chrome/data colours below
+   use neutral/semantic tokens; violet stays brand/primary/focus/selected. */
 function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, onCreate, go, onStandup, setToast }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [fAssignee, setFAssignee] = useState("");
@@ -1824,7 +1844,11 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
         </div>}
 
       <div className="mt-4 space-y-3">
-        {lanes.map((lane)=>{const isCollapsed=collapsed[lane.id];return <section key={lane.id} aria-label={swim==="off"?"Board":`Swimlane ${lane.label}`} className={swim==="off"?"":"glass p-3"}>
+        {activeFilters > 0 && sprintIssues.length === 0 && <div className="glass p-4 text-sm flex flex-wrap items-center gap-3" role="status">
+          <p className="mr-auto" style={{ color: "var(--dim)" }}>No matches — no issues in this sprint match the current filters.</p>
+          <button type="button" className="btn btn-sm" onClick={() => { setFAssignee(""); setFPriority(""); setFText(""); }}>Clear filters</button>
+        </div>}
+        {!(activeFilters > 0 && sprintIssues.length === 0) && lanes.map((lane)=>{const isCollapsed=collapsed[lane.id];return <section key={lane.id} aria-label={swim==="off"?"Board":`Swimlane ${lane.label}`} className={swim==="off"?"":"glass p-3"}>
           {swim!=="off"&&<button type="button" className="w-full flex items-center gap-2.5 text-left px-1 py-1.5 mb-2" aria-expanded={!isCollapsed} onClick={()=>setCollapsed(c=>({...c,[lane.id]:!c[lane.id]}))}><span aria-hidden>{isCollapsed?"▸":"▾"}</span><span className="font-semibold text-sm">{lane.label}</span><span className="meta text-xs ml-auto shrink-0 pill" style={{color:"var(--dim)"}}>{issueLabel(lane.issues.length)} · {ptsLabel(lane.issues.reduce((a,i)=>a+i.points,0))}</span></button>}
           {!isCollapsed&&<div className="board-grid grid gap-3 items-start overflow-x-auto pb-2" style={{"--cols":columns.length,gridTemplateColumns:`repeat(${columns.length},minmax(210px,1fr))`}}>
             {columns.map((col)=>{const colIssues=lane.issues.filter(i=>i.status===col.id).sort((a,b)=>a.order-b.order);const limit=state.wip[col.id]??99;const over=swim==="off"&&colIssues.length>limit;const dropKey=`${lane.id}:${col.id}`;return <section key={col.id} aria-label={`${col.label} column${swim!=="off"?` in ${lane.label}`:""}`} className={`board-column ${overCol===dropKey?"col-over":""}`} data-status={col.id} onDragOver={(e)=>{e.preventDefault();setOverCol(dropKey);}} onDragLeave={()=>setOverCol(null)} onDrop={(e)=>{e.preventDefault();setOverCol(null);const id=e.dataTransfer.getData("text/issue-id");const issue=issues.find(i=>i.id===id);if(issue&&issue.status!==col.id){patchIssue(id,{status:col.id},`${issue.key} moved to ${col.label}`);if(swim==="off"&&colIssues.length+1>limit)setToast(`${col.label} is over its WIP limit of ${limit}. Finish before starting more.`);}}}>
@@ -1837,7 +1861,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
             </section>;})}
           </div>}
         </section>;})}
-        {lanes.length===0&&<p className="glass p-4 text-sm" style={{color:"var(--dim)"}}>No issues match these filters.</p>}
+        {lanes.length===0&&activeFilters===0&&<p className="glass p-4 text-sm" style={{color:"var(--dim)"}}>No issues in this sprint yet.</p>}
       </div>
       <p className="text-xs mt-3" style={{ color: "var(--dim)" }}>
         <span className="inline-flex items-center gap-1.5 flex-wrap"><span>Drag cards between columns (desktop), or use the ··· menu on a card to move it — that is the touch-friendly way. Press</span><kbd>C</kbd><span>to create.</span></span>
@@ -1996,7 +2020,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
       {/* Sprint stack on a journey rail */}
       <div className="mt-4 space-y-3 relative" aria-label="Planned sprints">
         {stack.length > 1 && <span aria-hidden="true" className="absolute left-[13px] top-3 bottom-3 w-px hidden sm:block"
-          style={{ background: "linear-gradient(var(--accent), var(--border))", opacity: 0.5 }} />}
+          style={{ background: "linear-gradient(var(--dim), var(--border))", opacity: 0.5 }} />}
         {stack.map((sprint, idx) => {
           const list = issues.filter((i) => i.sprintId === sprint.id).sort((a, b) => a.order - b.order);
           const planned = sumPts(list);
@@ -2013,9 +2037,9 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
               if (issue && issue.sprintId !== sprint.id) planInto([id], sprint);
             }}>
             <span aria-hidden="true" className="absolute -left-8 top-5 hidden sm:grid place-items-center w-[27px] h-[27px] rounded-full meta text-[10px] font-bold"
-              style={{ background: sprint.state === "active" ? "var(--accent)" : "var(--surface-solid)",
-                color: sprint.state === "active" ? "var(--on-accent)" : "var(--accent)",
-                border: "1px solid color-mix(in srgb, var(--accent) 45%, transparent)" }}>
+              style={{ background: sprint.state === "active" ? "color-mix(in srgb, var(--ok) 18%, var(--surface-solid))" : "var(--surface-solid)",
+                color: sprint.state === "active" ? "var(--ok)" : "var(--dim)",
+                border: `1px solid ${sprint.state === "active" ? "var(--ok)" : "var(--border)"}` }}>
               {sprint.state === "active" ? "▲" : idx}
             </span>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -2028,7 +2052,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
               </button>
               <div className="min-w-0 mr-auto">
                 <h2 className="font-semibold truncate">{sprint.name}
-                  <span className="pill text-xs ml-2 align-middle" style={{ color: sprint.state === "active" ? "var(--ok)" : "var(--accent)" }}>
+                  <span className="pill text-xs ml-2 align-middle" style={{ color: sprint.state === "active" ? "var(--ok)" : "var(--dim)" }}>
                     {sprint.state === "active" ? "Active" : "Upcoming"}
                   </span>
                 </h2>
@@ -2056,7 +2080,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                     <span className="key w-14 shrink-0" style={{ color: "var(--dim)" }}>{i.key}</span>
                     <button type="button" className="flex-1 text-left text-sm min-w-0" onClick={() => openIssue(i.id)}
                       aria-label={`Open ${i.key}: ${i.title}`}>
-                      <span className="block truncate">{i.title}</span>
+                      <span className="block truncate" title={i.title}>{i.title}</span>
                     </button>
                     <span className="pill text-xs shrink-0 hidden sm:inline-flex">{statusLabel(i.status)}</span>
                     <span className="meta text-xs shrink-0" style={{ color: "var(--dim)" }}>{ptsLabel(i.points)}</span>
@@ -2144,7 +2168,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
           lastGroup = g;
           const idx = backlogAll.findIndex((i) => i.id === issue.id);
           return <div key={issue.id}>
-            {header && <p className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--accent)" }}>
+            {header && <p className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--dim)" }}>
               {header} · {backlog.filter((i) => groupKey(i) === header).length}
             </p>}
             <div draggable={canEdit}
@@ -2160,7 +2184,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
               <span className="key w-14 shrink-0" style={{ color: "var(--dim)" }}>{issue.key}</span>
               <button type="button" className="flex-1 text-left text-sm font-medium min-w-[150px]"
                 onClick={() => openIssue(issue.id)} aria-label={`Open ${issue.key}: ${issue.title}`}>
-                <span className="block truncate">{issue.title}</span>
+                <span className="block truncate" title={issue.title}>{issue.title}</span>
                 {(issue.epic || issue.assignee) && <span className="block text-xs font-normal truncate" style={{ color: "var(--dim)" }}>
                   {[issue.epic, issue.assignee].filter(Boolean).join(" · ")}
                 </span>}
@@ -2283,7 +2307,7 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
         {rows.slice(0, visible).map((issue, idx) => <div
     key={issue.id}
     className="flex items-center gap-2.5 px-3 py-2.5"
-    style={idx === cursor ? { background: "rgba(99,102,241,.08)" } : void 0}
+    style={idx === cursor ? { background: "var(--chrome-active)" } : void 0}
   >
             <span className="key w-14 shrink-0" style={{ color: "var(--dim)" }}>{issue.key}</span>
             <button
@@ -2294,8 +2318,9 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
       openIssue(issue.id);
     }}
     aria-label={`Open ${issue.key}: ${issue.title}`}
+    title={`${issue.key}: ${issue.title}`}
   >
-              <span className="block truncate">{issue.title}</span>
+              <span className="block truncate" title={issue.title}>{issue.title}</span>
               <span className="block text-xs font-normal" style={{ color: "var(--dim)" }}>
                 {issue.type} · {sprintName(issue.sprintId)} · {issue.assignee}
               </span>
@@ -2368,16 +2393,16 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
             const b = bucket(sp);
             return <div key={sp.id} className="flex-1 min-w-0 relative text-center px-1">
               {idx > 0 && <span aria-hidden="true" className="absolute top-[9px] right-1/2 w-full h-px"
-                style={{ background: b === "upcoming" ? "var(--border)" : "color-mix(in srgb, var(--accent) 55%, transparent)" }} />}
+                style={{ background: b === "upcoming" ? "var(--border)" : "color-mix(in srgb, var(--ok) 55%, transparent)" }} />}
               <button type="button" onClick={() => setTab(b)} aria-label={`Show ${b} sprints (${sp.name})`}
                 className="relative z-10 mx-auto grid place-items-center w-6 h-6 rounded-full apex-tab" title={`${sp.name} · ${b}`}
-                style={{ background: b === "active" ? "var(--accent)" : "var(--surface-solid)",
-                  border: `2px solid ${b === "upcoming" ? "var(--border)" : "var(--accent)"}`,
-                  color: b === "active" ? "var(--on-accent)" : "var(--accent)", fontSize: 10, fontWeight: 700 }}>
+                style={{ background: b === "active" ? "color-mix(in srgb, var(--ok) 18%, var(--surface-solid))" : "var(--surface-solid)",
+                  border: `2px solid ${b === "upcoming" ? "var(--border)" : "var(--ok)"}`,
+                  color: b === "upcoming" ? "var(--dim)" : "var(--ok)", fontSize: 10, fontWeight: 700 }}>
                 {b === "completed" ? "✓" : b === "active" ? "▲" : String(sp.name).match(/(\d+)\s*$/)?.[1] || "○"}
               </button>
               <p className="text-[11px] font-medium mt-1.5 leading-tight" title={sp.name}>{sp.name}</p>
-              <p className="text-[10px] capitalize" style={{ color: b === "active" ? "var(--accent)" : "var(--dim)" }}>{b}</p>
+              <p className="text-[10px] capitalize" style={{ color: b === "active" ? "var(--ok)" : "var(--dim)" }}>{b}</p>
             </div>;
           })}
         </div>
@@ -2438,7 +2463,7 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
               </div>
               <div className="h-2 rounded-full mt-3" style={{ background: "var(--border)" }} role="img"
                 aria-label={`${donePts} of ${pts} points done`}>
-                <div className="h-2 rounded-full" style={{ width: `${pct}%`, background: "var(--accent)", transition: "width .5s ease" }} />
+                <div className="h-2 rounded-full" style={{ width: `${pct}%`, background: "var(--text)", transition: "width .5s ease" }} />
               </div>
               <p className="meta text-xs mt-1.5" style={{ color: "var(--dim)" }}>{donePts}/{pts} pts · {issueLabel(list.length)}</p>
               <div className="flex flex-wrap gap-1.5 mt-3">
@@ -2686,7 +2711,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
           {portfolioVelocity.map(({ project: proj, health: h }, idx) =>
             <article key={proj.id} className="glass p-4 apex-lift apex-rise min-w-0" style={{ animationDelay: `${idx * 60}ms` }}>
               <div className="flex items-center gap-2 min-w-0">
-                <span className="key pill shrink-0" style={{ color: "var(--accent)" }}>{proj.key}</span>
+                <span className="key pill shrink-0" style={{ color: "var(--dim)" }}>{proj.key}</span>
                 <h2 className="font-semibold truncate">{proj.name}</h2>
                 <span className="pill text-xs ml-auto shrink-0"
                   style={{ color: (h.label.startsWith("At risk") || h.label === "Watch") ? "var(--warn)" : h.label === "On track" ? "var(--ok)" : "var(--dim)" }}>{h.label}</span>
@@ -2725,7 +2750,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
               <span className="font-semibold text-sm leading-tight">{r.name}</span>
             </span>
             <span className="block text-xs mt-1.5 leading-snug" style={{ color: "var(--dim)" }}>{r.blurb}</span>
-            <span className="block meta text-[11px] mt-2 truncate" style={{ color: "var(--accent)" }}>{insight[r.id]}</span>
+            <span className="block meta text-[11px] mt-2 truncate" style={{ color: "var(--dim)" }}>{insight[r.id]}</span>
           </button>;
         })}
       </div>
@@ -2734,7 +2759,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
         aria-label={`${REPORTS.find((r) => r.id === report)?.name} report, ${scopeName}`}>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="text-lg font-semibold">{REPORTS.find((r) => r.id === report)?.name}</h2>
-          <span className="pill text-xs" style={{ color: "var(--accent)" }}>{scopeName}</span>
+          <span className="pill text-xs" style={{ color: "var(--dim)" }}>{scopeName}</span>
           <span className="text-sm ml-auto" style={{ color: "var(--dim)" }}>{insight[report]}</span>
         </div>
 
@@ -2745,7 +2770,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
               {activeList.map((sp) => `${sp.name}${sp.startLabel ? ` (${sp.startLabel} – ${sp.endLabel})` : ""}`).join(" + ")} — remaining points by sprint day (today is day {sprintToday + 1} of {sprintLength}) against the ideal line.
             </p>
             {chartBox(<Chart kind="line" data={burndown} xLabel="Sprint day" yLabel="Remaining points" series={[
-              { key: "remaining", name: "Remaining points", color: "var(--accent)" },
+              { key: "remaining", name: "Remaining points", color: "var(--dim)" },
               { key: "ideal", name: "Ideal", color: "#9aa1b1", dashed: true },
             ]} />)}
             {drillBtn("Drill into sprint issues", { sprintIds: activeIds, sprintId: activeIds[0] })}
@@ -2758,7 +2783,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
               Completed points climbing the peak toward total scope. A rising scope line means work was added mid-sprint.
             </p>
             {chartBox(<Chart kind="line" data={burnup} xLabel="Sprint day" yLabel="Points" series={[
-              { key: "completed", name: "Completed points", color: "var(--accent)" },
+              { key: "completed", name: "Completed points", color: "var(--ok)" },
               { key: "scope", name: "Total scope", color: "#9aa1b1", dashed: true },
             ]} />)}
             {drillBtn("Drill into sprint issues", { sprintIds: activeIds, sprintId: activeIds[0] })}
@@ -2788,7 +2813,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
                 "Not done": sumPts(srIssues) - sumPts(srDone) }]}
               series={[
                 { key: "Committed", name: "Committed", color: "#9aa1b1", onClick: () => drill({ sprintId: sprintReport.id }) },
-                { key: "Done", name: "Done", color: "var(--accent)", onClick: () => drill({ sprintId: sprintReport.id, status: "done" }) },
+                { key: "Done", name: "Done", color: "var(--ok)", onClick: () => drill({ sprintId: sprintReport.id, status: "done" }) },
                 { key: "Not done", name: "Not done", color: "#b45309", onClick: () => drill({ sprintId: sprintReport.id }) },
               ]} />)}
             <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>Click a bar to drill in. Click an issue title below to open it.</p>
@@ -2826,13 +2851,13 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
           </p>
           {scope === "all"
             ? chartBox(<Chart kind="bar" data={portfolioVelocity} xKey="name" xLabel="Project" yLabel="Avg pts / sprint" series={[
-                { key: "avgVelocity", name: "Avg velocity (last 3 completed)", color: "var(--accent)",
+                { key: "avgVelocity", name: "Avg velocity (last 3 completed)", color: "var(--dim)",
                   onClick: (d) => { if (d?.project) chooseScope(d.project.id); } },
               ]} />)
             : chartBox(<Chart kind="bar" data={velocityRows} xKey="name" xLabel="Sprint" yLabel="Points" series={[
                 { key: "committed", name: "Committed", color: "#9aa1b1", fillOpacity: 0.8,
                   onClick: (d) => { if (d?.id) drill({ sprintId: d.id }); } },
-                { key: "done", name: "Done", color: "var(--accent)",
+                { key: "done", name: "Done", color: "var(--ok)",
                   onClick: (d) => { if (d?.id) drill({ sprintId: d.id, status: "done" }); } },
                 ...(vel.avg !== null ? [{ key: "avg", name: "Capacity (avg)", color: "#b45309", type: "line", dashed: true }] : []),
               ]} />)}
@@ -2846,7 +2871,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
           </p>
           {chartBox(<Chart kind="area" data={cfd} xLabel="Day" yLabel="Issues" series={[
             { key: "To do", name: "To do", color: "#9aa1b1", stack: true },
-            { key: "In progress", name: "In progress", color: "#5E6AD2", stack: true },
+            { key: "In progress", name: "In progress", color: "var(--status-progress)", stack: true },
             { key: "In review", name: "In review", color: "#b45309", stack: true },
             { key: "Done", name: "Done", color: "#067647", stack: true },
           ]} />)}
@@ -2862,7 +2887,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
               bars far above it are worth a retro conversation.
             </p>
             {chartBox(<Chart kind="bar" data={controlRows} xKey="name" xLabel="Completed issue" yLabel="Cycle days" series={[
-              { key: "cycle", name: "Cycle days", color: "var(--accent)", onClick: (d) => { if (d?.id) openIssue?.(d.id); } },
+              { key: "cycle", name: "Cycle days", color: "var(--dim)", onClick: (d) => { if (d?.id) openIssue?.(d.id); } },
               { key: "avg", name: "Average", color: "#b45309", type: "line", dashed: true },
             ]} />)}
             {drillBtn("Drill into completed work", { status: "done" })}
@@ -2877,7 +2902,7 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
           </p>
           {chartBox(<Chart kind="bar" data={createdRows} xLabel="Day" yLabel="Issues" series={[
             { key: "Created", name: "Created", color: "#9aa1b1", onClick: () => drill({}) },
-            { key: "Resolved", name: "Resolved", color: "var(--accent)", onClick: () => drill({ status: "done" }) },
+            { key: "Resolved", name: "Resolved", color: "var(--ok)", onClick: () => drill({ status: "done" }) },
           ]} />)}
           <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>Click a bar: Created opens all issues, Resolved opens completed work.</p>
           {drillBtn("Drill into To do work", { status: "todo" })}
@@ -4265,7 +4290,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
           <ul className="mt-2 space-y-2">
             {attachments.map((a) => <li key={a.id} className="attach-row">
               <span className="flex-1 min-w-0">
-                {a.url ? <a className="font-medium break-all" href={a.url} target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>{a.name}</a>
+                {a.url ? <a className="font-medium break-all" href={a.url} target="_blank" rel="noreferrer" style={{ color: "var(--text)", textDecoration: "underline" }}>{a.name}</a>
                   : <span className="font-medium break-all">{a.name}</span>}
                 <span className="block text-xs" style={{ color: "var(--dim)" }}>
                   {a.kind === "link" ? "link" : `file metadata only${a.size ? ` · ${(a.size / 1024).toFixed(1)} KB` : ""}${a.type ? ` · ${a.type}` : ""}`}
@@ -4704,7 +4729,7 @@ function Palette({ state, issues, close, go, openIssue, onCreate, canEdit = true
     onClick={close}
   />
       <div className="relative mx-auto max-w-xl overflow-hidden" style={{ borderRadius: 16, background: "var(--surface-solid)", border: "1px solid var(--border)", boxShadow: "0 24px 64px -16px rgba(16,18,24,.35)" }}>
-        <label htmlFor="apex-palette-input" className="block px-4 pt-3 text-xs font-semibold" style={{ color: "var(--dim)" }}>Search issues, pages and commands</label>
+        <label htmlFor="apex-palette-input" className="apex-palette-label block px-4 pt-3 text-xs font-semibold" style={{ color: "var(--dim)" }}>Search issues, pages and commands</label>
         <input
     id="apex-palette-input"
     aria-label="Search issues, pages and commands"
@@ -4741,7 +4766,7 @@ function Palette({ state, issues, close, go, openIssue, onCreate, canEdit = true
     onMouseEnter={() => setCursor(idx)}
   >
                 <span aria-hidden="true" className="shrink-0 w-4 text-center" style={{ color: "var(--accent)", fontWeight: 700 }}>{idx === cursor ? "›" : ""}</span>
-                <span className="flex-1 truncate" style={idx === cursor ? { fontWeight: 650 } : undefined}>{r.label}</span>
+                <span className="flex-1 truncate" title={r.label} style={idx === cursor ? { fontWeight: 650 } : undefined}>{r.label}</span>
                 <span className="meta text-[11px]" style={{ color: "var(--dim)" }}>{r.hint}</span>
               </button>
             </li>)}

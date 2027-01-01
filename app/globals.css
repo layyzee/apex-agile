@@ -475,3 +475,81 @@ html[data-theme="dark"] .apex-empty{background:radial-gradient(420px 180px at 50
 }
 @media(min-width:768px){.apex-sidebar{max-height:calc(100dvh - 100px);overflow-y:auto;scrollbar-width:thin}}
 @media(min-width:768px) and (max-width:900px){.apex-sidebar{max-height:calc(100dvh - 168px)}}
+
+/* Interface review LOW 2027-01-01: truncation recovery, collapsed-rail
+   tooltips, toast dismiss, palette label. */
+.apex-header .header-select{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.apex-header .header-select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Fixed tooltip: the scrolling sidebar clips an absolutely-positioned
+   ::after, so the rail tooltip is rendered fixed from App.jsx instead. */
+.apex-sidebar.is-collapsed .navitem::after,.apex-sidebar.is-collapsed .apex-sidebar-shortcuts::after{content:none}
+.apex-nav-tip{position:fixed;transform:translateY(-50%);z-index:80;padding:5px 10px;border-radius:999px;background:var(--text);color:var(--bg);font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 8px 20px -8px rgba(0,0,0,.45)}
+.apex-toast-dismiss{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border);background:transparent;color:var(--dim);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;min-height:28px}
+.apex-toast-dismiss:hover{color:var(--text);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.apex-toast-dismiss:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.apex-palette-label{text-decoration:none;letter-spacing:.04em;text-transform:uppercase;font-size:11px}
+#apex-palette-input{box-shadow:none}
+#apex-palette-input:focus{outline:none;box-shadow:inset 0 -2px 0 var(--accent)}
+@media(prefers-reduced-motion:reduce){.apex-nav-tip{transition:none}}
+
+/* ===== VIOLET-DISCIPLINE enhancement (separable, 2027-01-01) =====
+   Balaji: "Keep violet, refine its usage only." Hue unchanged
+   (#5E6AD2 light / #8B93E8 dark). Violet now only: brand mark, one
+   filled primary action per view (.btn-primary), focus ring, and
+   selected markers (nav bar, palette inset, plan/cursor outline).
+   All other chrome is neutral porcelain/graphite; status colours are
+   semantic and separate (--status-progress blue, warn, ok, danger).
+   Delete this block + the VIOLET-DISCIPLINE inline swaps in App.jsx
+   to ship the LOW fixes without this enhancement. */
+:root{--status-progress:#2563EB;--chrome-hover:color-mix(in srgb,var(--text) 6%,transparent);--chrome-active:color-mix(in srgb,var(--text) 9%,var(--surface-solid))}
+html[data-theme="dark"]{--bg:#000000;--surface:rgba(16,16,18,.92);--surface-solid:#101012;--border:rgba(236,238,244,.13);--status-progress:#7AA7FF}
+@media(prefers-color-scheme:dark){:root{--status-progress:#7AA7FF}}
+/* solid surfaces; glass only header / palette / dialogs */
+.glass{background:var(--surface-solid);backdrop-filter:none;-webkit-backdrop-filter:none}
+.apex-header,[role="dialog"] .glass,.user-menu{backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
+.apex-header{background:color-mix(in srgb,var(--surface-solid) 82%,transparent)}
+/* neutral chrome */
+.eyebrow{color:var(--dim)}
+.apex-main h1::after{background:linear-gradient(90deg,var(--text),color-mix(in srgb,var(--text) 30%,transparent))}
+.apex-main[data-view="incidents"] h1::after{background:linear-gradient(90deg,var(--danger),transparent)}
+.apex-main[data-view="service"] h1::after{background:linear-gradient(90deg,var(--ok),transparent)}
+.apex-main[data-view="reports"] h1::after{background:linear-gradient(90deg,var(--warn),transparent)}
+.apex-sidebar{background:var(--surface-solid);border-color:var(--border);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.navitem.active{background:var(--chrome-active);color:var(--text);box-shadow:inset 0 0 0 1px var(--border)}
+.apex-header .project-select{color:var(--text)}
+.apex-header .header-select:hover,.apex-brand:hover,.apex-icon-btn:hover,.user-menu-item:hover,.apex-row:hover{background:var(--chrome-hover)}
+.apex-search:hover{border-color:color-mix(in srgb,var(--text) 35%,transparent)}
+.avatar-menu-btn{background:var(--text);color:var(--bg);box-shadow:0 0 0 2px var(--surface-solid),0 0 0 3.5px var(--border)}
+.segmented-btn.active{background:var(--text);color:var(--bg)}
+.btn:hover:not(:disabled){border-color:color-mix(in srgb,var(--text) 35%,transparent);box-shadow:none}
+.card-issue:hover{border-color:color-mix(in srgb,var(--text) 30%,transparent);box-shadow:0 6px 14px rgba(23,26,33,.10)}
+html[data-theme="dark"] .card-issue{background:#141416!important}
+html[data-theme="dark"] .card-issue:hover{border-color:color-mix(in srgb,var(--text) 35%,transparent)}
+.apex-main section.glass:hover,.apex-main article.glass:hover{border-color:color-mix(in srgb,var(--text) 22%,transparent);box-shadow:0 14px 32px -24px rgba(23,26,33,.35)}
+.apex-create{box-shadow:none}
+::selection{background:color-mix(in srgb,var(--text) 22%,transparent)}
+/* board: quiet columns, cards carry colour via status/priority only */
+.board-surface{background:var(--bg);border-color:var(--border)}
+.sprint-hero{background:var(--surface-solid);border-color:var(--border);box-shadow:none}
+.sprint-progress>span{background:var(--text)}
+.board-column{background:color-mix(in srgb,var(--dim) 5%,var(--surface-solid))}
+.board-column[data-status="inprogress"]{background:color-mix(in srgb,var(--status-progress) 5%,var(--surface-solid))}
+.board-column[data-status="inreview"]{background:color-mix(in srgb,var(--warn) 5%,var(--surface-solid))}
+.board-column[data-status="done"]{background:color-mix(in srgb,var(--ok) 5%,var(--surface-solid))}
+html[data-theme="dark"] .board-column{background:#0B0B0D}
+html[data-theme="dark"] .board-column[data-status="inprogress"]{background:color-mix(in srgb,var(--status-progress) 7%,#0B0B0D)}
+html[data-theme="dark"] .board-column[data-status="inreview"]{background:color-mix(in srgb,var(--warn) 6%,#0B0B0D)}
+html[data-theme="dark"] .board-column[data-status="done"]{background:color-mix(in srgb,var(--ok) 6%,#0B0B0D)}
+.status-dot[data-status="inprogress"]{background:var(--status-progress);box-shadow:0 0 0 3px color-mix(in srgb,var(--status-progress) 22%,transparent)}
+.col-over{outline-color:var(--status-progress)}
+/* data/progress neutral or semantic, never borrowed accent */
+.usage-bar>span{background:var(--text)}
+.check-dot[data-done="yes"]{background:var(--ok)}
+.mock-lab{border-color:var(--border)}
+.mock-progress,.mock-drop{border-color:var(--border);background:var(--surface-solid)}
+.mock-steps li[data-done="yes"]{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,var(--surface-solid))}
+.apex-empty{background:var(--surface)}
+.apex-empty-peak{background:var(--surface-solid);border-color:var(--border);box-shadow:none}
+.apex-toast:hover{border-color:color-mix(in srgb,var(--text) 35%,transparent)}
+.preview-card:hover{border-color:color-mix(in srgb,var(--text) 35%,transparent);box-shadow:0 12px 26px -18px rgba(23,26,33,.4)}
+/* ===== end VIOLET-DISCIPLINE ===== */
