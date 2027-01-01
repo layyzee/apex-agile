@@ -42,6 +42,11 @@ import {
 } from "lucide-react";
 import { authClient } from "../../lib/auth/client";
 import MockSetupLab from "./MockSetupLab";
+import {
+  DURATION_PRESETS, canManageSprints as canManageSprintRole, defaultWindow,
+  durationDays, endForDuration, hasRealGoal, overlappingSprints,
+  presetForDays, startProblems, validateSprintInput,
+} from "../../lib/sprint-plan";
 import { requestPasswordReset, signInDemo, signInOrUp } from "../../lib/auth/flow";
 import { DEMO_EMAIL, DEMO_PASSWORD, isDemoEmail } from "../../lib/auth/shared";
 import { ISSUE_KEY_RE, consumeStashedIssue, postSignInUrl, stashIssueLink } from "../../lib/issue-link";
@@ -50,7 +55,7 @@ import {
   createWorkspaceRemote, deleteIssueRemote, demoState, importCsvRemote,
   inviteRemote, landingState, loadWorkspaceData, mapPage, pageCreateRemote,
   pageDeleteRemote, pageSaveRemote, patchIssueRemote, persistState,
-  roleLabel, setMemberRoleRemote, issueDetailRemote, createSprintRemote, patchSprintRemote, suiteCreateRemote, suiteDeleteRemote, suiteListRemote, suitePatchRemote,
+  roleLabel, setMemberRoleRemote, issueDetailRemote, createSprintRemote, patchSprintRemote, deleteSprintRemote, suiteCreateRemote, suiteDeleteRemote, suiteListRemote, suitePatchRemote,
   loadLocalSettings, saveWorkspaceSettings, fetchWorkspaceSettings, exportWorkspaceRemote, auditLogRemote, searchRemote, deleteWorkspaceRemote, importPreviewRemote, attachmentsRemote, attachmentCreateRemote, attachmentDeleteRemote,
   listApiTokensRemote, createApiTokenRemote, revokeApiTokenRemote,
   addIssueLinkRemote, removeIssueLinkRemote
@@ -207,6 +212,11 @@ function Shell({ state, setState, bootNotice }) {
   const synced = state.mode === "synced";
   const canEdit = !["viewer", "guest"].includes(state.role) && !["viewer", "guest"].includes(state.realRole);
   const isAdmin = state.role === "owner" || state.role === "admin";
+  // Sprint management = owner/admin/scrum_master (Jira "Manage Sprints").
+  // Demo preview roles: owner/admin/member manage; viewer/guest read.
+  const canManageSprints = synced
+    ? canManageSprintRole(state.realRole)
+    : ["owner", "admin", "member"].includes(state.role);
   const ws = state.workspaces.find((w) => w.id === state.workspaceId) ?? state.workspaces[0];
   const projects = useMemo(() => {
     const listed = (state.projects || []).filter((p) => !p.workspaceId || p.workspaceId === state.workspaceId);
@@ -639,8 +649,9 @@ function Shell({ state, setState, bootNotice }) {
     { label: "Configure", ids: ["workflows", "types", "admin", "settings"] },
   ];
   const sprintApi = !synced ? null : {
-    create: async (name, goal, projectId) => { const sp=await createSprintRemote(state.workspaceId,{name,goal,project_id:projectId}); return {id:sp.id,name:sp.name,goal:sp.goal||"",workspaceId:state.workspaceId,projectId:sp.project_id,projectKey:sp.project_key,projectName:sp.project_name,state:sp.state,startLabel:"",endLabel:""}; },
-    patch: (id,data)=>patchSprintRemote(id,data),
+    create: async (data) => mapSprintRow(await createSprintRemote(state.workspaceId, data), state.workspaceId),
+    patch: (id, data) => patchSprintRemote(id, data),
+    remove: (id) => deleteSprintRemote(id),
   };
   const peek = peekId ? state.issues.find((i) => i.id === peekId) : void 0;
   return <div className="min-h-screen">
@@ -872,7 +883,7 @@ function Shell({ state, setState, bootNotice }) {
     update={update}
     patchIssue={patchIssue}
     openIssue={openIssue}
-    setToast={setToast} sprintApi={sprintApi} drill={drill}
+    setToast={setToast} sprintApi={sprintApi} drill={drill} canManageSprints={canManageSprints}
   />}
             {view === "issues" && <Issues
     state={viewState}
@@ -890,7 +901,7 @@ function Shell({ state, setState, bootNotice }) {
     update={update}
     openIssue={openIssue}
     setToast={setToast}
-    drill={drill} sprintApi={sprintApi}
+    drill={drill} sprintApi={sprintApi} canManageSprints={canManageSprints}
   />}
             {view === "reports" && <Reports
     state={viewState}
@@ -1277,6 +1288,9 @@ function compareSprints(a, b) {
   const da = sprintDate(a), db = sprintDate(b);
   const na = sprintNum(a), nb = sprintNum(b);
   return (rank[a.state] ?? 3) - (rank[b.state] ?? 3)
+    // Upcoming sprints keep the user's planning sequence (reorder up/down).
+    || (a.state === "planned" && b.state === "planned"
+      ? (a.sortOrder || 0) - (b.sortOrder || 0) : 0)
     // Dated sprints first in date order; undated (newly created) after,
     // by sprint number, unnumbered legacy names last. Undated used to
     // sort as epoch 0 and jump ahead of Sprint 17.
@@ -1814,6 +1828,295 @@ function IssueCard({ issue, canEdit, openIssue, patchIssue, columns=STATUSES }) 
 }
 /* VIOLET-DISCIPLINE inline swaps (separable): chrome/data colours below
    use neutral/semantic tokens; violet stays brand/primary/focus/selected. */
+/* ---- Sprint create/edit/start: one dialog, Jira-shaped ----
+   Create and edit share the form (name, goal, duration, planned
+   dates, capacity). Start reuses it with readiness validation.
+   Planned dates stay planned; actual start is recorded on start. */
+const fmtSprintDate = (iso) => {
+  if (!iso) return "";
+  const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+  return Number.isFinite(d.getTime())
+    ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+};
+const sprintDatesLabel = (sp) => sp?.startsOn && sp?.endsOn
+  ? `${fmtSprintDate(sp.startsOn)} – ${fmtSprintDate(sp.endsOn)}`
+  : sp?.startLabel ? `${sp.startLabel}${sp.endLabel ? ` – ${sp.endLabel}` : ""}` : "No dates set";
+const sprintCapacity = (sp, velAvg) => sp?.capacityPoints ?? velAvg ?? null;
+const mapSprintRow = (sp, workspaceId) => ({
+  id: sp.id, name: sp.name, goal: sp.goal || "", workspaceId,
+  projectId: sp.project_id, projectKey: sp.project_key, projectName: sp.project_name,
+  state: sp.state,
+  startsOn: sp.starts_on ? String(sp.starts_on).slice(0, 10) : null,
+  endsOn: sp.ends_on ? String(sp.ends_on).slice(0, 10) : null,
+  capacityPoints: sp.capacity_points ?? null, sortOrder: sp.sort_order ?? 0,
+  actualStartedAt: sp.actual_started_at || null,
+  actualCompletedAt: sp.actual_completed_at || null,
+  startLabel: fmtSprintDate(sp.starts_on), endLabel: fmtSprintDate(sp.ends_on),
+});
+
+function SprintDialog({ mode, sprint, siblings, velocity, issueCount, activeSprint, projectName, onClose, onSubmit }) {
+  const editing = mode !== "create";
+  const win = defaultWindow(siblings);
+  const [name, setName] = useState(editing ? sprint.name : nextSprintName(siblings));
+  const [goal, setGoal] = useState(editing && hasRealGoal(sprint.goal) ? sprint.goal : "");
+  const [startsOn, setStartsOn] = useState(editing && sprint.startsOn ? sprint.startsOn : win.startsOn);
+  const [endsOn, setEndsOn] = useState(editing && sprint.endsOn ? sprint.endsOn : win.endsOn);
+  const [preset, setPreset] = useState(() =>
+    presetForDays(durationDays(editing && sprint.startsOn ? sprint.startsOn : win.startsOn,
+      editing && sprint.endsOn ? sprint.endsOn : win.endsOn) || 14));
+  const [capacity, setCapacity] = useState(
+    editing && sprint.capacityPoints != null ? String(sprint.capacityPoints)
+      : velocity != null ? String(velocity) : "");
+  const [error, setError] = useState("");
+  const [overlapOk, setOverlapOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ref = useRef(null);
+  useDialogFocus(ref);
+  const days = durationDays(startsOn, endsOn);
+  const overlaps = overlappingSprints(siblings, { startsOn, endsOn, excludeId: sprint?.id || null });
+  const draft = { ...(sprint || {}), name, goal, startsOn, endsOn, state: sprint?.state || "planned" };
+  const problems = mode === "start" ? startProblems(draft, { issueCount, activeSprint }) : [];
+  const applyPreset = (id) => {
+    setPreset(id);
+    const p = DURATION_PRESETS.find((x) => x.id === id);
+    if (p?.days && startsOn) setEndsOn(endForDuration(startsOn, p.days));
+  };
+  const changeStart = (v) => {
+    setStartsOn(v);
+    const p = DURATION_PRESETS.find((x) => x.id === preset);
+    if (p?.days && v) setEndsOn(endForDuration(v, p.days));
+  };
+  const submit = async (e) => {
+    e.preventDefault();
+    const v = validateSprintInput({ name, goal, starts_on: startsOn, ends_on: endsOn, capacity_points: capacity });
+    if (v.error) { setError(v.message); return; }
+    if (mode === "start" && problems.length) { setError(problems.join(" ")); return; }
+    if (overlaps.length && !overlapOk) {
+      setError(`Planned dates overlap ${overlaps.map((s) => `“${s.name}”`).join(", ")}. Tick the box below to plan anyway.`);
+      return;
+    }
+    setBusy(true); setError("");
+    try {
+      await onSubmit({ ...v.value, confirmOverlap: overlapOk });
+      onClose();
+    } catch (err) {
+      setError(err?.data?.message || err?.message || "Could not save the sprint.");
+      setBusy(false);
+    }
+  };
+  const title = mode === "create" ? "Create sprint"
+    : mode === "start" ? `Start ${sprint.name}` : `Edit ${sprint.name}`;
+  return <div className="fixed inset-0 z-[60] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={title}
+      onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+      <button type="button" aria-label="Close sprint dialog" className="absolute inset-0 w-full h-full cursor-default"
+        style={{ background: "rgba(0,0,0,.45)" }} onClick={onClose} />
+      <form ref={ref} onSubmit={submit} className="glass relative w-full max-w-lg p-5 apex-rise max-h-[92vh] overflow-y-auto"
+        style={{ background: "var(--surface-solid)" }} aria-label={title}>
+        <div className="flex items-start gap-3">
+          <div className="mr-auto min-w-0">
+            <h2 className="text-lg font-semibold">{title}</h2>
+            <p className="text-xs mt-0.5" style={{ color: "var(--dim)" }}>
+              {projectName ? `${projectName} · ` : ""}
+              {mode === "create" ? "Plan it now, drag backlog work in, start when ready."
+                : sprint.state === "active" ? "Active sprint — goal/date changes affect scope and reports."
+                : "Upcoming sprint — organise the backlog around it."}
+            </p>
+          </div>
+          <button type="button" className="apex-icon-btn shrink-0" aria-label="Close" onClick={onClose}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+        {sprint?.state === "active" && mode === "edit" && <p className="text-sm mt-3 rounded-[10px] px-3 py-2" role="note"
+          style={{ color: "var(--warn)", border: "1px solid var(--border)" }}>
+          This sprint is running. Changing the goal or dates mid-sprint changes what the team committed to — the change is audited.
+        </p>}
+        <label className="block text-xs font-medium mt-4">Sprint name
+          <input aria-label="Sprint name" data-autofocus className="block mt-1 w-full" value={name}
+            onChange={(e) => setName(e.target.value)} maxLength={80} required />
+        </label>
+        <label className="block text-xs font-medium mt-3">Sprint goal
+          <textarea aria-label="Sprint goal" className="block mt-1 w-full" rows={2} value={goal}
+            onChange={(e) => setGoal(e.target.value)} maxLength={300}
+            placeholder="What does done look like? One clear outcome." />
+          <span className="font-normal" style={{ color: "var(--dim)" }}>
+            Required before the sprint can start. Shown on the board and backlog.
+          </span>
+        </label>
+        <div className="grid grid-cols-2 gap-3 mt-3">
+          <label className="block text-xs font-medium">Duration
+            <select aria-label="Sprint duration" className="block mt-1 w-full" value={preset}
+              onChange={(e) => applyPreset(e.target.value)}>
+              {DURATION_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </label>
+          <label className="block text-xs font-medium">Capacity (pts)
+            <input aria-label="Capacity in points" className="block mt-1 w-full" type="number"
+              min={0} max={1000} step={1} inputMode="numeric" value={capacity}
+              onChange={(e) => setCapacity(e.target.value)} placeholder="—" />
+            <span className="font-normal" style={{ color: "var(--dim)" }}>
+              {velocity != null ? `Default ≈${velocity} from recent velocity. Editable.` : "No completed sprints yet — set a small number."}
+            </span>
+          </label>
+          <label className="block text-xs font-medium">Planned start
+            <input aria-label="Planned start date" className="block mt-1 w-full" type="date" value={startsOn}
+              onChange={(e) => changeStart(e.target.value)} required />
+          </label>
+          <label className="block text-xs font-medium">Planned end
+            <input aria-label="Planned end date" className="block mt-1 w-full" type="date" value={endsOn}
+              onChange={(e) => { setEndsOn(e.target.value); setPreset(presetForDays(durationDays(startsOn, e.target.value))); }} required />
+          </label>
+        </div>
+        <p className="text-xs mt-2" style={{ color: "var(--dim)" }}>
+          {days ? `${days} day${days === 1 ? "" : "s"} · ` : ""}Planned dates organise the backlog;
+          the actual start is recorded when you start the sprint.
+        </p>
+        {overlaps.length > 0 && <label className="flex items-start gap-2 text-sm mt-3 rounded-[10px] px-3 py-2"
+            style={{ color: "var(--warn)", border: "1px solid var(--border)" }}>
+            <input type="checkbox" className="mt-0.5" checked={overlapOk}
+              onChange={(e) => setOverlapOk(e.target.checked)}
+              aria-label="Plan anyway despite overlapping dates" />
+            <span>Overlaps {overlaps.map((s) => `“${s.name}” (${sprintDatesLabel(s)})`).join(", ")}. Plan anyway.</span>
+          </label>}
+        {mode === "start" && problems.length > 0 && <div className="text-sm mt-3 rounded-[10px] px-3 py-2" role="alert"
+            style={{ color: "var(--danger)", border: "1px solid var(--border)" }}>
+            <p className="font-semibold">Not ready to start:</p>
+            <ul className="list-disc ml-5 mt-1">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+          </div>}
+        {mode === "start" && problems.length === 0 && <p className="text-sm mt-3" style={{ color: "var(--dim)" }}>
+          {issueCount} issue{issueCount === 1 ? "" : "s"} planned. Starting records today as the actual start;
+          planned dates stay as planned.
+        </p>}
+        {error && <p className="text-sm mt-3" role="alert" style={{ color: "var(--danger)" }}>{error}</p>}
+        <div className="flex flex-wrap justify-end gap-2 mt-5">
+          <button type="button" className="btn btn-sm" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-sm btn-primary apex-create" disabled={busy || (mode === "start" && problems.length > 0)}>
+            {busy ? "Saving…" : mode === "create" ? "Create sprint" : mode === "start" ? "Start sprint" : "Save changes"}
+          </button>
+        </div>
+      </form>
+    </div>;
+}
+
+// Edit / reorder / delete / start controls for one sprint card.
+// Completed sprints render a locked note instead (history).
+function SprintActions({ sprint, canManage, isFirst, isLast, onEdit, onStart, onMove, onDelete }) {
+  const [confirming, setConfirming] = useState(false);
+  if (sprint.state === "completed")
+    return <span className="text-xs inline-flex items-center gap-1" style={{ color: "var(--dim)" }}>
+      <Lock size={12} aria-hidden="true" /> Locked — completed history
+    </span>;
+  const why = canManage ? undefined : "Only owner, admin or scrum master can manage sprints";
+  if (confirming) return <span className="inline-flex flex-wrap items-center gap-1.5 text-sm">
+      <span>Delete “{sprint.name}”? Its issues return to the backlog.</span>
+      <button type="button" className="btn btn-sm" autoFocus onClick={() => setConfirming(false)}>Keep sprint</button>
+      <button type="button" className="btn btn-sm" style={{ color: "var(--danger)" }}
+        aria-label={`Confirm delete ${sprint.name}`}
+        onClick={() => { setConfirming(false); onDelete(sprint); }}>Delete sprint</button>
+    </span>;
+  return <span className="inline-flex flex-wrap items-center gap-1.5">
+      <button type="button" className="btn btn-sm" disabled={!canManage} title={why}
+        aria-label={`Edit ${sprint.name}`} onClick={() => onEdit(sprint)}>Edit</button>
+      {sprint.state === "planned" && <>
+        <button type="button" className="btn btn-sm btn-ghost" disabled={!canManage || isFirst} title={why}
+          aria-label={`Move ${sprint.name} up`} onClick={() => onMove(sprint, "up")}>↑</button>
+        <button type="button" className="btn btn-sm btn-ghost" disabled={!canManage || isLast} title={why}
+          aria-label={`Move ${sprint.name} down`} onClick={() => onMove(sprint, "down")}>↓</button>
+        <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canManage} title={why}
+          aria-label={`Start ${sprint.name}`} onClick={() => onStart(sprint)}>Start sprint</button>
+        <button type="button" className="btn btn-sm btn-ghost" disabled={!canManage} title={why}
+          aria-label={`Delete ${sprint.name}`} onClick={() => setConfirming(true)}>
+          <Trash2 size={14} aria-hidden="true" /> Delete
+        </button>
+      </>}
+    </span>;
+}
+
+// Shared sprint mutations for Backlog + Sprints. Synced mode goes
+// through /api/ws/sprints (server enforces role/validation/audit);
+// demo mode applies the same rules locally and labels itself demo.
+function sprintHandlers({ state, update, setToast, sprintApi }) {
+  const projectId = state.selectedProjectId && state.selectedProjectId !== "all"
+    ? state.selectedProjectId : state.projects?.[0]?.id;
+  const project = (state.projects || []).find((p) => p.id === projectId) || null;
+  const applyLocal = (id, patch) => update((st) => ({
+    ...st, sprints: st.sprints.map((x) => x.id === id ? { ...x, ...patch } : x),
+  }));
+  const fields = (v) => ({
+    name: v.name, goal: v.goal, startsOn: v.startsOn, endsOn: v.endsOn,
+    capacityPoints: v.capacityPoints,
+    startLabel: fmtSprintDate(v.startsOn), endLabel: fmtSprintDate(v.endsOn),
+  });
+  const apiFields = (v) => ({
+    name: v.name, goal: v.goal, starts_on: v.startsOn, ends_on: v.endsOn,
+    capacity_points: v.capacityPoints, confirm_overlap: v.confirmOverlap,
+  });
+  return {
+    project,
+    create: async (v) => {
+      let sprint = {
+        id: `sp-${uid()}`, ...fields(v), workspaceId: state.workspaceId,
+        projectId, projectKey: project?.key, projectName: project?.name,
+        state: "planned",
+        sortOrder: Math.max(0, ...state.sprints
+          .filter((s) => s.state === "planned").map((s) => s.sortOrder || 0)) + 1,
+      };
+      if (sprintApi) sprint = await sprintApi.create({ ...apiFields(v), project_id: projectId });
+      update((st) => ({ ...st, sprints: [...st.sprints, sprint],
+        activity: [`${sprint.name} created (${sprintDatesLabel(sprint)})`, ...st.activity] }));
+      setToast(`Sprint “${sprint.name}” created — drag backlog work into it.`);
+      return sprint;
+    },
+    edit: async (sprint, v) => {
+      if (sprintApi && !String(sprint.id).startsWith("sp-")) {
+        const r = await sprintApi.patch(sprint.id, apiFields(v));
+        applyLocal(sprint.id, { ...mapSprintRow(r.sprint, state.workspaceId),
+          projectKey: sprint.projectKey, projectName: sprint.projectName });
+      } else applyLocal(sprint.id, fields(v));
+      setToast(`“${v.name}” saved.`);
+    },
+    start: async (sprint, v) => {
+      if (sprintApi && !String(sprint.id).startsWith("sp-")) {
+        const r = await sprintApi.patch(sprint.id, { ...apiFields(v), state: "active" });
+        applyLocal(sprint.id, { ...mapSprintRow(r.sprint, state.workspaceId),
+          projectKey: sprint.projectKey, projectName: sprint.projectName });
+      } else applyLocal(sprint.id, { ...fields(v), state: "active",
+        actualStartedAt: new Date().toISOString() });
+      update((st) => ({ ...st, activity: [`${v.name} started`, ...st.activity] }));
+      setToast(`${v.name} is now the active sprint.`);
+    },
+    move: async (sprint, dir, planned) => {
+      const idx = planned.findIndex((s) => s.id === sprint.id);
+      const swap = planned[idx + (dir === "up" ? -1 : 1)];
+      if (!swap) return;
+      if (sprintApi && !String(sprint.id).startsWith("sp-"))
+        await sprintApi.patch(sprint.id, { move: dir });
+      const ordered = [...planned];
+      [ordered[idx], ordered[idx + (dir === "up" ? -1 : 1)]] =
+        [ordered[idx + (dir === "up" ? -1 : 1)], ordered[idx]];
+      const orderById = new Map(ordered.map((s, i) => [s.id, i + 1]));
+      update((st) => ({ ...st, sprints: st.sprints.map((x) =>
+        orderById.has(x.id) ? { ...x, sortOrder: orderById.get(x.id) } : x) }));
+      setToast(`${sprint.name} moved ${dir} in the planning stack.`);
+    },
+    remove: async (sprint) => {
+      let returned = 0;
+      if (sprintApi && !String(sprint.id).startsWith("sp-")) {
+        const r = await sprintApi.remove(sprint.id);
+        returned = r.returned || 0;
+      }
+      update((st) => {
+        const mine = st.issues.filter((i) => i.sprintId === sprint.id);
+        if (!sprintApi) returned = mine.length;
+        return { ...st,
+          sprints: st.sprints.filter((x) => x.id !== sprint.id),
+          issues: st.issues.map((i) => i.sprintId === sprint.id ? { ...i, sprintId: null } : i),
+          activity: [`${sprint.name} deleted; ${returned} issue(s) returned to backlog`, ...st.activity] };
+      });
+      setToast(`“${sprint.name}” deleted. ${returned} issue(s) back in the backlog.`);
+    },
+  };
+}
+
 function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, onCreate, go, onStandup, setToast }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [fAssignee, setFAssignee] = useState("");
@@ -1848,10 +2151,10 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
   return <div className="board-surface">
       <div className="sprint-hero">
         <div className="mr-auto min-w-0">
-          <p className="eyebrow">Active sprint{activeSprint.startLabel ? ` · ${activeSprint.startLabel} – ${activeSprint.endLabel}` : ""}</p>
+          <p className="eyebrow">Active sprint · {sprintDatesLabel(activeSprint)}{activeSprint.capacityPoints != null ? ` · capacity ${activeSprint.capacityPoints} pts` : ""}</p>
           <h1 className="text-2xl font-semibold tracking-tight">{activeSprint.name}</h1>
           <p className="text-sm mt-0.5" style={{ color: "var(--dim)" }}>
-            {activeSprint.goal}{!canEdit && " · read-only (viewer/guest)"}
+            {hasRealGoal(activeSprint.goal) ? activeSprint.goal : "No goal set — edit the sprint in Backlog to add one."}{!canEdit && " · read-only (viewer/guest)"}
           </p>
           <div className="sprint-progress" role="img" aria-label={`Sprint progress ${pct}%, ${donePts} of ${totalPts} points done`}>
             <span style={{width:`${pct}%`}} />
@@ -1956,13 +2259,12 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
     </div>;
 }
 
-function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToast, sprintApi, drill }) {
+function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToast, sprintApi, drill, canManageSprints }) {
   const [selected, setSelected] = useState([]);
   const [query, setQuery] = useState("");
   const [groupBy, setGroupBy] = useState("order");
   const [visible, setVisible] = useState(50);
-  const [sprintName, setSprintName] = useState("");
-  const [sprintGoal, setSprintGoal] = useState("");
+  const [sprintDialog, setSprintDialog] = useState(null); // {mode, sprint?}
   const [dropSprint, setDropSprint] = useState(null);
   const [dragId, setDragId] = useState(null);
   const [overBacklog, setOverBacklog] = useState(false);
@@ -2036,16 +2338,9 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
     setToast(`${selected.length} issue(s) ${label}.`);
     setSelected([]);
   };
-  const createSprint = async (e) => {
-    e.preventDefault();
-    const name = sprintName.trim() || nextSprintName(state.sprints.filter((sp) => sp.workspaceId === state.workspaceId));
-    const projectId = state.selectedProjectId && state.selectedProjectId !== "all" ? state.selectedProjectId : state.projects?.[0]?.id;
-    let sprint = { id: `sp-${uid()}`, name, goal: sprintGoal.trim() || "No goal set", workspaceId: state.workspaceId, projectId, projectKey: state.selectedProjectKey || state.projects?.[0]?.key, state: "planned", startLabel: "unscheduled", endLabel: "" };
-    if (sprintApi) { try { sprint = await sprintApi.create(name, sprint.goal, projectId); } catch { setToast("Could not create sprint on server."); return; } }
-    update((st) => ({ ...st, sprints: [...st.sprints, sprint] }));
-    setSprintName(""); setSprintGoal("");
-    setToast(`Sprint “${name}” created — drag backlog work into it below.`);
-  };
+  const handlers = sprintHandlers({ state, update, setToast, sprintApi });
+  const plannedStack = stack.filter((sp) => sp.state === "planned");
+  const activeInProject = stack.find((sp) => sp.state === "active") || null;
   let lastGroup = null;
   return <div className="apex-rise">
       <ApexStyles />
@@ -2072,23 +2367,32 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
         </div>
       </div>
 
-      <form className="glass p-4 mt-4 flex flex-wrap gap-2 items-end" aria-label="Create sprint" onSubmit={createSprint}>
-        <div className="w-full sm:w-auto">
-          <h2 className="font-semibold">Create sprint</h2>
-          <p className="text-xs" style={{ color: "var(--dim)" }}>Adds an upcoming sprint to the stack below.{!canEdit && " Read-only role — creating sprints is off."}</p>
+      <div className="glass p-4 mt-4 flex flex-wrap items-center gap-3">
+        <div className="mr-auto min-w-0">
+          <h2 className="font-semibold">Sprint planning</h2>
+          <p className="text-xs" style={{ color: "var(--dim)" }}>
+            Create upcoming sprints with a goal, dates and capacity, then drag backlog work in.
+            {!canManageSprints && " Only owner, admin or scrum master can manage sprints."}
+          </p>
         </div>
-        <label className="text-xs font-medium flex-1 min-w-[140px]">Sprint name
-          <input aria-label="New sprint name" className="block mt-1 w-full" value={sprintName}
-            onChange={(e) => setSprintName(e.target.value)} placeholder={nextSprintName(state.sprints.filter((sp) => sp.workspaceId === state.workspaceId))} disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} />
-        </label>
-        <label className="text-xs font-medium flex-[2] min-w-[180px]">Goal
-          <input aria-label="New sprint goal" className="block mt-1 w-full" value={sprintGoal}
-            onChange={(e) => setSprintGoal(e.target.value)} placeholder="What does done look like?" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} />
-        </label>
-        <button type="submit" className="btn btn-primary w-full sm:w-auto justify-center" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}>
-          <Plus size={14} /> Create sprint
+        <button type="button" className="btn btn-primary apex-create" disabled={!canManageSprints}
+          title={canManageSprints ? undefined : "Only owner, admin or scrum master can manage sprints"}
+          onClick={() => setSprintDialog({ mode: "create" })}>
+          <Plus size={14} aria-hidden="true" /> Create sprint
         </button>
-      </form>
+      </div>
+      {sprintDialog && <SprintDialog
+        mode={sprintDialog.mode} sprint={sprintDialog.sprint}
+        siblings={stack} velocity={capacity}
+        issueCount={sprintDialog.sprint ? issues.filter((i) => i.sprintId === sprintDialog.sprint.id).length : 0}
+        activeSprint={activeInProject}
+        projectName={handlers.project ? `${handlers.project.key} · ${handlers.project.name}` : ""}
+        onClose={() => setSprintDialog(null)}
+        onSubmit={async (v) => {
+          if (sprintDialog.mode === "create") await handlers.create(v);
+          else if (sprintDialog.mode === "start") await handlers.start(sprintDialog.sprint, v);
+          else await handlers.edit(sprintDialog.sprint, v);
+        }} />}
 
       <div className="flex flex-wrap items-center gap-2 mt-4">
         <p className="text-xs font-semibold uppercase tracking-wide mr-auto" style={{ color: "var(--dim)" }}>
@@ -2143,18 +2447,30 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                     {sprint.state === "active" ? "Active" : "Upcoming"}
                   </span>
                 </h2>
-                <p className="text-sm truncate" style={{ color: "var(--dim)" }}>
-                  {sprint.goal}{sprint.startLabel ? ` · ${sprint.startLabel}${sprint.endLabel ? ` – ${sprint.endLabel}` : ""}` : ""}
+                <p className="text-sm truncate" title={sprint.goal || undefined} style={{ color: "var(--dim)" }}>
+                  {hasRealGoal(sprint.goal) ? sprint.goal : "No goal set"}
+                </p>
+                <p className="text-xs mt-0.5" style={{ color: "var(--dim)" }}>
+                  {sprintDatesLabel(sprint)}
+                  {sprintCapacity(sprint, capacity) != null ? ` · capacity ${sprintCapacity(sprint, capacity)} pts${sprint.capacityPoints == null ? " (velocity)" : ""}` : ""}
+                  {sprint.actualStartedAt ? ` · started ${fmtSprintDate(sprint.actualStartedAt)}` : ""}
                 </p>
                 <p className="text-xs mt-0.5" style={{ color: "var(--dim)" }}>
                   {issueLabel(list.length)} · {ptsLabel(planned)} planned · {donePts} pts done
                 </p>
               </div>
-              <CapacityDial planned={planned} capacity={capacity} />
+              <CapacityDial planned={planned} capacity={sprintCapacity(sprint, capacity)} />
               {selected.length > 0 && <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
                 onClick={() => planInto(selected, sprint)}>
                 Plan {selected.length} selected here
               </button>}
+              <SprintActions sprint={sprint} canManage={canManageSprints}
+                isFirst={plannedStack[0]?.id === sprint.id}
+                isLast={plannedStack[plannedStack.length - 1]?.id === sprint.id}
+                onEdit={(sp) => setSprintDialog({ mode: "edit", sprint: sp })}
+                onStart={(sp) => setSprintDialog({ mode: "start", sprint: sp })}
+                onMove={(sp, dir) => handlers.move(sp, dir, plannedStack).catch((e) => setToast(e?.data?.message || "Could not reorder sprint."))}
+                onDelete={(sp) => handlers.remove(sp).catch((e) => setToast(e?.data?.message || "Could not delete sprint."))} />
             </div>
             {!collapsed.has(sprint.id) && (list.length > 0
               ? <ul id={`backlog-section-${sprint.id}`} className="mt-3 divide-y" style={{ borderColor: "var(--border)" }}>
@@ -2185,7 +2501,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                   </li>}
                 </ul>
               : <p className={`text-sm mt-3 rounded-[10px] px-3 py-3 text-center ${dropSprint === sprint.id ? "apex-drop-hint" : ""}`} style={{ color: "var(--dim)", border: "1px dashed var(--border)" }}>
-                  {dropSprint === sprint.id ? `Drop to plan into ${sprint.name}` : `Empty — drag backlog issues here${capacity !== null ? `, aiming near ${capacity} pts` : ""}.`}
+                  {dropSprint === sprint.id ? `Drop to plan into ${sprint.name}` : `Empty — drag backlog issues here${sprintCapacity(sprint, capacity) !== null ? `, aiming near ${sprintCapacity(sprint, capacity)} pts` : ""}.`}
                 </p>)}
           </section>;
         })}
@@ -2445,9 +2761,9 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
     </div>;
 }
 
-function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, sprintApi }) {
-  const [name, setName] = useState("");
-  const [goal, setGoal] = useState("");
+function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, sprintApi, canManageSprints }) {
+  const [sprintDialog, setSprintDialog] = useState(null);
+  const [confirmCompleteId, setConfirmCompleteId] = useState(null);
   const sprintProject = (state.projects || []).find((p) => p.id === state.selectedProjectId) || null;
   const sprints = sprintOptionsForProject(
     state.sprints.filter((sp) => sp.workspaceId === state.workspaceId),
@@ -2464,6 +2780,9 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
     { id: "completed", label: "Completed" },
   ].map((t) => ({ ...t, count: sprints.filter((sp) => bucket(sp) === t.id).length }));
   const shown = sprints.filter((sp) => bucket(sp) === tab);
+  const handlers = sprintHandlers({ state, update, setToast, sprintApi });
+  const plannedList = sprints.filter((sp) => sp.state === "planned");
+  const activeInProject = sprints.find((sp) => sp.state === "active") || null;
   return <div className="apex-rise">
       <ApexStyles />
       <p className="eyebrow">Sprints</p>
@@ -2495,29 +2814,32 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
         </div>
       </div>}
 
-      <form className="glass p-4 mt-3 flex flex-wrap gap-2 items-end" aria-label="Create sprint"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const sprintName = name.trim() || nextSprintName(sprints);
-          const projectId = state.selectedProjectId && state.selectedProjectId !== "all" ? state.selectedProjectId : state.projects?.[0]?.id;
-          let sprint = { id: `sp-${uid()}`, name: sprintName, goal: goal.trim() || "No goal set", workspaceId: state.workspaceId, projectId, projectKey: state.selectedProjectKey || state.projects?.[0]?.key, state: "planned", startLabel: "unscheduled", endLabel: "" };
-          if (sprintApi) { try { sprint = await sprintApi.create(sprint.name, sprint.goal, projectId); } catch { setToast("Could not create sprint on server."); return; } }
-          update((st) => ({ ...st, sprints: [...st.sprints, sprint] }));
-          setName(""); setGoal(""); setTab("upcoming");
-          setToast(`Sprint “${sprintName}” created in Upcoming.`);
-        }}>
-        <label className="text-xs font-medium flex-1 min-w-[140px]">Sprint name
-          <input aria-label="New sprint name" className="block mt-1 w-full" value={name}
-            onChange={(e) => setName(e.target.value)} placeholder={nextSprintName(sprints)} disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} />
-        </label>
-        <label className="text-xs font-medium flex-[2] min-w-[180px]">Goal
-          <input aria-label="New sprint goal" className="block mt-1 w-full" value={goal}
-            onChange={(e) => setGoal(e.target.value)} placeholder="What does done look like?" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} />
-        </label>
-        <button type="submit" className="btn btn-primary w-full sm:w-auto justify-center" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}>
-          <Plus size={14} /> Create sprint
+      <div className="glass p-4 mt-3 flex flex-wrap items-center gap-3">
+        <div className="mr-auto min-w-0">
+          <h2 className="font-semibold">Plan ahead</h2>
+          <p className="text-xs" style={{ color: "var(--dim)" }}>
+            Create upcoming sprints with goal, dates and capacity. Reorder them to sequence the backlog.
+            {!canManageSprints && " Only owner, admin or scrum master can manage sprints."}
+          </p>
+        </div>
+        <button type="button" className="btn btn-primary apex-create" disabled={!canManageSprints}
+          title={canManageSprints ? undefined : "Only owner, admin or scrum master can manage sprints"}
+          onClick={() => setSprintDialog({ mode: "create" })}>
+          <Plus size={14} aria-hidden="true" /> Create sprint
         </button>
-      </form>
+      </div>
+      {sprintDialog && <SprintDialog
+        mode={sprintDialog.mode} sprint={sprintDialog.sprint}
+        siblings={sprints} velocity={vel.avg}
+        issueCount={sprintDialog.sprint ? issues.filter((i) => i.sprintId === sprintDialog.sprint.id).length : 0}
+        activeSprint={activeInProject}
+        projectName={handlers.project ? `${handlers.project.key} · ${handlers.project.name}` : ""}
+        onClose={() => setSprintDialog(null)}
+        onSubmit={async (v) => {
+          if (sprintDialog.mode === "create") { await handlers.create(v); setTab("upcoming"); }
+          else if (sprintDialog.mode === "start") { await handlers.start(sprintDialog.sprint, v); setTab("active"); }
+          else await handlers.edit(sprintDialog.sprint, v);
+        }} />}
 
       <div className="flex flex-wrap gap-1.5 mt-4" role="tablist" aria-label="Sprint state">
         {tabs.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id}
@@ -2540,13 +2862,19 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
                     <span className="pill text-xs ml-2 align-middle capitalize"
                       style={{ color: sprint.state === "active" ? "var(--ok)" : "var(--dim)" }}>{bucket(sprint)}</span>
                   </h2>
-                  <p className="text-sm truncate" style={{ color: "var(--dim)" }}>
-                    {sprint.goal}{sprint.startLabel ? ` · ${sprint.startLabel}${sprint.endLabel ? ` – ${sprint.endLabel}` : ""}` : ""}
+                  <p className="text-sm truncate" title={sprint.goal || undefined} style={{ color: "var(--dim)" }}>
+                    {hasRealGoal(sprint.goal) ? sprint.goal : "No goal set"}
+                  </p>
+                  <p className="text-xs mt-0.5" style={{ color: "var(--dim)" }}>
+                    Planned {sprintDatesLabel(sprint)}
+                    {sprintCapacity(sprint, vel.avg) != null ? ` · capacity ${sprintCapacity(sprint, vel.avg)} pts${sprint.capacityPoints == null ? " (velocity)" : ""}` : ""}
+                    {sprint.actualStartedAt ? ` · started ${fmtSprintDate(sprint.actualStartedAt)}` : ""}
+                    {sprint.actualCompletedAt ? ` · completed ${fmtSprintDate(sprint.actualCompletedAt)}` : ""}
                   </p>
                 </div>
                 {bucket(sprint) === "completed"
                   ? <PeakMeter pct={pct} label={`${sprint.name} completion`} />
-                  : <CapacityDial planned={pts} capacity={vel.avg} />}
+                  : <CapacityDial planned={pts} capacity={sprintCapacity(sprint, vel.avg)} />}
               </div>
               <div className="h-2 rounded-full mt-3" style={{ background: "var(--border)" }} role="img"
                 aria-label={`${donePts} of ${pts} points done`}>
@@ -2563,32 +2891,42 @@ function Sprints({ state, issues, canEdit, update, openIssue, setToast, drill, s
                     No issues yet — plan some from the backlog.
                   </span>}
               </div>
-              <div className="flex flex-wrap gap-2 mt-3">
+              <div className="flex flex-wrap items-center gap-2 mt-3">
                 <button type="button" className="btn btn-sm" onClick={() => drill({ sprintId: sprint.id })}>View issues</button>
-                {bucket(sprint) === "upcoming" && <button type="button" className="btn btn-sm btn-primary apex-create" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
-                  onClick={async () => {
-                    if (sprintApi && !String(sprint.id).startsWith("sp-")) { try { await sprintApi.patch(sprint.id,{state:"active"}); } catch { setToast("Could not start sprint on server."); return; } }
-                    update((st) => ({
-                      ...st,
-                      sprints: st.sprints.map((x) => x.workspaceId === st.workspaceId && (!sprint.projectId || x.projectId === sprint.projectId)
-                        ? { ...x, state: x.id === sprint.id ? "active" : x.state === "active" ? "completed" : x.state } : x),
-                    }));
-                    setTab("active");
-                    setToast(`${sprint.name} is now the active sprint.`);
-                  }}>Start sprint</button>}
-                {sprint.state === "active" && <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
-                  onClick={async () => {
-                    const unfinished = list.filter((i) => i.status !== "done").length;
-                    if (sprintApi && !String(sprint.id).startsWith("sp-")) { try { await sprintApi.patch(sprint.id,{state:"completed"}); } catch { setToast("Could not complete sprint on server."); return; } }
-                    update((st) => ({
-                      ...st,
-                      sprints: st.sprints.map((x) => x.id === sprint.id ? { ...x, state: "completed" } : x),
-                      issues: st.issues.map((i) => i.sprintId === sprint.id && i.status !== "done" ? { ...i, sprintId: null } : i),
-                      activity: [`${sprint.name} completed; ${unfinished} unfinished issue(s) returned to backlog`, ...st.activity],
-                    }));
-                    setTab("completed");
-                    setToast(`${sprint.name} completed. ${unfinished} unfinished issue(s) back in the backlog.`);
-                  }}>Complete sprint</button>}
+                <SprintActions sprint={sprint} canManage={canManageSprints}
+                  isFirst={plannedList[0]?.id === sprint.id}
+                  isLast={plannedList[plannedList.length - 1]?.id === sprint.id}
+                  onEdit={(sp) => setSprintDialog({ mode: "edit", sprint: sp })}
+                  onStart={(sp) => setSprintDialog({ mode: "start", sprint: sp })}
+                  onMove={(sp, dir) => handlers.move(sp, dir, plannedList).catch((e) => setToast(e?.data?.message || "Could not reorder sprint."))}
+                  onDelete={(sp) => handlers.remove(sp).catch((e) => setToast(e?.data?.message || "Could not delete sprint."))} />
+                {sprint.state === "active" && (confirmCompleteId === sprint.id
+                  ? <span className="inline-flex flex-wrap items-center gap-1.5 text-sm">
+                      <span>Complete “{sprint.name}”? {list.filter((i) => i.status !== "done").length} unfinished issue(s) return to the backlog.</span>
+                      <button type="button" className="btn btn-sm" autoFocus onClick={() => setConfirmCompleteId(null)}>Keep running</button>
+                      <button type="button" className="btn btn-sm btn-primary apex-create"
+                        aria-label={`Confirm complete ${sprint.name}`}
+                        onClick={async () => {
+                          const unfinished = list.filter((i) => i.status !== "done").length;
+                          if (sprintApi && !String(sprint.id).startsWith("sp-")) {
+                            try { await sprintApi.patch(sprint.id, { state: "completed" }); }
+                            catch (e) { setToast(e?.data?.message || "Could not complete sprint on server."); return; }
+                          }
+                          update((st) => ({
+                            ...st,
+                            sprints: st.sprints.map((x) => x.id === sprint.id
+                              ? { ...x, state: "completed", actualCompletedAt: new Date().toISOString() } : x),
+                            issues: st.issues.map((i) => i.sprintId === sprint.id && i.status !== "done" ? { ...i, sprintId: null } : i),
+                            activity: [`${sprint.name} completed; ${unfinished} unfinished issue(s) returned to backlog`, ...st.activity],
+                          }));
+                          setConfirmCompleteId(null); setTab("completed");
+                          setToast(`${sprint.name} completed. ${unfinished} unfinished issue(s) back in the backlog.`);
+                        }}>Complete sprint</button>
+                    </span>
+                  : <button type="button" className="btn btn-sm" disabled={!canManageSprints}
+                      title={canManageSprints ? undefined : "Only owner, admin or scrum master can manage sprints"}
+                      aria-label={`Complete ${sprint.name}`}
+                      onClick={() => setConfirmCompleteId(sprint.id)}>Complete sprint</button>)}
               </div>
             </section>;
         })}

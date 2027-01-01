@@ -323,7 +323,12 @@ export async function loadWorkspaceData(user, workspaces, wsId, allProjects = []
   const serverSprints = (data.sprints || []).map((sp) => ({
     id: sp.id, name: sp.name, goal: sp.goal || "", workspaceId: ws.id,
     projectId: sp.project_id || null, state: sp.state,
-    startsOn: sp.starts_on || null, endsOn: sp.ends_on || null,
+    startsOn: sp.starts_on ? String(sp.starts_on).slice(0, 10) : null,
+    endsOn: sp.ends_on ? String(sp.ends_on).slice(0, 10) : null,
+    capacityPoints: sp.capacity_points ?? null,
+    sortOrder: sp.sort_order ?? 0,
+    actualStartedAt: sp.actual_started_at || null,
+    actualCompletedAt: sp.actual_completed_at || null,
     startLabel: dateLabel(sp.starts_on), endLabel: dateLabel(sp.ends_on),
   }));
   const dedupedSprints = [...new Map(serverSprints.map((sp) => [sp.id, sp])).values()];
@@ -561,6 +566,7 @@ export const suiteListRemote = async (workspaceId) => { const r = await fetchJso
 export const issueDetailRemote=async(id)=>{const r=await fetchJson(`/api/ws/issues/${encodeURIComponent(id)}`);return r.issue;};
 export const createSprintRemote=async(workspaceId,data)=>{const r=await post("/api/ws/sprints",{workspace_id:workspaceId,...data});invalidateBootstrapCache();return r.sprint;};
 export const patchSprintRemote=async(id,data)=>{const r=await fetchJson("/api/ws/sprints",{method:"PATCH",body:JSON.stringify({id,...data})});invalidateBootstrapCache();return r;};
+export const deleteSprintRemote=async(id)=>{const r=await fetchJson(`/api/ws/sprints?id=${encodeURIComponent(id)}`,{method:"DELETE"});invalidateBootstrapCache();return r;};
 
 /* ---------------- P2: settings / export / audit / search / delete ----------------
    Each helper tries the server endpoint first and throws on failure so

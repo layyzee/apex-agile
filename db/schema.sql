@@ -240,3 +240,12 @@ create table if not exists issue_history_meta (
   workspace_id uuid primary key references workspaces(id) on delete cascade,
   history_since timestamptz not null default now()
 );
+
+-- Sprint planning (create/edit dialog): capacity + backlog order +
+-- actual start/complete, kept apart from the planned starts_on/ends_on
+-- window so reports stay honest. lib/sprints.js applies the same
+-- additive DDL lazily on write paths.
+alter table sprints add column if not exists capacity_points int;
+alter table sprints add column if not exists sort_order int not null default 0;
+alter table sprints add column if not exists actual_started_at timestamptz;
+alter table sprints add column if not exists actual_completed_at timestamptz;
