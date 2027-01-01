@@ -173,3 +173,35 @@ create table if not exists workspace_suite_items (
   updated_at timestamptz not null default now()
 );
 create index if not exists idx_suite_ws_kind on workspace_suite_items(workspace_id, kind, updated_at desc);
+
+-- SpecForge -> Apex integration (lib/integrations.js also creates these
+-- lazily at runtime). Only the SHA-256 hash of a token is stored; the
+-- plaintext (apex_live_...) is shown once at creation. Tokens are scoped
+-- to one workspace, expire (max 365 days, enforced by the API), and are
+-- revocable. external_issue_links makes re-push idempotent: one Apex
+-- issue per (workspace, source, external story id).
+create table if not exists api_tokens (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  name text not null,
+  token_hash text not null unique,
+  scope text not null default 'issues:create',
+  created_by text not null, -- neon_auth user id of the owner/admin who minted it
+  expires_at timestamptz not null,
+  revoked_at timestamptz,
+  last_used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_api_tokens_workspace on api_tokens(workspace_id, created_at desc);
+
+create table if not exists external_issue_links (
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  source text not null, -- e.g. 'specforge'
+  external_id text not null, -- story id in the source app
+  issue_id uuid not null references issues(id) on delete cascade,
+  project_id uuid references projects(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (workspace_id, source, external_id)
+);
+create index if not exists idx_external_links_issue on external_issue_links(issue_id);

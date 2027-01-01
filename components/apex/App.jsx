@@ -49,7 +49,8 @@ import {
   inviteRemote, landingState, loadWorkspaceData, mapPage, pageCreateRemote,
   pageDeleteRemote, pageSaveRemote, patchIssueRemote, persistState,
   roleLabel, setMemberRoleRemote, issueDetailRemote, createSprintRemote, patchSprintRemote, suiteCreateRemote, suiteDeleteRemote, suiteListRemote, suitePatchRemote,
-  loadLocalSettings, saveWorkspaceSettings, fetchWorkspaceSettings, exportWorkspaceRemote, auditLogRemote, searchRemote, deleteWorkspaceRemote, importPreviewRemote, attachmentsRemote, attachmentCreateRemote, attachmentDeleteRemote
+  loadLocalSettings, saveWorkspaceSettings, fetchWorkspaceSettings, exportWorkspaceRemote, auditLogRemote, searchRemote, deleteWorkspaceRemote, importPreviewRemote, attachmentsRemote, attachmentCreateRemote, attachmentDeleteRemote,
+  listApiTokensRemote, createApiTokenRemote, revokeApiTokenRemote
 } from "./api";
 import {
   PRIORITIES,
@@ -3637,6 +3638,131 @@ function OnboardingChecklist({ state, go, isAdmin = true }) {
     </ul>
   </section>;
 }
+/* SpecForge token API (live when synced). Tokens are scoped to this
+   workspace, create-issue only, expire, and are shown exactly once.
+   Demo and non-admin states are honest disabled notes, never fake data. */
+function ApiTokensPanel({ state, setToast }) {
+  const synced = state.mode === "synced";
+  const canManage = synced && ["owner", "admin"].includes(state.realRole || state.role);
+  const [tokens, setTokens] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [name, setName] = useState("SpecForge");
+  const [expiry, setExpiry] = useState(90);
+  const [busy, setBusy] = useState(false);
+  const [shownToken, setShownToken] = useState("");
+  const [confirmRevokeId, setConfirmRevokeId] = useState("");
+  useEffect(() => {
+    setShownToken(""); setConfirmRevokeId(""); setLoadError("");
+    if (!canManage) { setTokens(null); return; }
+    let live = true;
+    listApiTokensRemote(state.workspaceId)
+      .then((rows) => { if (live) setTokens(rows); })
+      .catch(() => { if (live) { setTokens([]); setLoadError("Could not load API tokens from the server."); } });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.workspaceId, canManage]);
+  if (!canManage) {
+    return <div className="mt-3">
+      <h3 className="font-semibold text-sm">SpecForge API tokens</h3>
+      <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
+        {synced
+          ? "Only owners and admins can create or revoke API tokens. Ask an owner or admin of this workspace."
+          : "Demo workspace: API tokens are live only in a synced workspace. Sign in as an owner or admin to create a SpecForge token."}
+      </p>
+      <button type="button" className="btn btn-sm mt-2" disabled
+        title={synced ? "Only owners and admins can create API tokens" : "Sign in to a synced workspace to create API tokens"}>
+        Create token
+      </button>
+    </div>;
+  }
+  const fmtDate = (ts) => ts
+    ? new Date(ts).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+    : "—";
+  const tokenStateLabel = (t) => t.revoked_at ? "Revoked"
+    : t.expires_at && new Date(t.expires_at).getTime() <= Date.now() ? "Expired" : "Active";
+  const create = async () => {
+    if (!name.trim()) { setToast("Give the token a name first."); return; }
+    setBusy(true);
+    try {
+      const res = await createApiTokenRemote(state.workspaceId, name.trim(), Number(expiry));
+      setShownToken(res.token);
+      setTokens((rows) => [res.api_token, ...(rows || [])]);
+      setToast("Token created. Copy it now — it will not be shown again.");
+    } catch (e) {
+      setToast(e.status === 403 ? "Only owners and admins can create API tokens." : "Could not create that token.");
+    } finally { setBusy(false); }
+  };
+  const copyToken = async () => {
+    try { await navigator.clipboard.writeText(shownToken); setToast("Token copied. Paste it into SpecForge."); }
+    catch { setToast("Copy failed — select the token text and copy it manually."); }
+  };
+  const revoke = async (t) => {
+    setBusy(true);
+    try {
+      await revokeApiTokenRemote(state.workspaceId, t.id);
+      setTokens((rows) => (rows || []).map((x) => x.id === t.id ? { ...x, revoked_at: new Date().toISOString() } : x));
+      setConfirmRevokeId("");
+      setToast(`Token “${t.name}” revoked. SpecForge pushes with it will now be refused.`);
+    } catch { setToast("Could not revoke that token."); }
+    finally { setBusy(false); }
+  };
+  return <div className="mt-3">
+    <h3 className="font-semibold text-sm">SpecForge API tokens</h3>
+    <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
+      A token lets SpecForge push approved stories into this workspace as issues (create-issue only, this workspace only).
+      Paste it into SpecForge once; Apex stores only a hash of it.
+    </p>
+    {shownToken && <div className="mt-3 p-3" role="status" style={{ border: "1px solid var(--border)", borderRadius: 10 }}>
+      <p className="text-sm font-medium">Copy this token now — it won&rsquo;t be shown again.</p>
+      <div className="flex flex-wrap gap-2 mt-2">
+        <input aria-label="New API token (shown once)" readOnly value={shownToken}
+          className="flex-1 min-w-56 meta !text-xs" onFocus={(e) => e.target.select()} />
+        <button type="button" className="btn btn-sm" onClick={copyToken}>Copy</button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setShownToken("")}>Done</button>
+      </div>
+    </div>}
+    <div className="flex flex-wrap items-end gap-2 mt-3">
+      <label className="text-xs font-medium">Token name
+        <input aria-label="Token name" className="block mt-1" value={name} maxLength={80}
+          onChange={(e) => setName(e.target.value)} placeholder="SpecForge" />
+      </label>
+      <label className="text-xs font-medium">Expires in
+        <select aria-label="Token expiry" className="block mt-1" value={expiry}
+          onChange={(e) => setExpiry(e.target.value)}>
+          <option value={30}>30 days</option>
+          <option value={90}>90 days</option>
+          <option value={365}>365 days</option>
+        </select>
+      </label>
+      <button type="button" className="btn btn-primary" disabled={busy || !name.trim()}
+        title={!name.trim() ? "Give the token a name first" : busy ? "Creating…" : undefined}
+        onClick={create}>{busy ? "Working…" : "Create token"}</button>
+    </div>
+    {loadError && <p role="alert" className="text-sm mt-2" style={{ color: "var(--danger)" }}>{loadError}</p>}
+    {tokens === null && !loadError && <p className="text-sm mt-3" role="status" style={{ color: "var(--dim)" }}>Loading tokens…</p>}
+    {tokens !== null && tokens.length === 0 && !loadError &&
+      <p className="text-sm mt-3" style={{ color: "var(--dim)" }}>No API tokens yet. Create one above and paste it into SpecForge.</p>}
+    {tokens !== null && tokens.length > 0 && <ul className="mt-3 space-y-2">
+      {tokens.map((t) => {
+        const st = tokenStateLabel(t);
+        return <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="font-medium">{t.name}</span>
+          <span className="pill">{st}</span>
+          <span style={{ color: "var(--dim)" }}>{t.scope} · expires {fmtDate(t.expires_at)} · last used {t.last_used_at ? fmtDate(t.last_used_at) : "never"}</span>
+          {st === "Active" && (confirmRevokeId === t.id
+            ? <span className="ml-auto flex gap-1.5">
+                <button type="button" className="btn btn-sm" style={{ color: "var(--danger)" }} disabled={busy}
+                  onClick={() => revoke(t)}>Confirm revoke</button>
+                <button type="button" className="btn btn-sm btn-ghost" disabled={busy}
+                  onClick={() => setConfirmRevokeId("")}>Cancel</button>
+              </span>
+            : <button type="button" className="btn btn-sm btn-ghost ml-auto" disabled={busy}
+                onClick={() => setConfirmRevokeId(t.id)}>Revoke</button>)}
+        </li>;
+      })}
+    </ul>}
+  </div>;
+}
 function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
   const synced = state.mode === "synced";
   const ws = state.workspaces.find((w) => w.id === state.workspaceId);
@@ -3861,11 +3987,12 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
 
     <section id="apex-settings-integrations" className="glass p-4" aria-label="Integrations" style={{scrollMarginTop:150}}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Integrations</h2><span className="mock-badge">Mock — nothing connected</span><span className="pill">GitHub: mock in Setup lab</span><span className="pill">Slack: mock in Setup lab</span><span className="pill">Webhooks/API keys: not live — URLs stay local</span>
+        <h2 className="font-semibold">Integrations</h2><span className="pill">{synced ? "SpecForge: token API live" : "SpecForge: sign in to create a token"}</span><span className="mock-badge">GitHub/Slack: Mock</span><span className="pill">GitHub: mock in Setup lab</span><span className="pill">Slack: mock in Setup lab</span>
       </div>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
-        Honest status: no real GitHub or Slack app is connected and no external events are sent. Use the labelled mock connect/test-event flow in the Setup lab above; saving a URL here does not connect anything.
+        Honest status: SpecForge can push approved stories here with an API token{synced ? "" : " once you are signed in to a synced workspace"}. No real GitHub or Slack app is connected and no external events are sent to them; saving a URL below does not connect anything.
       </p>
+      <ApiTokensPanel state={state} setToast={setToast} />
       <div className="grid sm:grid-cols-2 gap-3 mt-3">
         {[["githubOrg", "GitHub org", "your-org"],
           ["githubRepo", "GitHub repository", "repo-name"],
@@ -3881,11 +4008,11 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
           </label>)}
       </div>
       <div className="flex flex-wrap gap-2 mt-3">
-        <button type="button" className="btn btn-primary" disabled={!isAdmin || saving} title={!isAdmin ? "Only owners and admins can change this" : saving ? "Saving…" : undefined} onClick={() => save()}>{saving ? "Saving…" : "Save integration URLs"}</button>
+        <button type="button" className="btn" disabled={!isAdmin || saving} title={!isAdmin ? "Only owners and admins can change this" : saving ? "Saving…" : undefined} onClick={() => save()}>{saving ? "Saving…" : "Save integration URLs"}</button>
         <a className="btn" href="#apex-mock-lab">Send mock test event</a>
       </div>
       <p className="text-xs mt-2" style={{ color: "var(--dim)" }}>
-        {"Org/repo/channel labels save on the server; webhook URLs are secrets and stay in this browser only — the server refuses secret fields. Do not share screenshots of webhook URLs."}
+        {"Org/repo/channel labels save on the server; webhook URLs are secrets and stay in this browser only — the settings server refuses secret fields. SpecForge API tokens above are different: only a hash is stored on the server. Do not share screenshots of webhook URLs or tokens."}
       </p>
     </section>
 

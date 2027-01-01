@@ -657,3 +657,16 @@ export async function deleteWorkspaceRemote(workspaceId, name) {
   invalidateBootstrapCache();
   return data;
 }
+
+/* ---------------- SpecForge integration API tokens ----------------
+   Owner/admin only, enforced server-side. The plaintext token comes back
+   exactly once from create; list/revoke only ever see metadata. */
+export async function listApiTokensRemote(workspaceId) {
+  const r = await fetchJson(`/api/ws/api-tokens?workspace_id=${encodeURIComponent(workspaceId)}`);
+  return r.tokens || [];
+}
+export const createApiTokenRemote = (workspaceId, name, expiresInDays) =>
+  post("/api/ws/api-tokens", { workspace_id: workspaceId, name, expires_in_days: expiresInDays });
+export const revokeApiTokenRemote = (workspaceId, id) =>
+  fetchJson(`/api/ws/api-tokens?workspace_id=${encodeURIComponent(workspaceId)}&id=${encodeURIComponent(id)}`,
+    { method: "DELETE" });
