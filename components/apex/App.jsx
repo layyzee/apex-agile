@@ -3723,7 +3723,7 @@ function OnboardingChecklist({ state, go, isAdmin = true }) {
     </ul>
   </section>;
 }
-/* SpecForge token API (live when synced). Tokens are scoped to this
+/* Integration token API (live when synced): SpecForge + IncidentOps. Tokens are scoped to this
    workspace, create-issue only, expire, and are shown exactly once.
    Demo and non-admin states are honest disabled notes, never fake data. */
 function ApiTokensPanel({ state, setToast }) {
@@ -3731,7 +3731,7 @@ function ApiTokensPanel({ state, setToast }) {
   const canManage = synced && ["owner", "admin"].includes(state.realRole || state.role);
   const [tokens, setTokens] = useState(null);
   const [loadError, setLoadError] = useState("");
-  const [name, setName] = useState("SpecForge");
+  const [name, setName] = useState("SpecForge / IncidentOps");
   const [expiry, setExpiry] = useState(90);
   const [busy, setBusy] = useState(false);
   const [shownToken, setShownToken] = useState("");
@@ -3748,11 +3748,11 @@ function ApiTokensPanel({ state, setToast }) {
   }, [state.workspaceId, canManage]);
   if (!canManage) {
     return <div className="mt-3">
-      <h3 className="font-semibold text-sm">SpecForge API tokens</h3>
+      <h3 className="font-semibold text-sm">Integration API tokens</h3>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
         {synced
           ? "Only owners and admins can create or revoke API tokens. Ask an owner or admin of this workspace."
-          : "Demo workspace: API tokens are live only in a synced workspace. Sign in as an owner or admin to create a SpecForge token."}
+          : "Demo workspace: API tokens are live only in a synced workspace. Sign in as an owner or admin to create an integration token."}
       </p>
       <button type="button" className="btn btn-sm mt-2" disabled
         title={synced ? "Only owners and admins can create API tokens" : "Sign in to a synced workspace to create API tokens"}>
@@ -3778,7 +3778,7 @@ function ApiTokensPanel({ state, setToast }) {
     } finally { setBusy(false); }
   };
   const copyToken = async () => {
-    try { await navigator.clipboard.writeText(shownToken); setToast("Token copied. Paste it into SpecForge."); }
+    try { await navigator.clipboard.writeText(shownToken); setToast("Token copied. Paste it into SpecForge or IncidentOps."); }
     catch { setToast("Copy failed — select the token text and copy it manually."); }
   };
   const revoke = async (t) => {
@@ -3787,15 +3787,15 @@ function ApiTokensPanel({ state, setToast }) {
       await revokeApiTokenRemote(state.workspaceId, t.id);
       setTokens((rows) => (rows || []).map((x) => x.id === t.id ? { ...x, revoked_at: new Date().toISOString() } : x));
       setConfirmRevokeId("");
-      setToast(`Token “${t.name}” revoked. SpecForge pushes with it will now be refused.`);
+      setToast(`Token “${t.name}” revoked. Pushes with it will now be refused.`);
     } catch { setToast("Could not revoke that token."); }
     finally { setBusy(false); }
   };
   return <div className="mt-3">
-    <h3 className="font-semibold text-sm">SpecForge API tokens</h3>
+    <h3 className="font-semibold text-sm">Integration API tokens</h3>
     <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
-      A token lets SpecForge push approved stories into this workspace as issues (create-issue only, this workspace only).
-      Paste it into SpecForge once; Apex stores only a hash of it.
+      A token lets SpecForge push approved stories and IncidentOps push open follow-up actions into this workspace as issues (create-issue only, this workspace only). The same token works for both.
+      Paste it into the app once; Apex stores only a hash of it.
     </p>
     {shownToken && <div className="mt-3 p-3" role="status" style={{ border: "1px solid var(--border)", borderRadius: 10 }}>
       <p className="text-sm font-medium">Copy this token now — it won&rsquo;t be shown again.</p>
@@ -3809,7 +3809,7 @@ function ApiTokensPanel({ state, setToast }) {
     <div className="flex flex-wrap items-end gap-2 mt-3">
       <label className="text-xs font-medium">Token name
         <input aria-label="Token name" className="block mt-1" value={name} maxLength={80}
-          onChange={(e) => setName(e.target.value)} placeholder="SpecForge" />
+          onChange={(e) => setName(e.target.value)} placeholder="SpecForge / IncidentOps" />
       </label>
       <label className="text-xs font-medium">Expires in
         <select aria-label="Token expiry" className="block mt-1" value={expiry}
@@ -4072,10 +4072,10 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
 
     <section id="apex-settings-integrations" className="glass p-4" aria-label="Integrations" style={{scrollMarginTop:150}}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Integrations</h2><span className="pill">{synced ? "SpecForge: token API live" : "SpecForge: sign in to create a token"}</span><span className="mock-badge">GitHub/Slack: Mock</span><span className="pill">GitHub: mock in Setup lab</span><span className="pill">Slack: mock in Setup lab</span>
+        <h2 className="font-semibold">Integrations</h2><span className="pill">{synced ? "SpecForge + IncidentOps: token API live" : "SpecForge + IncidentOps: sign in to create a token"}</span><span className="mock-badge">GitHub/Slack: Mock</span><span className="pill">GitHub: mock in Setup lab</span><span className="pill">Slack: mock in Setup lab</span>
       </div>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
-        Honest status: SpecForge can push approved stories here with an API token{synced ? "" : " once you are signed in to a synced workspace"}. No real GitHub or Slack app is connected and no external events are sent to them; saving a URL below does not connect anything.
+        Honest status: SpecForge can push approved stories and IncidentOps can push open follow-up actions here with an API token{synced ? "" : " once you are signed in to a synced workspace"}. No real GitHub or Slack app is connected and no external events are sent to them; saving a URL below does not connect anything.
       </p>
       <ApiTokensPanel state={state} setToast={setToast} />
       <div className="grid sm:grid-cols-2 gap-3 mt-3">
@@ -4097,7 +4097,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
         <a className="btn" href="#apex-mock-lab">Send mock test event</a>
       </div>
       <p className="text-xs mt-2" style={{ color: "var(--dim)" }}>
-        {"Org/repo/channel labels save on the server; webhook URLs are secrets and stay in this browser only — the settings server refuses secret fields. SpecForge API tokens above are different: only a hash is stored on the server. Do not share screenshots of webhook URLs or tokens."}
+        {"Org/repo/channel labels save on the server; webhook URLs are secrets and stay in this browser only — the settings server refuses secret fields. Integration API tokens above are different: only a hash is stored on the server. Do not share screenshots of webhook URLs or tokens."}
       </p>
     </section>
 
