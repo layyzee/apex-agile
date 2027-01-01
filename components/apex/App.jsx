@@ -44,6 +44,7 @@ import { authClient } from "../../lib/auth/client";
 import MockSetupLab from "./MockSetupLab";
 import { requestPasswordReset, signInDemo, signInOrUp } from "../../lib/auth/flow";
 import { DEMO_EMAIL, DEMO_PASSWORD, isDemoEmail } from "../../lib/auth/shared";
+import { ISSUE_KEY_RE, consumeStashedIssue, postSignInUrl, stashIssueLink } from "../../lib/issue-link";
 import {
   SERVER_ROLES, bootSynced, clearSavedDemo, createIssueRemote,
   createWorkspaceRemote, deleteIssueRemote, demoState, importCsvRemote,
@@ -71,9 +72,8 @@ function ApexMark({ size = 32 }) {
   </span>;
 }
 const uid = () => Math.random().toString(36).slice(2, 9);
-// Issue deep links: /?issue=KEY opens that issue's panel. Keys are
-// project prefix + number (NW-177); anything else is not a link we made.
-const ISSUE_KEY_RE = /^[A-Za-z][A-Za-z0-9]{0,9}-\d{1,7}$/;
+// Issue deep links: /?issue=KEY opens that issue's panel (lib/issue-link.js
+// carries the key across sign-in; anything else is not a link we made).
 const issueLinkUrl = (key) => `${window.location.origin}/?issue=${encodeURIComponent(key)}`;
 function writeIssueParam(key, push) {
   const url = new URL(window.location.href);
@@ -509,8 +509,9 @@ function Shell({ state, setState, bootNotice }) {
   // Unknown keys get one honest toast and the param is cleared — the
   // message never says whether the issue exists in another workspace.
   const handledLinkRef = useRef("");
-  const resolveIssueParam = async (push) => {
-    const raw = new URLSearchParams(window.location.search).get("issue");
+  const resolveIssueParam = async (push, rawOverride) => {
+    const raw = rawOverride ?? new URLSearchParams(window.location.search).get("issue");
+    if (rawOverride && ISSUE_KEY_RE.test(rawOverride)) writeIssueParam(rawOverride.toUpperCase(), false);
     if (!raw) { setPeekId(null); return; }
     if (!ISSUE_KEY_RE.test(raw)) {
       writeIssueParam(null, false);
@@ -534,12 +535,14 @@ function Shell({ state, setState, bootNotice }) {
   };
   useEffect(() => {
     if (!state.user) return; // landing keeps the param; resolve after sign-in/demo
-    const raw = new URLSearchParams(window.location.search).get("issue");
+    // Param first; sessionStorage stash covers auth redirects that
+    // stripped the query (consumed once, 30-minute expiry).
+    const raw = new URLSearchParams(window.location.search).get("issue") || consumeStashedIssue();
     if (!raw) return;
     const tag = `${state.workspaceId}:${raw.toUpperCase()}`;
     if (handledLinkRef.current === tag) return;
     handledLinkRef.current = tag;
-    resolveIssueParam(false);
+    resolveIssueParam(false, raw);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.user, state.workspaceId, state.issues]);
   useEffect(() => {
@@ -1018,6 +1021,7 @@ function Landing({ state, onExplore, bootNotice }) {
   const [busy, setBusy] = useState(false);
   const invite = typeof window !== "undefined"
     ? new URLSearchParams(window.location.search).get("invite") : null;
+  useEffect(() => { stashIssueLink(); }, []);
   const active = state.sprints.find((s) => s.state === "active");
   const preview = state.issues.filter((i) => i.sprintId === active?.id);
   // Real sign-in/up (Neon Auth) via the shared flow also used by /login:
@@ -1035,7 +1039,7 @@ function Landing({ state, onExplore, bootNotice }) {
       setBusy(false);
       return;
     }
-    window.location.href = "/";
+    window.location.href = postSignInUrl();
   };
   const demoLogin = async () => {
     setBusy(true);
@@ -1047,7 +1051,7 @@ function Landing({ state, onExplore, bootNotice }) {
       setBusy(false);
       return;
     }
-    window.location.href = "/";
+    window.location.href = postSignInUrl();
   };
   const forgot = async () => {
     setBusy(true);

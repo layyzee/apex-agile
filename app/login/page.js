@@ -7,6 +7,7 @@ import {
   signInOrUp,
 } from "../../lib/auth/flow";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "../../lib/auth/shared";
+import { ISSUE_KEY_RE, issueParamFromUrl, postSignInUrl, stashIssueLink } from "../../lib/issue-link";
 
 // Same shared auth flow as the landing page (lib/auth/flow.js): normalised
 // email, plain-language errors, verified session + workspace, demo login,
@@ -21,10 +22,14 @@ export default function LoginPage() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [resetToken, setResetToken] = useState("");
+  const [offlineHref, setOfflineHref] = useState("/");
 
   useEffect(() => {
     const token = new URLSearchParams(window.location.search).get("token");
     if (token) setResetToken(token);
+    stashIssueLink();
+    const k = issueParamFromUrl();
+    if (k && ISSUE_KEY_RE.test(k)) setOfflineHref(`/?issue=${encodeURIComponent(k.toUpperCase())}`);
   }, []);
 
   async function submit(e) {
@@ -52,7 +57,7 @@ export default function LoginPage() {
       setBusy(false);
       return;
     }
-    window.location.href = "/";
+    window.location.href = postSignInUrl();
   }
 
   async function demoLogin() {
@@ -65,7 +70,7 @@ export default function LoginPage() {
       setBusy(false);
       return;
     }
-    window.location.href = "/";
+    window.location.href = postSignInUrl();
   }
 
   async function forgot() {
@@ -129,7 +134,7 @@ export default function LoginPage() {
             </button>
           </div>
         )}
-        <a href="/" style={{ display: "block", textAlign: "center", marginTop: 14, color: "var(--dim)", fontSize: 13 }}>Continue with the offline demo instead</a>
+        <a href={offlineHref} style={{ display: "block", textAlign: "center", marginTop: 14, color: "var(--dim)", fontSize: 13 }}>Continue with the offline demo instead</a>
         <nav aria-label="Public pages" style={{ display: "flex", justifyContent: "center", gap: 16, marginTop: 16, fontSize: 13 }}>
           <a href="/pricing" style={{ color: "var(--accent)" }}>Pricing</a>
           <a href="/docs" style={{ color: "var(--accent)" }}>Docs</a>
