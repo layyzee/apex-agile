@@ -22,6 +22,7 @@ import {
   BarChart3,
   Filter,
   LayoutDashboard,
+  Link2,
   ListTodo,
   Lock,
   MoreHorizontal,
@@ -70,6 +71,16 @@ function ApexMark({ size = 32 }) {
   </span>;
 }
 const uid = () => Math.random().toString(36).slice(2, 9);
+// Issue deep links: /?issue=KEY opens that issue's panel. Keys are
+// project prefix + number (NW-177); anything else is not a link we made.
+const ISSUE_KEY_RE = /^[A-Za-z][A-Za-z0-9]{0,9}-\d{1,7}$/;
+const issueLinkUrl = (key) => `${window.location.origin}/?issue=${encodeURIComponent(key)}`;
+function writeIssueParam(key, push) {
+  const url = new URL(window.location.href);
+  if (key) url.searchParams.set("issue", key); else url.searchParams.delete("issue");
+  if (url.href === window.location.href) return;
+  window.history[push ? "pushState" : "replaceState"](null, "", url);
+}
 // Blocked only counts on open work; a Done issue's flag is stale.
 const isBlocked = (i) => !!i?.blocked && i.status !== "done";
 // Dialog focus: focus in on open, trap Tab, restore to opener on close.
@@ -147,6 +158,15 @@ function formatWhen(at, fallback="") { if(!at) return fallback; const t=new Date
 function Shell({ state, setState, bootNotice }) {
   const [view, setView] = useState("board");
   const [peekId, setPeekId] = useState(null);
+  // Opening an issue writes ?issue=KEY so the URL is shareable; closing
+  // clears it. push=false for back/forward + workspace switches, where
+  // history already moved (or must not gain a stale entry).
+  const openIssue = (id, keyHint) => {
+    setPeekId(id);
+    const key = keyHint || state.issues.find((i) => i.id === id)?.key;
+    if (key) writeIssueParam(key, true);
+  };
+  const closeIssue = (push = true) => { setPeekId(null); writeIssueParam(null, push); };
   const [createOpen, setCreateOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -310,7 +330,7 @@ function Shell({ state, setState, bootNotice }) {
         ...pg, linkedIssueIds: pg.linkedIssueIds.filter((x) => x !== issue.id)
       }))
     }));
-    setPeekId(null);
+    closeIssue();
     setToast(`${issue.key} deleted.`);
   };
   const createIssue = async (issue) => {
@@ -320,7 +340,7 @@ function Shell({ state, setState, bootNotice }) {
         `${state.user?.name ?? "You"} created ${issue.key}`
       ));
       setCreateOpen(false);
-      setPeekId(issue.id);
+      openIssue(issue.id, issue.key);
       return;
     }
     if (creatingRef.current) return;
@@ -331,7 +351,7 @@ function Shell({ state, setState, bootNotice }) {
       update((s) => log({ ...s, issues: [...s.issues, created] },
         `${state.user?.name ?? "You"} created ${created.key}`));
       setCreateOpen(false);
-      setPeekId(created.id);
+      openIssue(created.id, created.key);
     } catch (e) {
       setToast(e.status === 403
         ? "Viewer role cannot create issues."
@@ -342,7 +362,7 @@ function Shell({ state, setState, bootNotice }) {
   };
   const switchWorkspace = async (id) => {
     if (id === state.workspaceId) return;
-    setPeekId(null);
+    closeIssue(false);
     setView("board");
     setSelectedProjectId("");
     if (!synced) {
@@ -448,8 +468,17 @@ function Shell({ state, setState, bootNotice }) {
   };
   // Palette server-search hits may not be in the loaded issue list yet:
   // fetch the row and insert it before opening, instead of a dead click.
-  const openIssueById = async (id) => {
-    if (state.issues.some((i) => i.id === id)) { setPeekId(id); return; }
+  const openIssueById = async (id, opts = {}) => {
+    const loaded = state.issues.find((i) => i.id === id);
+    if (loaded) {
+      if (opts.deepLink) {
+        const proj = projects.find((pr) => pr.id === loaded.projectId || pr.key === loaded.projectKey);
+        if (proj) setSelectedProjectId(proj.id);
+        setView("issues");
+      }
+      if (opts.push === false) setPeekId(id); else openIssue(id);
+      return;
+    }
     try {
       const row = await issueDetailRemote(id);
       if (!row) throw new Error("not found");
@@ -466,11 +495,63 @@ function Shell({ state, setState, bootNotice }) {
         comments: [], attachments: [],
       };
       update((st) => st.issues.some((i) => i.id === id) ? st : { ...st, issues: [...st.issues, issue] });
-      setPeekId(id);
+      if (opts.deepLink) {
+        if (issue.projectId) setSelectedProjectId(issue.projectId);
+        setView("issues");
+      }
+      if (opts.push === false) setPeekId(id); else openIssue(id, issue.key);
     } catch {
       setToast("Could not open that issue from search. Try the Issues list.");
     }
   };
+  // Deep link in: /?issue=KEY (demo or signed-in). Runs once per
+  // workspace+key after data loads; popstate re-resolves for back/forward.
+  // Unknown keys get one honest toast and the param is cleared — the
+  // message never says whether the issue exists in another workspace.
+  const handledLinkRef = useRef("");
+  const resolveIssueParam = async (push) => {
+    const raw = new URLSearchParams(window.location.search).get("issue");
+    if (!raw) { setPeekId(null); return; }
+    if (!ISSUE_KEY_RE.test(raw)) {
+      writeIssueParam(null, false);
+      setToast("That issue link doesn't look right, so nothing was opened.");
+      return;
+    }
+    const key = raw.toUpperCase();
+    const found = state.issues.find((i) => i.workspaceId === state.workspaceId
+      && String(i.key).toUpperCase() === key);
+    if (found) { openIssueById(found.id, { deepLink: true, push }); return; }
+    if (synced) {
+      try {
+        const hits = await searchRemote(state.workspaceId, key);
+        const hit = hits.find((h) => h.kind === "issue" && String(h.key).toUpperCase() === key);
+        if (hit) { openIssueById(hit.id, { deepLink: true, push }); return; }
+      } catch { /* fall through to the honest not-here toast */ }
+    }
+    writeIssueParam(null, false);
+    setPeekId(null);
+    setToast(`Issue ${key} isn't in this workspace.`);
+  };
+  useEffect(() => {
+    if (!state.user) return; // landing keeps the param; resolve after sign-in/demo
+    const raw = new URLSearchParams(window.location.search).get("issue");
+    if (!raw) return;
+    const tag = `${state.workspaceId}:${raw.toUpperCase()}`;
+    if (handledLinkRef.current === tag) return;
+    handledLinkRef.current = tag;
+    resolveIssueParam(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.user, state.workspaceId, state.issues]);
+  useEffect(() => {
+    const onPop = () => {
+      if (!state.user) return;
+      handledLinkRef.current = "";
+      resolveIssueParam(false);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.user, state.workspaceId, state.issues]);
   useEffect(() => {
     const onKey = (e) => {
       const t = e.target;
@@ -487,7 +568,7 @@ function Shell({ state, setState, bootNotice }) {
         else if (shortcutsOpen) setShortcutsOpen(false);
         else if (standupOpen) setStandupOpen(false);
         else if (createOpen) setCreateOpen(false);
-        else if (peekId) setPeekId(null);
+        else if (peekId) closeIssue();
         else if (userMenuOpen) setUserMenuOpen(false);
         else if (noticesOpen) setNoticesOpen(false);
         return;
@@ -579,7 +660,7 @@ function Shell({ state, setState, bootNotice }) {
             </select>
             <CreateWorkspace canCreate={synced ? true : canEdit} onCreate={createWorkspace} setToast={setToast} />
             <span aria-hidden="true" className="apex-crumb-sep">/</span>
-            <select aria-label="Project" value={effectiveProjectId} onChange={(e)=>{setSelectedProjectId(e.target.value); setPeekId(null);}} className="header-select project-select !py-1.5 font-medium" title={effectiveProjectId === "all" ? "All projects · portfolio" : projects.find((p) => p.id === effectiveProjectId) ? `${projects.find((p) => p.id === effectiveProjectId).key} · ${projects.find((p) => p.id === effectiveProjectId).name}` : "Pick a project"}>
+            <select aria-label="Project" value={effectiveProjectId} onChange={(e)=>{setSelectedProjectId(e.target.value); closeIssue();}} className="header-select project-select !py-1.5 font-medium" title={effectiveProjectId === "all" ? "All projects · portfolio" : projects.find((p) => p.id === effectiveProjectId) ? `${projects.find((p) => p.id === effectiveProjectId).key} · ${projects.find((p) => p.id === effectiveProjectId).name}` : "Pick a project"}>
               <option value="all" title="All projects · portfolio">All projects · portfolio ({projects.length})</option>
               {projectOptions(projects).map(p=><option key={p.id} value={p.id} title={`${p.key} · ${p.name}`}>{p.key} · {p.name}</option>)}
             </select>
@@ -754,7 +835,7 @@ function Shell({ state, setState, bootNotice }) {
     issues={wsIssues}
     activeSprint={activeSprint}
     drill={drill}
-    openIssue={setPeekId}
+    openIssue={openIssue}
     go={setView}
     portfolio={isPortfolio}
     onProject={(id)=>{setSelectedProjectId(id); setView("board");}}
@@ -764,7 +845,7 @@ function Shell({ state, setState, bootNotice }) {
     issues={portfolioIssues}
     sprints={portfolioSprints}
     view={view}
-    onSelect={(id)=>{setSelectedProjectId(id); setPeekId(null);}}
+    onSelect={(id)=>{setSelectedProjectId(id); closeIssue();}}
     go={setView}
     drill={drill}
   />}
@@ -774,7 +855,7 @@ function Shell({ state, setState, bootNotice }) {
     activeSprint={activeSprint}
     canEdit={canEdit}
     patchIssue={patchIssue}
-    openIssue={setPeekId}
+    openIssue={openIssue}
     onCreate={() => setCreateOpen(true)}
     go={setView}
     onStandup={() => setStandupOpen(true)}
@@ -786,7 +867,7 @@ function Shell({ state, setState, bootNotice }) {
     canEdit={canEdit}
     update={update}
     patchIssue={patchIssue}
-    openIssue={setPeekId}
+    openIssue={openIssue}
     setToast={setToast} sprintApi={sprintApi} drill={drill}
   />}
             {view === "issues" && <Issues
@@ -794,7 +875,7 @@ function Shell({ state, setState, bootNotice }) {
     issues={wsIssues}
     filter={issueFilter}
     setFilter={setIssueFilter}
-    openIssue={setPeekId}
+    openIssue={openIssue}
     canEdit={canEdit}
     patchIssue={patchIssue}
   />}
@@ -803,7 +884,7 @@ function Shell({ state, setState, bootNotice }) {
     issues={wsIssues}
     canEdit={canEdit}
     update={update}
-    openIssue={setPeekId}
+    openIssue={openIssue}
     setToast={setToast}
     drill={drill} sprintApi={sprintApi}
   />}
@@ -816,11 +897,11 @@ function Shell({ state, setState, bootNotice }) {
     portfolioIssues={portfolioIssues}
     portfolioSprints={portfolioSprints}
     selectedProjectId={effectiveProjectId}
-    onSelectProject={(id)=>{setSelectedProjectId(id); setPeekId(null);}}
+    onSelectProject={(id)=>{setSelectedProjectId(id); closeIssue();}}
     onOpenProject={(id)=>{setSelectedProjectId(id); setView("board");}}
-    openIssue={setPeekId}
+    openIssue={openIssue}
   />}
-            {view === "pages" && <Pages state={viewState} canEdit={canEdit} update={update} openIssue={setPeekId} setToast={setToast} pageApi={pageApi} requestedPageId={requestedPageId} />}
+            {view === "pages" && <Pages state={viewState} canEdit={canEdit} update={update} openIssue={openIssue} setToast={setToast} pageApi={pageApi} requestedPageId={requestedPageId} />}
             {view === "admin" && isAdmin && <Admin state={state} update={update} setToast={setToast} log={log} adminApi={adminApi} go={setView} />}
             {view === "admin" && !isAdmin && <div className="glass p-6 text-center apex-rise">
               <div className="flex justify-center opacity-70"><Lock size={28} /></div>
@@ -834,7 +915,7 @@ function Shell({ state, setState, bootNotice }) {
                 <button type="button" className="btn btn-sm" onClick={() => setView("settings")}>Open Settings</button>
               </div>
             </div>}
-            {["service","incidents","automation","workflows","types","triage"].includes(view) && <SuiteView kind={view} state={viewState} update={update} canEdit={canEdit} setToast={setToast} issues={wsIssues} patchIssue={patchIssue} openIssue={setPeekId} />}
+            {["service","incidents","automation","workflows","types","triage"].includes(view) && <SuiteView kind={view} state={viewState} update={update} canEdit={canEdit} setToast={setToast} issues={wsIssues} patchIssue={patchIssue} openIssue={openIssue} />}
             {view === "settings" && <SettingsView state={state} update={update} isAdmin={isAdmin} setToast={setToast} resetDemo={resetDemo} go={setView} />}
           </main>
         </div>
@@ -847,7 +928,7 @@ function Shell({ state, setState, bootNotice }) {
     canEdit={canEdit}
     patchIssue={patchIssue}
     update={update}
-    close={() => setPeekId(null)}
+    close={() => closeIssue()}
     setToast={setToast}
     onDelete={deleteIssue}
   />}
@@ -886,7 +967,7 @@ function Shell({ state, setState, bootNotice }) {
     close={() => setStandupOpen(false)}
     openIssue={(id) => {
       setStandupOpen(false);
-      setPeekId(id);
+      openIssue(id);
     }}
   />}
       {sidebarCollapsed && navTip && <div role="tooltip" className="apex-nav-tip" style={{ left: navTip.x, top: navTip.y }}>{navTip.label}</div>}
@@ -4213,6 +4294,26 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo, go }) {
     </div>;
 }
 function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDelete }) {
+  const panelRef = useRef(null);
+  useDialogFocus(panelRef);
+  const [linkFallback, setLinkFallback] = useState("");
+  const copyLink = async () => {
+    const url = issueLinkUrl(issue.key);
+    try {
+      await navigator.clipboard.writeText(url);
+      setLinkFallback("");
+      setToast(`Link to ${issue.key} copied.`);
+      return;
+    } catch { /* fall through to manual copy */ }
+    const ta = document.createElement("textarea");
+    ta.value = url; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+    if (ok) { setLinkFallback(""); setToast(`Link to ${issue.key} copied.`); }
+    else setLinkFallback(url);
+  };
   const [comment, setComment] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [attachName, setAttachName] = useState("");
@@ -4268,6 +4369,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
     onClick={close}
   />
       <aside
+    ref={panelRef} tabIndex={-1}
     className="absolute right-0 top-0 h-full w-full sm:w-[430px] overflow-y-auto p-5 pb-8"
     style={{ background: "var(--surface-solid)", borderLeft: "1px solid var(--border)" }}
   >
@@ -4279,14 +4381,26 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
           <button
     type="button"
     className="btn btn-sm btn-ghost ml-auto"
+    aria-label={`Copy link to ${issue.key}`}
+    title="Copy link"
+    onClick={copyLink}
+  ><Link2 size={15} aria-hidden="true" /> Copy link</button>
+          <button
+    type="button"
+    className="btn btn-sm btn-ghost"
     aria-label="Close"
     onClick={close}
   ><X size={16} /></button>
         </div>
+        {linkFallback && <label className="block mt-2 text-xs font-medium">Copy this link
+          <input aria-label={`Link to ${issue.key}`} readOnly value={linkFallback}
+            className="block w-full mt-1" onFocus={(e) => e.target.select()} />
+        </label>}
 
         <label className="block mt-3">
           <span className="sr-only">Issue title</span>
           <textarea
+    data-autofocus=""
     aria-label="Issue title"
     rows={2}
     disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
