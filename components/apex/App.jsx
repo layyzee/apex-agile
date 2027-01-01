@@ -69,6 +69,27 @@ function ApexMark({ size = 32 }) {
   </span>;
 }
 const uid = () => Math.random().toString(36).slice(2, 9);
+// Blocked only counts on open work; a Done issue's flag is stale.
+const isBlocked = (i) => !!i?.blocked && i.status !== "done";
+// Dialog focus: focus in on open, trap Tab, restore to opener on close.
+function useDialogFocus(ref) {
+  useEffect(() => {
+    const opener = document.activeElement;
+    const node = ref.current;
+    const focusables = () => node ? [...node.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null || el === document.activeElement) : [];
+    (focusables().find((el) => el.dataset.autofocus !== undefined) || focusables()[0] || node)?.focus?.();
+    const onKey = (e) => {
+      if (e.key !== "Tab" || !node) return;
+      const list = focusables();
+      if (!list.length) return;
+      const first = list[0], last = list[list.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => { document.removeEventListener("keydown", onKey, true); if (opener && document.contains(opener)) opener.focus?.(); };
+  }, [ref]);
+}
 const priColor = {
   urgent: "var(--danger)",
   high: "var(--warn)",
@@ -229,6 +250,7 @@ function Shell({ state, setState, bootNotice }) {
           if (i.id !== id) return i;
           const merged = { ...i, ...patch };
           if (patch.status === "done" && i.status !== "done") merged.completedDay = s.todayIdx ?? 6;
+          if (patch.status === "done") merged.blocked = false; // done work cannot stay blocked
           if (patch.status && patch.status !== "done") merged.completedDay = null;
           return merged;
         })
@@ -237,7 +259,7 @@ function Shell({ state, setState, bootNotice }) {
     });
     if (!synced || !prev) return;
     const entry = pendingPatches.current[id] || { patch: {}, prev, timer: null };
-    entry.patch = { ...entry.patch, ...patch };
+    entry.patch = { ...entry.patch, ...patch, ...(patch.status === "done" ? { blocked: false } : {}) };
     clearTimeout(entry.timer);
     entry.timer = setTimeout(async () => {
       delete pendingPatches.current[id];
@@ -655,7 +677,7 @@ function Shell({ state, setState, bootNotice }) {
           {
     /* Dimmed short sidebar */
   }
-          <nav aria-label="Main" data-collapsed={sidebarCollapsed || undefined} className={`w-full shrink-0 md:sticky md:top-[84px] apex-sidebar ${sidebarCollapsed ? "md:w-16 is-collapsed" : "md:w-52"}`}>
+          <nav aria-label="Main" data-collapsed={sidebarCollapsed || undefined} className={`w-full shrink-0 md:sticky apex-sidebar ${sidebarCollapsed ? "md:w-16 is-collapsed" : "md:w-52"}`}>
             <div className="apex-sidebar-toggle-row">
               <span className="apex-sidebar-toggle-label">Menu</span>
               <button type="button" className="apex-sidebar-toggle" onClick={toggleSidebar}
@@ -1210,7 +1232,7 @@ function projectHealth(proj, issues, sprints) {
   const list = issues.filter((i) => issueInProject(i, proj));
   const open = list.filter((i) => i.status !== "done");
   const done = list.filter((i) => i.status === "done");
-  const blocked = open.filter((i) => i.blocked).length;
+  const blocked = open.filter(isBlocked).length;
   const highAll = open.filter((i) => i.priority === "urgent" || i.priority === "high").length;
   const active = sprints.find((sp) => sp.state === "active" && sprintInProject(sp, proj, issues)) || null;
   const activeList = active ? list.filter((i) => i.sprintId === active.id) : [];
@@ -1396,7 +1418,7 @@ function Portfolio({ projects, issues, sprints, view, onSelect, go, drill }) {
   const stats = [
     { label: "Projects", value: String(projects.length), hint: "Portfolio dashboard", onClick: () => go("dashboard") },
     { label: "Open issues", value: String(open.length), hint: "View issues", onClick: () => drill({}) },
-    { label: "Blocked", value: String(open.filter((i) => i.blocked).length), hint: "View blocked", onClick: () => drill({ blocked: true }) },
+    { label: "Blocked", value: String(open.filter(isBlocked).length), hint: "View blocked", onClick: () => drill({ blocked: true }) },
     { label: "Backlog points", value: String(sumPts(issues.filter((i) => !i.sprintId && i.status !== "done"))), hint: "Pick a project below to plan", onClick: () => go("backlog") },
   ];
   return <div className="apex-rise">
@@ -1611,6 +1633,10 @@ function Dashboard({ state, issues, activeSprint, drill, openIssue, go, onProjec
 
 function IssueCard({ issue, canEdit, openIssue, patchIssue, columns=STATUSES }) {
   const [menu, setMenu] = useState(false);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  useEffect(() => { if (menu) menuRef.current?.querySelector("button:not([disabled])")?.focus(); }, [menu]);
+  const closeMenu = (refocus = true) => { setMenu(false); if (refocus) triggerRef.current?.focus(); };
   return <article
     draggable={canEdit}
     onDragStart={(e) => e.dataTransfer.setData("text/issue-id", issue.id)}
@@ -1643,25 +1669,37 @@ function IssueCard({ issue, canEdit, openIssue, patchIssue, columns=STATUSES }) 
       <button
     type="button"
     aria-label={`Move ${issue.key} to another column`}
+    ref={triggerRef}
     aria-expanded={menu}
+    aria-haspopup="menu"
     title="Move to another column"
     className="absolute top-1.5 right-1.5 btn btn-sm btn-ghost !px-1.5 !min-h-7"
     onClick={() => setMenu((v) => !v)}
   >
         <MoreHorizontal size={15} />
       </button>
-      {menu && <div className="mt-2 pt-2 flex flex-wrap gap-1.5" style={{ borderTop: "1px solid var(--border)" }}
-        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setMenu(false); } }}>
+      {menu && <div ref={menuRef} role="menu" aria-label={`Move ${issue.key} to`} className="mt-2 pt-2 flex flex-wrap gap-1.5" style={{ borderTop: "1px solid var(--border)" }}
+        onKeyDown={(e) => {
+          const items = [...(menuRef.current?.querySelectorAll('[role="menuitem"]:not([disabled])') || [])];
+          const idx = items.indexOf(document.activeElement);
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(); }
+          else if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); items[(idx + 1) % items.length]?.focus(); }
+          else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); items[(idx - 1 + items.length) % items.length]?.focus(); }
+          else if (e.key === "Home") { e.preventDefault(); items[0]?.focus(); }
+          else if (e.key === "End") { e.preventDefault(); items[items.length - 1]?.focus(); }
+          else if (e.key === "Tab") { setMenu(false); }
+        }}>
           {!canEdit && <span className="w-full text-xs" style={{ color: "var(--dim)" }}>Read-only role — moving is off.</span>}
           {columns.filter((s) => s.id !== issue.status).map((s) => <button
     key={s.id}
     type="button"
+    role="menuitem"
     className="btn btn-sm"
     disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
     aria-label={`Move ${issue.key} to ${s.label}${canEdit ? "" : " (disabled: read-only role)"}`}
     onClick={() => {
       patchIssue(issue.id, { status: s.id }, `${issue.key} moved to ${s.label}`);
-      setMenu(false);
+      closeMenu();
     }}
   >
               → {s.label}
@@ -1699,7 +1737,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
   const allSprintIssues = issues.filter((i) => (activeSprint?.ids || [activeSprint?.id]).includes(i.sprintId));
   const totalPts = sumPts(allSprintIssues), donePts = sumPts(allSprintIssues.filter(i=>i.status==="done"));
   const pct = totalPts ? Math.round(donePts/totalPts*100) : 0;
-  const blocked = allSprintIssues.filter(i=>i.blocked && i.status!=="done").length;
+  const blocked = allSprintIssues.filter(isBlocked).length;
   return <div className="board-surface">
       <div className="sprint-hero">
         <div className="mr-auto min-w-0">
@@ -2161,9 +2199,11 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
 
 function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIssue }) {
   const [cursor, setCursor] = useState(0);
-  const rows = issues.filter((i) => !filter.status || i.status === filter.status).filter((i) => !filter.assignee || i.assignee === filter.assignee).filter((i) => !filter.priority || i.priority === filter.priority).filter((i) => !filter.priorities?.length || filter.priorities.includes(i.priority)).filter((i) => !filter.blocked || i.blocked).filter((i) => filter.sprintIds ? filter.sprintIds.includes(i.sprintId) : filter.sprintId === void 0 || i.sprintId === filter.sprintId).filter((i) => !filter.text || `${i.key} ${i.title}`.toLowerCase().includes(filter.text.toLowerCase())).sort((a, b) => a.order - b.order);
+  const [visible, setVisible] = useState(50);
+  const rows = issues.filter((i) => !filter.status || i.status === filter.status).filter((i) => !filter.assignee || i.assignee === filter.assignee).filter((i) => !filter.priority || i.priority === filter.priority).filter((i) => !filter.priorities?.length || filter.priorities.includes(i.priority)).filter((i) => !filter.blocked || isBlocked(i)).filter((i) => filter.sprintIds ? filter.sprintIds.includes(i.sprintId) : filter.sprintId === void 0 || i.sprintId === filter.sprintId).filter((i) => !filter.text || `${i.key} ${i.title}`.toLowerCase().includes(filter.text.toLowerCase())).sort((a, b) => a.order - b.order);
   useEffect(() => {
     setCursor(0);
+    setVisible(50);
   }, [filter]);
   useEffect(() => {
     const onKey = (e) => {
@@ -2185,7 +2225,7 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
   return <div className="apex-rise apex-page">
       <h1 className="text-2xl font-semibold tracking-tight">Issues</h1>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
-        {rows.length} of {issues.length} issues. <kbd>j</kbd>{" / "}<kbd>k</kbd>{" to move, "}<kbd>Enter</kbd>{" to open."}
+        {rows.length} of {issues.length} issues{rows.length > visible ? ` — showing first ${visible}` : ""}. <kbd>j</kbd>{" / "}<kbd>k</kbd>{" to move, "}<kbd>Enter</kbd>{" to open."}
         {filter.priorities?.length ? ` Showing ${filter.priorities.join(" + ")} priority.` : ""}
         {filter.blocked ? " Showing blocked work only." : ""}
         {filter.sprintId || filter.sprintIds ? " Showing one sprint's work." : ""}
@@ -2238,8 +2278,9 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
           </button>}
       </div>
 
-      <div className="glass mt-3 divide-y" style={{ borderColor: "var(--border)" }}>
-        {rows.map((issue, idx) => <div
+      <a href="#apex-issue-results" className="btn btn-sm btn-ghost mt-2">Skip to results</a>
+      <div id="apex-issue-results" tabIndex={-1} className="glass mt-3 divide-y" style={{ borderColor: "var(--border)" }} aria-label={`Issue results, ${Math.min(visible, rows.length)} of ${rows.length} shown`}>
+        {rows.slice(0, visible).map((issue, idx) => <div
     key={issue.id}
     className="flex items-center gap-2.5 px-3 py-2.5"
     style={idx === cursor ? { background: "rgba(99,102,241,.08)" } : void 0}
@@ -2284,6 +2325,11 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
             No issues match. Clear the filters to see everything.
           </p>}
       </div>
+      {rows.length > visible && <div className="flex justify-center mt-3">
+        <button type="button" className="btn btn-sm" onClick={() => setVisible((v) => v + 50)}>
+          Show more issues ({rows.length - visible} remaining)
+        </button>
+      </div>}
     </div>;
 }
 
@@ -2794,7 +2840,8 @@ function Reports({ state, issues, activeSprint, drill, projects = [], portfolioI
 
         {report === "cfd" && <>
           <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>
-            Active-sprint issues per status by sprint day{hasTransitions ? ", reconstructed from recorded transitions" : ", from created/completed days"}. Today reconciles to the board.
+            Scope: active sprint only ({sprintIssues.length} issues in {scopeName}) — backlog and other sprints are not counted here, so these bands will not match the Backlog page count.
+            Buckets are status on each sprint day{hasTransitions ? ", reconstructed from recorded transitions" : ", from created/completed days"}: To do {sprintIssues.filter((i) => i.status === "todo").length} · In progress {sprintIssues.filter((i) => i.status === "inprogress").length} · In review {sprintIssues.filter((i) => i.status === "inreview").length} · Done {sprintIssues.filter((i) => i.status === "done").length} today, matching the board columns.
             A widening band means work is piling up there.
           </p>
           {chartBox(<Chart kind="area" data={cfd} xLabel="Day" yLabel="Issues" series={[
@@ -2865,6 +2912,13 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi, requested
   const [creating, setCreating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [pageQuery, setPageQuery] = useState("");
+  const [linkQuery, setLinkQuery] = useState("");
+  const shownPages = pages.filter((pg) => !pageQuery.trim() || `${pg.title} ${pg.projectKey || ""} ${pg.author || ""}`.toLowerCase().includes(pageQuery.trim().toLowerCase()));
+  const linkProjectKey = page?.projectKey || state.selectedProjectKey || null;
+  const linkCandidates = wsIssues.filter((i) => !page?.linkedIssueIds.includes(i.id)
+    && (!linkProjectKey || i.projectKey === linkProjectKey)
+    && (!linkQuery.trim() || `${i.key} ${i.title}`.toLowerCase().includes(linkQuery.trim().toLowerCase()))).slice(0, 8);
   const save = async () => {
     if (!page || saving) return;
     if (!draftTitle.trim()) {
@@ -2974,7 +3028,12 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi, requested
 
       <div className="grid md:grid-cols-[220px_minmax(0,1fr)] gap-3 mt-4 items-start">
         <div className="glass p-2 space-y-1 min-w-0" role="list" aria-label="Page list">
-          {pages.map((p) => <button
+          <label className="block text-xs font-medium px-1 pt-1">Search pages
+            <input aria-label="Search pages" className="block w-full mt-1" value={pageQuery}
+              onChange={(e) => setPageQuery(e.target.value)} placeholder="Title, project or author" />
+          </label>
+          <p className="text-[11px] px-1" style={{ color: "var(--dim)" }} role="status">{shownPages.length} of {pages.length} pages</p>
+          {shownPages.map((p) => <button
     key={p.id}
     type="button"
     className={`navitem page-tree-item ${page?.id === p.id ? "active" : ""}`}
@@ -2991,11 +3050,12 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi, requested
   >
               <FileText size={15} className="shrink-0" />
               <span className="min-w-0 flex-1 text-left">
-                <span className="block truncate" title={p.title}>{p.title}</span>
+                <span className="block break-words" title={p.title}>{p.title}</span>
                 <span className="block truncate text-[11px] font-normal" style={{ color: "var(--dim)" }}>{`${p.projectKey?`${p.projectKey} · `:""}${p.author} · ${p.updatedLabel}`}</span>
               </span>
             </button>)}
           {pages.length === 0 && <p className="text-sm px-2 py-3" style={{ color: "var(--dim)" }}>No pages yet in this workspace.</p>}
+          {pages.length > 0 && shownPages.length === 0 && <p className="text-sm px-2 py-3" style={{ color: "var(--dim)" }}>No pages match “{pageQuery}”. <button type="button" className="underline" onClick={() => setPageQuery("")}>Clear search</button></p>}
         </div>
 
         {page ? <article className="glass p-5 min-w-0" aria-label={`Page: ${page.title}`}>
@@ -3082,20 +3142,24 @@ function Pages({ state, canEdit, update, openIssue, setToast, pageApi, requested
   })}
                 {page.linkedIssueIds.length === 0 && <span className="text-sm" style={{ color: "var(--dim)" }}>None linked yet.</span>}
               </div>
-              {canEdit && <label className="block text-xs font-medium mt-3">Link an issue
-                  <select
-    aria-label="Link an issue to this page"
-    className="block mt-1 max-w-full"
-    value=""
-    onChange={(e) => {
-      if (!e.target.value) return;
-      setLinks([...page.linkedIssueIds, e.target.value], "Issue linked to page.");
-    }}
-  >
-                    <option value="">Choose an issue…</option>
-                    {wsIssues.filter((i) => !page.linkedIssueIds.includes(i.id)).map((i) => <option key={i.id} value={i.id}>{i.key} — {i.title}</option>)}
-                  </select>
-                </label>}
+              {canEdit && <div className="mt-3">
+                <label className="block text-xs font-medium" htmlFor="apex-link-issue">Link an issue{linkProjectKey ? ` (${linkProjectKey} only)` : ""}</label>
+                <input id="apex-link-issue" role="combobox" aria-expanded={linkQuery.trim().length > 0}
+                  aria-controls="apex-link-issue-list" aria-label={`Link an issue to this page${linkProjectKey ? `, ${linkProjectKey} issues only` : ""}`}
+                  className="block mt-1 w-full max-w-md" value={linkQuery}
+                  onChange={(e) => setLinkQuery(e.target.value)}
+                  placeholder="Type a key or title to search…" autoComplete="off" />
+                {linkQuery.trim() && <ul id="apex-link-issue-list" role="listbox" aria-label="Matching issues" className="mt-1.5 space-y-1 max-w-md">
+                  {linkCandidates.map((i) => <li key={i.id} role="option" aria-selected="false">
+                    <button type="button" className="btn btn-sm w-full !justify-start text-left"
+                      aria-label={`Link ${i.key}: ${i.title} to this page`}
+                      onClick={() => { setLinks([...page.linkedIssueIds, i.id], `${i.key} linked to page.`); setLinkQuery(""); }}>
+                      <span className="key shrink-0">{i.key}</span><span className="truncate">{i.title}</span>
+                    </button>
+                  </li>)}
+                  {linkCandidates.length === 0 && <li className="text-sm px-1 py-1" style={{ color: "var(--dim)" }}>No {linkProjectKey ? `${linkProjectKey} ` : ""}issues match “{linkQuery}”.</li>}
+                </ul>}
+              </div>}
             </div>
           </article> : <div className="glass p-6 text-sm" style={{ color: "var(--dim)" }}>
             Create the first page for this workspace.
@@ -3708,11 +3772,11 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
     </div>
     <MockSetupLab workspaceId={state.workspaceId} workspaceName={ws?.name} isAdmin={isAdmin} setToast={setToast} />
 
-    <section className="glass p-4" aria-label="Billing and plan">
+    <section id="apex-settings-billing" className="glass p-4" aria-label="Billing and plan" style={{scrollMarginTop:150}}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-semibold">Billing &amp; plan</h2>
         <span className="pill">Current: {plan.name}</span>
-        <span className="pill">Payments: mock checkout below</span>
+        <span className="mock-badge">Payments: Mock</span><span className="pill">Plan preference: {synced ? "Live (saved)" : "Demo · this browser"}</span>
         {source && <span className="pill">{source === "server" ? "Settings on server" : "Settings local to this browser"}</span>}
       </div>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
@@ -3770,9 +3834,9 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
       {!isAdmin && <p className="text-xs mt-2" style={{ color: "var(--dim)" }}>Viewer/guest and member roles can see the plan but cannot change billing.</p>}
     </section>
 
-    <section className="glass p-4" aria-label="Integrations">
+    <section id="apex-settings-integrations" className="glass p-4" aria-label="Integrations" style={{scrollMarginTop:150}}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Integrations</h2><span className="pill">GitHub: mock in Setup lab</span><span className="pill">Slack: mock in Setup lab</span>
+        <h2 className="font-semibold">Integrations</h2><span className="mock-badge">Mock — nothing connected</span><span className="pill">GitHub: mock in Setup lab</span><span className="pill">Slack: mock in Setup lab</span><span className="pill">Webhooks/API keys: not live — URLs stay local</span>
       </div>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
         Honest status: no real GitHub or Slack app is connected and no external events are sent. Use the labelled mock connect/test-event flow in the Setup lab above; saving a URL here does not connect anything.
@@ -3801,8 +3865,8 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
     </section>
 
     <div className="grid lg:grid-cols-2 gap-3 items-start">
-      <section id="apex-data" className="glass p-4" aria-label="Export and delete workspace" style={{scrollMarginTop:110}}>
-        <h2 className="font-semibold">Data</h2>
+      <section id="apex-data" className="glass p-4" aria-label="Export and delete workspace" style={{scrollMarginTop:150}}>
+        <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">Data</h2><span className="pill">{synced ? "Live" : "Demo · this browser"}</span></div>
         <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
           Export this workspace ({wsIssues.length} issues).{["viewer","guest"].includes(state.realRole || state.role) ? " Viewer/guest export is disabled (read-only)." : ""} {synced ? "Tries the server export first; if unavailable, a clearly labelled local snapshot downloads instead." : "Demo export uses this browser's data."}
         </p>
@@ -3822,15 +3886,15 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
         </> : <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>Only the workspace owner can delete this workspace. Your role: {synced ? roleLabel(state.realRole) : state.role}.</p>}
       </section>
 
-      <section className="glass p-4" aria-label="Audit log">
+      <section id="apex-settings-audit" className="glass p-4" aria-label="Audit log" style={{scrollMarginTop:150}} aria-busy={auditLoading}>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-semibold">Audit log</h2>
-          <span className="pill">{audit ? "server" : "local activity"}</span>
+          <span className="pill">{audit ? "Live · server" : "Local activity"}</span>
           <button type="button" className="btn btn-sm ml-auto" disabled={auditLoading} onClick={loadAudit}>{auditLoading?"Loading…":"Refresh"}</button>
         </div>
         {auditNote && <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>{auditNote}</p>}
         <div className="flex flex-wrap gap-2 mt-3"><select aria-label="Filter audit by action" value={auditFilter} onChange={e=>setAuditFilter(e.target.value)}><option value="all">All actions</option>{auditActions.map(a=><option key={a} value={a}>{a.replaceAll("_"," ")}</option>)}</select><input aria-label="Search audit log" placeholder="Search actor, issue, detail…" value={auditQuery} onChange={e=>setAuditQuery(e.target.value)} className="flex-1 min-w-40" /></div>
-        {auditLoading && <p className="text-sm mt-2" role="status" style={{color:"var(--dim)"}}>Loading audit log…</p>}
+        {auditLoading && auditRows.length === 0 && <p className="text-sm mt-2" role="status" style={{color:"var(--dim)"}}>Loading audit log…</p>}
         <ul className="mt-2 space-y-1.5 max-h-72 overflow-y-auto">
           {auditRows.slice(0, 50).map((r, idx) => <li key={r.id ?? idx} className="text-sm flex flex-wrap gap-x-2">
             <span className="meta text-xs" style={{ color: "var(--dim)" }} title={r.created_at?new Date(r.created_at).toISOString():undefined}>{r.created_at ? new Date(r.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})+" IST" : r.at || ""}</span>
@@ -3856,10 +3920,14 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo, go }) {
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
         {isAdmin ? "Workspace settings are yours to change as owner/admin." : "Workspace settings need owner/admin. Your profile below is still yours."}
       </p>
+      <nav aria-label="Settings sections" className="flex flex-wrap gap-1.5 mt-3">
+        {[["#apex-settings-workspace","Workspace"],["#apex-settings-profile","Profile"],["#apex-settings-sso","SSO & attachments"],["#apex-mock-lab","Setup lab (mock)"],["#apex-settings-billing","Billing & plan"],["#apex-settings-integrations","Integrations"],["#apex-data","Data"],["#apex-settings-audit","Audit log"]].map(([href,label]) =>
+          <a key={href} href={href} className="btn btn-sm">{label}</a>)}
+      </nav>
 
       <div className="grid lg:grid-cols-2 gap-3 mt-4 items-start">
-        <section className="glass p-4" aria-label="Workspace settings">
-          <h2 className="font-semibold">Workspace</h2>
+        <section id="apex-settings-workspace" className="glass p-4" aria-label="Workspace settings" style={{scrollMarginTop:150}}>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">Workspace</h2><span className="pill">{synced ? "Live" : "Demo · this browser"}</span></div>
           <form className="mt-3 space-y-3" onSubmit={(e) => {
     e.preventDefault();
     if (!wsName.trim()) {
@@ -3911,8 +3979,8 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo, go }) {
         </section>
 
         <div className="space-y-3">
-          <section className="glass p-4" aria-label="Your profile">
-            <h2 className="font-semibold">Your profile</h2>
+          <section id="apex-settings-profile" className="glass p-4" aria-label="Your profile" style={{scrollMarginTop:150}}>
+            <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">Your profile</h2><span className="pill">{synced ? "Live · from sign-in" : "Demo · this browser"}</span></div>
             <form className="mt-3 space-y-3" onSubmit={(e) => {
     e.preventDefault();
     if (!yourName.trim()) {
@@ -3941,7 +4009,7 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo, go }) {
             </form>
           </section>
 
-          <section className="glass p-4" aria-label="SSO and attachments"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">SSO &amp; attachments</h2><span className="mock-badge">Mock</span></div><p className="text-sm mt-2" style={{color:"var(--dim)"}}>Interactive mock flows live in the Setup lab below. Real sign-in remains email/password and real attachment files are not stored yet (link/metadata only in the issue panel).</p><a className="btn btn-sm mt-3" href="#apex-mock-lab">Open mock setup lab</a></section>
+          <section id="apex-settings-sso" className="glass p-4" aria-label="SSO and attachments" style={{scrollMarginTop:150}}><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">SSO &amp; attachments</h2><span className="mock-badge">Mock</span></div><p className="text-sm mt-2" style={{color:"var(--dim)"}}>Interactive mock flows live in the Setup lab below. Real sign-in remains email/password and real attachment files are not stored yet (link/metadata only in the issue panel).</p><a className="btn btn-sm mt-3" href="#apex-mock-lab">Open mock setup lab</a></section>
           <section className="glass p-4" aria-label="Workspace and sync">
             <h2 className="font-semibold">Workspace</h2>
                         <p className="text-sm mt-2" style={{ color: "var(--dim)" }}>
@@ -4039,7 +4107,7 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
     state.sprints.filter((s) => s.workspaceId === issue.workspaceId),
     peekProject, state.issues || [], { currentId: issue.sprintId });
   const people = peopleOptions(state, [issue.assignee, issue.reporter]);
-  return <div className="fixed inset-0 z-40" role="dialog" aria-label={`Issue ${issue.key}`}>
+  return <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={`Issue ${issue.key}`}>
       <button
     type="button"
     aria-label="Close issue panel"
@@ -4187,7 +4255,8 @@ function Peek({ issue, state, canEdit, patchIssue, update, close, setToast, onDe
             onChange={(e) => patchIssue(issue.id, { blocked: e.target.checked },
               e.target.checked ? `${issue.key} marked blocked` : `${issue.key} unblocked`)} />
           Blocked
-          {issue.blocked && <span className="text-xs font-semibold" style={{ color: "var(--warn)" }}>needs unblocking</span>}
+          {isBlocked(issue) && <span className="text-xs font-semibold" style={{ color: "var(--warn)" }}>needs unblocking</span>}
+          {issue.blocked && issue.status === "done" && <span className="text-xs font-semibold" style={{ color: "var(--dim)" }}>Blocked flag is stale — this issue is Done and no longer counts as blocked. {canEdit && <button type="button" className="underline" onClick={() => patchIssue(issue.id, { blocked: false }, `${issue.key} stale blocked flag cleared`)}>Clear flag</button>}</span>}
         </label>
 
         <div className="mt-6">
@@ -4301,7 +4370,7 @@ function CreateIssue({ state, close, onCreate }) {
   const [submitting, setSubmitting] = useState(false);
   const ws = state.workspaces.find((w) => w.id === state.workspaceId);
   return <div
-    className="fixed inset-0 z-40 grid place-items-end sm:place-items-center p-0 sm:p-4"
+    className="fixed inset-0 z-[60] grid place-items-end sm:place-items-center p-0 sm:p-4"
     role="dialog"
     aria-label="Create issue"
   >
@@ -4471,6 +4540,7 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
  const map={service:"service",incidents:"incident",automation:"automation",workflows:"workflow",types:"issue_type"};
  const titles={service:"Service requests",incidents:"Incidents",automation:"Automation — When / If / Then",workflows:"Workflow editor",types:"Issue types",triage:"Triage"};
  const [title,setTitle]=useState(""); const [extra,setExtra]=useState(""); const [confirmId,setConfirmId]=useState(null);
+ const [queueQuery,setQueueQuery]=useState(""); const [queueStatus,setQueueStatus]=useState("all");
  const [when,setWhen]=useState("issue_created"); const [ifField,setIfField]=useState("priority"); const [ifValue,setIfValue]=useState("critical");
  const [thenAction,setThenAction]=useState("set_blocked"); const [thenValue,setThenValue]=useState("");
  const items=(state.suite||[]).filter(i=>i.kind===map[kind]);
@@ -4478,17 +4548,20 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
  const refresh=async()=>{ if(!synced) return; try{ const items2=await suiteListRemote(state.workspaceId); update(s=>({...s,suite:items2})); }catch{} };
  useEffect(()=>{ refresh(); },[kind,state.workspaceId]);
  if(kind==="triage"){
-   const queue=issues.filter(i=>i.status!=="done"&&(i.priority==="urgent"||i.priority==="high"||i.blocked));
-   return <div className="apex-rise apex-page"><h1 className="text-2xl font-semibold tracking-tight">Triage</h1><p className="text-sm mt-1" style={{color:"var(--dim)"}}>Urgent, high and blocked open work, live from your issues. Accept moves it to In progress; open to edit.</p>
-   <div className="space-y-2 mt-4">{queue.map(i=><div key={i.id} className="glass p-3 flex flex-wrap gap-2 items-center"><span className="key">{i.key}</span><button type="button" className="font-medium text-left flex-1 min-w-40" onClick={()=>openIssue(i.id)} aria-label={`Open ${i.key}: ${i.title}`}>{i.title}</button><span className="pill">{i.priority}{i.blocked?" · blocked":""} · {statusLabel(i.status)}</span>{i.status==="inprogress"
-     ? <button type="button" className="btn btn-sm" disabled title="Already in progress — open it to unblock or move it">Already in progress</button>
-     : <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={()=>patchIssue(i.id,{status:"inprogress"},`${i.key} triaged to In progress`)}>Accept → In progress</button>}</div>)}
+   const queue=issues.filter(i=>i.status!=="done"&&(i.priority==="urgent"||i.priority==="high"||isBlocked(i)));
+   return <div className="apex-rise apex-page"><h1 className="text-2xl font-semibold tracking-tight">Triage</h1><p className="text-sm mt-1" style={{color:"var(--dim)"}}>Urgent, high and blocked open work, live from your issues. Done work never appears here. Accept starts To do work (→ In progress); work already In progress or In review is never moved backwards — open it to act.</p>
+   <h2 className="font-semibold mt-4">{queue.length} {queue.length===1?"issue":"issues"} to triage</h2>
+   <div className="space-y-2 mt-4">{queue.map(i=><div key={i.id} className="glass p-3 flex flex-wrap gap-2 items-center"><span className="key">{i.key}</span><button type="button" className="font-medium text-left flex-1 min-w-40" onClick={()=>openIssue(i.id)} aria-label={`Open ${i.key}: ${i.title}`}>{i.title}</button><span className="pill">{humanize(i.priority)}{isBlocked(i)?" · blocked":""} · {statusLabel(i.status)}</span>{i.status==="inprogress"
+     ? <button type="button" className="btn btn-sm" disabled title="Already in progress — open it to unblock or move it" aria-label={`${i.key} is already in progress`}>Already in progress</button>
+     : i.status==="inreview"
+     ? <button type="button" className="btn btn-sm" onClick={()=>openIssue(i.id)} aria-label={`Open ${i.key} in review — triage will not move it backwards`}>In review — open to act</button>
+     : <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} aria-label={`Accept ${i.key}: move to In progress`} onClick={()=>patchIssue(i.id,{status:"inprogress"},`${i.key} triaged to In progress`)}>Accept → In progress</button>}</div>)}
    {queue.length===0&&<p className="glass p-4 text-sm">Triage queue is clear.</p>}</div></div>;
  }
  const create=async(e)=>{ e.preventDefault(); if(!canEdit){setToast("Viewer/guest role is read-only.");return;}
    let data={title:title.trim(),status:"open",priority:"medium",projectKey:state.selectedProjectKey||state.projects?.[0]?.key||null,projectName:(state.projects||[]).find(p=>p.key===(state.selectedProjectKey||state.projects?.[0]?.key))?.name||""};
    if(kind==="incidents") data={title:title.trim(),severity:extra||"SEV3",status:"investigating",owner:state.user?.name||"",projectKey:data.projectKey,projectName:data.projectName};
-   if(kind==="service") data={title:title.trim(),requester:state.user?.name||"",status:"open",priority:extra||"medium",sla:"24h",projectKey:data.projectKey,projectName:data.projectName};
+   if(kind==="service"){const slaHours=extra==="high"?8:extra==="low"?72:24;const now=new Date();data={title:title.trim(),requester:state.user?.name||"",status:"open",priority:extra||"medium",sla:`${slaHours}h`,slaHours,createdAt:now.toISOString(),slaDueAt:new Date(now.getTime()+slaHours*3600000).toISOString(),projectKey:data.projectKey,projectName:data.projectName};}
    if(kind==="automation") data={name:title.trim(),when,ifField,ifValue,thenAction,thenValue,enabled:true,projectKey:data.projectKey,projectName:data.projectName};
    if(kind==="workflows") data={name:title.trim(),statuses:(extra||"To do,In progress,In review,Done").split(",").map(x=>x.trim()).filter(Boolean),projectKey:data.projectKey,projectName:data.projectName};
    if(kind==="types") data={name:title.trim(),icon:"◆",color:"#5E6AD2",projectKey:data.projectKey,projectName:data.projectName};
@@ -4531,8 +4604,8 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
    </div>)}</div>
  </section>}
  <form className="glass p-4 mt-4 flex flex-wrap gap-2 items-end" onSubmit={create}>
-  <label className="text-xs font-medium flex-1 min-w-48">{kind==="automation"||kind==="workflows"||kind==="types"?"Name":"Title"}<input aria-label="Name" className="block w-full mt-1" disabled={!canEdit} title={canEdit?undefined:"Viewer/guest role is read-only"} value={title} onChange={e=>setTitle(e.target.value)} placeholder={kind==="automation"?"e.g. Flag urgent bugs":"New item"}/></label>
-  {kind==="service"&&<label className="text-xs font-medium">Priority<select aria-label="Priority" className="block mt-1" value={extra} onChange={e=>setExtra(e.target.value)}><option value="medium">medium</option><option value="high">high</option><option value="low">low</option></select></label>}
+  <label className="text-xs font-medium flex-1 min-w-48">{kind==="automation"||kind==="workflows"||kind==="types"?"Name":"Title"}<input aria-label={kind==="automation"||kind==="workflows"||kind==="types"?"Name":"Title"} className="block w-full mt-1" disabled={!canEdit} title={canEdit?undefined:"Viewer/guest role is read-only"} value={title} onChange={e=>setTitle(e.target.value)} placeholder={kind==="automation"?"e.g. Flag urgent bugs":kind==="service"?"e.g. Laptop request — new joiner":kind==="incidents"?"e.g. Checkout latency spike":"New item"}/></label>
+  {kind==="service"&&<label className="text-xs font-medium">Priority<select aria-label="Priority" className="block mt-1" value={extra} onChange={e=>setExtra(e.target.value)}><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select></label>}
   {kind==="incidents"&&<label className="text-xs font-medium">Severity<select aria-label="Severity" className="block mt-1" value={extra} onChange={e=>setExtra(e.target.value)}><option>SEV1</option><option>SEV2</option><option>SEV3</option></select></label>}
   {kind==="workflows"&&<label className="text-xs font-medium flex-1 min-w-48">Statuses (comma separated)<input aria-label="Statuses" className="block w-full mt-1" value={extra} onChange={e=>setExtra(e.target.value)} placeholder="To do, In progress, In review, Done"/></label>}
   {kind==="automation"&&<><label className="text-xs font-medium">When<select aria-label="When" className="block mt-1" value={when} onChange={e=>setWhen(e.target.value)}><option value="issue_created">Issue created</option><option value="issue_transitioned">Issue transitioned</option></select></label>
@@ -4542,19 +4615,26 @@ function SuiteView({kind,state,update,canEdit,setToast,issues,patchIssue,openIss
   <label className="text-xs font-medium">Value<input aria-label="Then value" className="block mt-1" value={thenValue} onChange={e=>setThenValue(e.target.value)} placeholder="critical / note"/></label></>}
   <button className="btn btn-primary" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}>Add</button>
  </form>
- <div className="space-y-2 mt-4">{items.map(item=>{const d=item.data||{};return <div key={item.id} className="glass p-3 flex flex-wrap gap-2 items-center">
+ {(kind==="service"||kind==="incidents")&&<div className="glass p-3 mt-4 flex flex-wrap gap-2 items-end" aria-label={`${titles[kind]} queue filters`}>
+   <label className="text-xs font-medium flex-1 min-w-48">Search queue<input aria-label={`Search ${titles[kind].toLowerCase()}`} className="block w-full mt-1" value={queueQuery} onChange={e=>setQueueQuery(e.target.value)} placeholder="Title, project or category"/></label>
+   <label className="text-xs font-medium">Status<select aria-label={`Filter ${titles[kind].toLowerCase()} by status`} className="block mt-1" value={queueStatus} onChange={e=>setQueueStatus(e.target.value)}><option value="all">All statuses</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
+   <span className="text-sm" role="status" style={{color:"var(--dim)"}}>{items.filter(item=>{const d=item.data||{};return (queueStatus==="all"||d.status===queueStatus)&&(!queueQuery.trim()||`${d.title||""} ${d.projectKey||""} ${d.category||""}`.toLowerCase().includes(queueQuery.trim().toLowerCase()));}).length} of {items.length} shown</span>
+ </div>}
+ <div className="space-y-2 mt-4">{items.filter(item=>{if(kind!=="service"&&kind!=="incidents")return true;const d=item.data||{};return (queueStatus==="all"||d.status===queueStatus)&&(!queueQuery.trim()||`${d.title||""} ${d.projectKey||""} ${d.category||""}`.toLowerCase().includes(queueQuery.trim().toLowerCase()));}).map(item=>{const d=item.data||{};const objName=d.title||d.name||"Untitled";const slaDue=d.slaDueAt?new Date(d.slaDueAt):null;const slaState=!d.sla?null:["resolved","closed"].includes(d.status)?`SLA ${d.sla} · closed${slaDue?"":" — breach not recorded"}`:slaDue?(slaDue.getTime()<Date.now()?`SLA ${d.sla} · breached, due ${formatIST(d.slaDueAt)}`:`SLA ${d.sla} · due ${formatIST(d.slaDueAt)}`):`SLA target ${d.sla} · start not recorded`;return <div key={item.id} className="glass p-3 flex flex-wrap gap-2 items-center">
    <span className="font-medium flex-1 min-w-40">{d.title||d.name||"Untitled"}</span>
-   {d.projectKey&&<span className="pill key">{d.projectKey}</span>}{d.category&&<span className="pill">{d.category}</span>}{d.status&&<span className="pill">{d.status}</span>}{d.severity&&<span className="pill">{d.severity}</span>}{d.priority&&d.priority!=="medium"&&<span className="pill">{d.priority}</span>}{d.sla&&<span className="pill">{`SLA: ${d.sla}`}</span>}
+   {d.projectKey&&<span className="pill key">{d.projectKey}</span>}{d.category&&<span className="pill">{d.category}</span>}{d.status&&<span className="pill">{humanize(d.status)}</span>}{d.severity&&<span className="pill">{d.severity}</span>}{d.priority&&<span className="pill">{humanize(d.priority)} priority</span>}{slaState&&<span className="pill" style={slaState.includes("breached")?{color:"var(--danger)",fontWeight:650}:undefined}>{slaState}</span>}
    {kind==="automation"&&<span className="text-xs meta" style={{color:"var(--dim)"}}>{`When ${humanize(d.when)} · If ${humanize(d.ifField)} is ${d.ifValue} · Then ${humanize(d.thenAction)}${d.thenValue?` — ${d.thenValue}`:""}`}</span>}
    {kind==="workflows"&&<span className="text-xs">{(d.statuses||[]).join(" → ")} · board columns</span>}
-   {(kind==="service"||kind==="incidents")&&<select aria-label="Status" value={d.status||"open"} disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onChange={e=>patch(item,{status:e.target.value})}><option>open</option><option>in_progress</option><option>investigating</option><option>resolved</option><option>closed</option></select>}
-   {kind==="automation"&&<button className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={()=>patch(item,{enabled:d.enabled===false})}>{d.enabled===false?"Enable":"Disable"}</button>}
+   {(kind==="service"||kind==="incidents")&&<select aria-label={`Status of ${objName}`} value={d.status||"open"} disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onChange={e=>patch(item,{status:e.target.value})}><option value="open">Open</option><option value="in_progress">In progress</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select>}
+   {kind==="automation"&&<button className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} aria-label={`${d.enabled===false?"Enable":"Disable"} automation ${objName}`} onClick={()=>patch(item,{enabled:d.enabled===false})}>{d.enabled===false?"Enable":"Disable"}</button>}
    {confirmId===item.id
-     ? <><button type="button" className="btn btn-sm" style={{color:"var(--danger)"}} onClick={()=>{setConfirmId(null);remove(item);}}>Confirm delete</button>
-       <button type="button" className="btn btn-sm btn-ghost" onClick={()=>setConfirmId(null)}>Cancel</button></>
-     : <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"} onClick={()=>setConfirmId(item.id)}>Delete</button>}
+     ? <><span className="text-xs font-medium" style={{color:"var(--danger)"}}>Delete “{objName}”? This cannot be undone.</span>
+       <button type="button" className="btn btn-sm" style={{color:"var(--danger)"}} aria-label={`Confirm delete ${objName}`} onClick={()=>{setConfirmId(null);remove(item);}}>Confirm delete</button>
+       <button type="button" className="btn btn-sm btn-ghost" aria-label={`Cancel deleting ${objName}`} onClick={()=>setConfirmId(null)}>Cancel</button></>
+     : <button type="button" className="btn btn-sm" disabled={!canEdit} title={canEdit ? `Delete ${objName} (asks to confirm first)` : "Viewer/guest role is read-only"} aria-label={`Delete ${objName}`} onClick={()=>setConfirmId(item.id)}>Delete</button>}
  </div>;})}
- {items.length===0&&<p className="glass p-4 text-sm" style={{color:"var(--dim)"}}>Nothing here yet — add the first one above.</p>}</div>
+ {items.length===0&&<p className="glass p-4 text-sm" style={{color:"var(--dim)"}}>Nothing here yet — add the first one above.</p>}
+ {items.length>0&&(kind==="service"||kind==="incidents")&&items.filter(item=>{const d=item.data||{};return (queueStatus==="all"||d.status===queueStatus)&&(!queueQuery.trim()||`${d.title||""} ${d.projectKey||""} ${d.category||""}`.toLowerCase().includes(queueQuery.trim().toLowerCase()));}).length===0&&<p className="glass p-4 text-sm" style={{color:"var(--dim)"}}>No queue items match. <button type="button" className="underline" onClick={()=>{setQueueQuery("");setQueueStatus("all");}}>Clear filters</button></p>}</div>
  {kind==="automation"&&<section className="glass p-4 mt-4" aria-label="Automation log"><h2 className="font-semibold">Automation log</h2>{logs.length===0?<p className="text-sm mt-1" style={{color:"var(--dim)"}}>No firings yet. Create or move a matching issue and it will appear here.</p>:logs.slice(0,20).map(l=><p key={l.id} className="text-sm mt-1.5 meta" style={{color:"var(--dim)"}}><span style={{color:"var(--text)",fontWeight:550}}>{l.data?.ruleName}</span>{l.data?.issueKey?<> · <span className="key">{l.data.issueKey}</span></>:null} · {humanize(l.data?.event)} · {l.data?.result} · {formatIST(l.data?.at)}</p>)}</section>}
  </div>;
 }
@@ -4615,7 +4695,7 @@ function Palette({ state, issues, close, go, openIssue, onCreate, canEdit = true
       .map((r) => ({ label: r.title, hint: "page · server", run: () => (openPage ? openPage(r.id) : go("pages")) })),
     ...serverIssueRows
   ].filter((r) => r.hint === "server" || r.label.toLowerCase().includes(q.toLowerCase())).slice(0, q.trim() ? 12 : 18);
-  return <div className="fixed inset-0 z-50 p-4 pt-[10vh]" role="dialog" aria-label="Search and commands">
+  return <div className="fixed inset-0 z-[60] p-4 pt-[10vh]" role="dialog" aria-modal="true" aria-label="Search and commands">
       <button
     type="button"
     aria-label="Close search"
@@ -4624,7 +4704,9 @@ function Palette({ state, issues, close, go, openIssue, onCreate, canEdit = true
     onClick={close}
   />
       <div className="relative mx-auto max-w-xl overflow-hidden" style={{ borderRadius: 16, background: "var(--surface-solid)", border: "1px solid var(--border)", boxShadow: "0 24px 64px -16px rgba(16,18,24,.35)" }}>
+        <label htmlFor="apex-palette-input" className="block px-4 pt-3 text-xs font-semibold" style={{ color: "var(--dim)" }}>Search issues, pages and commands</label>
         <input
+    id="apex-palette-input"
     aria-label="Search issues, pages and commands"
     autoFocus
     className="w-full !border-0 !rounded-none !py-3.5 !px-4 text-base"
@@ -4652,12 +4734,14 @@ function Palette({ state, issues, close, go, openIssue, onCreate, canEdit = true
               <button
     type="button"
     className="w-full text-left px-4 py-2.5 text-sm flex gap-2 items-center"
-    style={idx === cursor ? { background: "color-mix(in srgb, var(--accent) 12%, transparent)" } : void 0}
+    style={idx === cursor ? { background: "color-mix(in srgb, var(--accent) 12%, transparent)", boxShadow: "inset 3px 0 0 var(--accent)" } : void 0}
     aria-label={r.label}
+    aria-current={idx === cursor ? "true" : undefined}
     onClick={r.run}
     onMouseEnter={() => setCursor(idx)}
   >
-                <span className="flex-1 truncate">{r.label}</span>
+                <span aria-hidden="true" className="shrink-0 w-4 text-center" style={{ color: "var(--accent)", fontWeight: 700 }}>{idx === cursor ? "›" : ""}</span>
+                <span className="flex-1 truncate" style={idx === cursor ? { fontWeight: 650 } : undefined}>{r.label}</span>
                 <span className="meta text-[11px]" style={{ color: "var(--dim)" }}>{r.hint}</span>
               </button>
             </li>)}
@@ -4666,10 +4750,15 @@ function Palette({ state, issues, close, go, openIssue, onCreate, canEdit = true
               Nothing matches “{q}”.
             </li>}
         </ul>
+        <p className="px-4 py-2.5 text-xs flex flex-wrap gap-x-3 gap-y-1" style={{ color: "var(--dim)", borderTop: "1px solid var(--border)" }}>
+          <span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span>
+        </p>
       </div>
     </div>;
 }
 function Shortcuts({ close }) {
+  const dialogRef = useRef(null);
+  useDialogFocus(dialogRef);
   const rows = [
     ["\u2318K / Ctrl+K", "Search and commands"],
     ["/", "Search"],
@@ -4681,7 +4770,7 @@ function Shortcuts({ close }) {
     ["[", "Collapse / expand sidebar"],
     ["?", "This list"]
   ];
-  return <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-label="Keyboard shortcuts">
+  return <div className="fixed inset-0 z-[60] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
       <button
     type="button"
     aria-label="Close shortcuts"
@@ -4689,13 +4778,14 @@ function Shortcuts({ close }) {
     style={{ background: "rgba(16,18,24,.35)" }}
     onClick={close}
   />
-      <div className="relative glass p-5 w-full max-w-sm">
+      <div ref={dialogRef} className="relative glass p-5 w-full max-w-sm">
         <div className="flex items-center">
           <h2 className="font-semibold">Keyboard shortcuts</h2>
           <button
     type="button"
+    data-autofocus=""
     className="btn btn-sm btn-ghost ml-auto"
-    aria-label="Close"
+    aria-label="Close keyboard shortcuts"
     onClick={close}
   ><X size={16} /></button>
         </div>
@@ -4714,7 +4804,7 @@ function Standup({ state, issues, activeSprint, close, openIssue }) {
   const [idx, setIdx] = useState(0);
   const person = people[Math.min(idx, Math.max(0, people.length - 1))];
   const mine = person ? issues.filter((i) => sprintIds.includes(i.sprintId) && i.assignee === person.name) : [];
-  return <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-label="Standup mode">
+  return <div className="fixed inset-0 z-[60] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Standup mode">
       <button
     type="button"
     aria-label="Exit standup mode"
