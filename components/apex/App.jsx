@@ -700,7 +700,7 @@ function Shell({ state, setState, bootNotice }) {
                 <span className="header-user-chip meta text-xs px-2 py-1.5 rounded-full whitespace-nowrap" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--dim)" }}>
                   Demo workspace
                 </span>
-                <label className="preview-role flex items-center gap-1.5 text-xs" style={{ color: "var(--dim)" }}>
+                <label className="preview-role flex items-center gap-1.5 text-xs" style={{ color: "var(--dim)" }} title="Preview role (demo only)">
                   Preview role
                   <select
                     aria-label="Preview role switcher (demo only)"
@@ -1416,7 +1416,7 @@ function formatIST(v){const d=v?new Date(v):null;return d&&!isNaN(d)?d.toLocaleS
 function PeakMeter({ pct = 0, label }) {
   const t = Math.max(0, Math.min(100, pct)) / 100;
   const x = 4 + t * 24, y = 31 - t * 26; // up the left slope, summit at 100%
-  return <span className="inline-flex items-center gap-2 min-w-0" role="img" aria-label={label || `${pct}% complete`}>
+  return <span className="apex-peak-meter inline-flex items-center gap-2 min-w-0" role="img" aria-label={label || `${pct}% complete`}>
     <svg width="56" height="34" viewBox="0 0 56 34" aria-hidden="true" className="shrink-0">
       <path d="M4 31 L28 5 L40 20 L46 14 L53 31 Z" fill="color-mix(in srgb, var(--text) 10%, transparent)" stroke="var(--border)" strokeLinejoin="round" />
       <path d={`M4 31 L${x} ${y}`} stroke="var(--text)" strokeWidth="2.4" strokeLinecap="round" fill="none" />
@@ -2233,7 +2233,7 @@ function Board({ state, issues, activeSprint, canEdit, patchIssue, openIssue, on
           </button>
         </div>}
 
-      <div className="mt-4 space-y-3">
+      <div className="board-columns-wrap mt-4 space-y-3">
         {activeFilters > 0 && sprintIssues.length === 0 && <div className="glass p-4 text-sm flex flex-wrap items-center gap-3" role="status">
           <p className="mr-auto" style={{ color: "var(--dim)" }}>No matches — no issues in this sprint match the current filters.</p>
           <button type="button" className="btn btn-sm" onClick={() => { setFAssignee(""); setFPriority(""); setFText(""); }}>Clear filters</button>
@@ -2478,16 +2478,16 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
                     onDragStart={(e) => { e.dataTransfer.setData("text/issue-id", i.id); e.dataTransfer.effectAllowed = "move"; setDragId(i.id); }}
                     onDragEnd={() => { setDragId(null); setDropSprint(null); setOverBacklog(false); }}
                     title={canEdit ? "Drag to another sprint or back to the backlog" : undefined}
-                    className={`apex-row ${canEdit ? "apex-draggable" : ""} ${dragId === i.id ? "apex-dragging" : ""} flex items-center gap-2.5 py-2 px-1 rounded-md`}>
+                    className={`apex-row ${canEdit ? "apex-draggable" : ""} ${dragId === i.id ? "apex-dragging" : ""} flex items-center gap-2.5 py-2 px-1 rounded-md apex-sprint-row`}>
                     {canEdit && <span aria-hidden="true" className="apex-grip shrink-0">⠿</span>}
-                    <span className="key w-14 shrink-0" style={{ color: "var(--dim)" }}>{i.key}</span>
-                    <button type="button" className="flex-1 text-left text-sm min-w-0" onClick={() => openIssue(i.id)}
+                    <span className="key apex-row-key w-14 shrink-0" style={{ color: "var(--dim)" }}>{i.key}</span>
+                    <button type="button" className="apex-row-title flex-1 text-left text-sm min-w-0" onClick={() => openIssue(i.id)}
                       aria-label={`Open ${i.key}: ${i.title}`}>
                       <span className="block truncate" title={i.title}>{i.title}</span>
                     </button>
-                    <span className="pill text-xs shrink-0 hidden sm:inline-flex">{statusLabel(i.status)}</span>
-                    <span className="meta text-xs shrink-0" style={{ color: "var(--dim)" }}>{ptsLabel(i.points)}</span>
-                    <button type="button" className="btn btn-sm btn-ghost shrink-0" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
+                    <span className="pill apex-row-status text-xs shrink-0">{statusLabel(i.status)}</span>
+                    <span className="meta apex-row-pts text-xs shrink-0" style={{ color: "var(--dim)" }}>{ptsLabel(i.points)}</span>
+                    <button type="button" className="btn btn-sm btn-ghost apex-row-action shrink-0" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
                       aria-label={`Move ${i.key} back to backlog`}
                       onClick={() => patchIssue(i.id, { sprintId: null }, `${i.key} returned to backlog`)}>
                       To backlog
@@ -2580,12 +2580,12 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setDragId(null); const did = e.dataTransfer.getData("text/issue-id"); const dragged = issues.find((i) => i.id === did); if (dragged && dragged.sprintId) patchIssue(did, { sprintId: null }, `${dragged.key} returned to backlog`); else reorder(did, issue.id); }}
               title={canEdit ? "Drag to reprioritise, or up into a sprint to plan it" : undefined}
-              className={`apex-row ${canEdit ? "apex-draggable" : ""} ${dragId === issue.id ? "apex-dragging" : ""} flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2.5`}>
+              className={`apex-row ${canEdit ? "apex-draggable" : ""} ${dragId === issue.id ? "apex-dragging" : ""} flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2.5 apex-backlog-row`}>
               {canEdit && <span aria-hidden="true" className="apex-grip shrink-0">⠿</span>}
               <input type="checkbox" aria-label={`Select ${issue.key}`} checked={selected.includes(issue.id)}
                 onChange={() => toggle(issue.id)} className="w-4 h-4 shrink-0" />
-              <span className="key w-14 shrink-0" style={{ color: "var(--dim)" }}>{issue.key}</span>
-              <button type="button" className="flex-1 text-left text-sm font-medium min-w-[150px]"
+              <span className="key apex-row-key w-14 shrink-0" style={{ color: "var(--dim)" }}>{issue.key}</span>
+              <button type="button" className="apex-row-title flex-1 text-left text-sm font-medium min-w-[150px]"
                 onClick={() => openIssue(issue.id)} aria-label={`Open ${issue.key}: ${issue.title}`}>
                 <span className="block truncate" title={issue.title}>{issue.title}</span>
                 {(issue.epic || issue.assignee) && <span className="block text-xs font-normal truncate" style={{ color: "var(--dim)" }}>
@@ -2599,7 +2599,7 @@ function Backlog({ state, issues, canEdit, update, patchIssue, openIssue, setToa
               <button type="button" className="btn btn-sm btn-ghost !px-2 shrink-0" disabled={!canEdit || idx === backlogAll.length - 1} title={!canEdit ? "Viewer/guest role is read-only" : idx === backlogAll.length - 1 ? "Already at the bottom" : "Move down"}
                 aria-label={`Move ${issue.key} down`} onClick={() => moveBy(issue.id, 1)}>↓</button>
               <select aria-label={`Plan ${issue.key} into sprint`} value="" disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
-                className="!py-1 text-xs max-w-[130px] shrink-0"
+                className="apex-row-plan !py-1 text-xs max-w-[130px] shrink-0"
                 onChange={(e) => { const sp = stack.find((x) => x.id === e.target.value); if (sp) planInto([issue.id], sp); }}>
                 <option value="">To sprint…</option>
                 {stack.map((sp) => <option key={sp.id} value={sp.id}>{sprintOptionLabel(sp)}</option>)}
@@ -2709,13 +2709,13 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
       <div id="apex-issue-results" tabIndex={-1} className="glass mt-3 divide-y" style={{ borderColor: "var(--border)" }} aria-label={`Issue results, ${Math.min(visible, rows.length)} of ${rows.length} shown`}>
         {rows.slice(0, visible).map((issue, idx) => <div
     key={issue.id}
-    className="flex items-center gap-2.5 px-3 py-2.5"
+    className="apex-issues-row flex items-center gap-2.5 px-3 py-2.5"
     style={idx === cursor ? { background: "var(--chrome-active)" } : void 0}
   >
-            <span className="key w-14 shrink-0" style={{ color: "var(--dim)" }}>{issue.key}</span>
+            <span className="key apex-row-key w-14 shrink-0" style={{ color: "var(--dim)" }}>{issue.key}</span>
             <button
     type="button"
-    className="flex-1 text-left text-sm font-medium min-w-0"
+    className="apex-row-title flex-1 text-left text-sm font-medium min-w-0"
     onClick={() => {
       setCursor(idx);
       openIssue(issue.id);
@@ -2731,13 +2731,13 @@ function Issues({ state, issues, filter, setFilter, openIssue, canEdit, patchIss
             <span className="meta text-xs hidden sm:inline" style={{ color: priColor[issue.priority] }}>
               {issue.priority}
             </span>
-            <span className="meta text-xs" style={{ color: "var(--dim)" }}>{ptsLabel(issue.points)}</span>
+            <span className="meta apex-row-pts text-xs" style={{ color: "var(--dim)" }}>{ptsLabel(issue.points)}</span>
             <select
     aria-label={`Status of ${issue.key}${canEdit ? "" : " (read-only role)"}`}
     title={canEdit ? undefined : "Viewer/guest role is read-only"}
     value={issue.status}
     disabled={!canEdit} title={canEdit ? undefined : "Viewer/guest role is read-only"}
-    className="!py-1 text-xs"
+    className="apex-row-status-select !py-1 text-xs"
     onChange={(e) => patchIssue(
       issue.id,
       { status: e.target.value },
@@ -4358,7 +4358,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
   const detailText=(d)=>{ if(!d||typeof d!=="object")return ""; return Object.entries(d).filter(([k])=>!["email"].includes(k)).map(([k,v])=>`${k.replaceAll("_"," ")}: ${Array.isArray(v)?v.join(", "):typeof v==="object"?JSON.stringify(v):v}`).join(" · "); };
   const auditRows=auditRowsAll.filter(r=>(auditFilter==="all"||r.action===auditFilter)&&(!auditQuery||JSON.stringify(r).toLowerCase().includes(auditQuery.toLowerCase())));
   return <div className="mt-3 space-y-3">
-    <div className="grid lg:grid-cols-2 gap-3 items-start">
+    <div className="apex-settings-pair grid lg:grid-cols-2 gap-3 items-start">
       <OnboardingChecklist state={{ ...state, settings: form }} go={go} isAdmin={isAdmin} />
       <HelpLinks />
     </div>
@@ -4457,7 +4457,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
       </p>
     </section>
 
-    <div className="grid lg:grid-cols-2 gap-3 items-start">
+    <div className="apex-settings-pair grid lg:grid-cols-2 gap-3 items-start">
       <section id="apex-data" className="glass p-4" aria-label="Export and delete workspace" style={{scrollMarginTop:150}}>
         <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">Data</h2><span className="pill">{synced ? "Live" : "Demo · this browser"}</span></div>
         <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
@@ -4486,7 +4486,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
           <button type="button" className="btn btn-sm ml-auto" disabled={auditLoading} onClick={loadAudit}>{auditLoading?"Loading…":"Refresh"}</button>
         </div>
         {auditNote && <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>{auditNote}</p>}
-        <div className="flex flex-wrap gap-2 mt-3"><select aria-label="Filter audit by action" value={auditFilter} onChange={e=>setAuditFilter(e.target.value)}><option value="all">All actions</option>{auditActions.map(a=><option key={a} value={a}>{a.replaceAll("_"," ")}</option>)}</select><input aria-label="Search audit log" placeholder="Search actor, issue, detail…" value={auditQuery} onChange={e=>setAuditQuery(e.target.value)} className="flex-1 min-w-40" /></div>
+        <div className="apex-audit-controls flex flex-wrap gap-2 mt-3"><select aria-label="Filter audit by action" value={auditFilter} onChange={e=>setAuditFilter(e.target.value)}><option value="all">All actions</option>{auditActions.map(a=><option key={a} value={a}>{a.replaceAll("_"," ")}</option>)}</select><input aria-label="Search audit log" placeholder="Search actor, issue, detail…" value={auditQuery} onChange={e=>setAuditQuery(e.target.value)} className="flex-1 min-w-40" /></div>
         {auditLoading && auditRows.length === 0 && <p className="text-sm mt-2" role="status" style={{color:"var(--dim)"}}>Loading audit log…</p>}
         <ul className="mt-2 space-y-1.5 max-h-72 overflow-y-auto">
           {auditRows.slice(0, 50).map((r, idx) => <li key={r.id ?? idx} className="text-sm flex flex-wrap gap-x-2">
@@ -4518,7 +4518,7 @@ function SettingsView({ state, update, isAdmin, setToast, resetDemo, go }) {
           <a key={href} href={href} className="btn btn-sm">{label}</a>)}
       </nav>
 
-      <div className="grid lg:grid-cols-2 gap-3 mt-4 items-start">
+      <div className="apex-settings-pair grid lg:grid-cols-2 gap-3 mt-4 items-start">
         <section id="apex-settings-workspace" className="glass p-4" aria-label="Workspace settings" style={{scrollMarginTop:150}}>
           <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">Workspace</h2><span className="pill">{synced ? "Live" : "Demo · this browser"}</span></div>
           <form className="mt-3 space-y-3" onSubmit={(e) => {
