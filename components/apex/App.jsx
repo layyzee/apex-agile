@@ -3797,7 +3797,7 @@ function ApiTokensPanel({ state, setToast }) {
     <h3 className="font-semibold text-sm">Integration API tokens</h3>
     <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
       Two kinds, one scope each. A <strong>create</strong> token lets SpecForge push approved stories and IncidentOps push open follow-up actions into this workspace as issues — the same create token works for both, and it cannot read anything back.
-      A <strong>read</strong> token lets Dependency Radar fetch blocked issues and blocked-by links from this workspace — it cannot create or change anything.
+      A <strong>read</strong> token lets Dependency Radar fetch blocked issues and blocked-by links, and Flow Pulse fetch issue status history, from this workspace — it cannot create or change anything. The same read token works for both.
       Paste the token into the app once; Apex stores only a hash of it.
     </p>
     {shownToken && <div className="mt-3 p-3" role="status" style={{ border: "1px solid var(--border)", borderRadius: 10 }}>
@@ -3814,13 +3814,13 @@ function ApiTokensPanel({ state, setToast }) {
       <div className="flex flex-wrap gap-2 mt-1" role="radiogroup" aria-label="Token kind">
         <label className="text-sm flex items-center gap-1.5">
           <input type="radio" name="token-scope" value="issues:create" checked={scope === "issues:create"}
-            onChange={() => { setScope("issues:create"); if (name === "Dependency Radar") setName("SpecForge / IncidentOps"); }} />
+            onChange={() => { setScope("issues:create"); if (name === "Dependency Radar / Flow Pulse") setName("SpecForge / IncidentOps"); }} />
           Create issues — SpecForge + IncidentOps (cannot read)
         </label>
         <label className="text-sm flex items-center gap-1.5">
           <input type="radio" name="token-scope" value="issues:read" checked={scope === "issues:read"}
-            onChange={() => { setScope("issues:read"); if (name === "SpecForge / IncidentOps") setName("Dependency Radar"); }} />
-          Read dependencies — Dependency Radar (cannot write)
+            onChange={() => { setScope("issues:read"); if (name === "SpecForge / IncidentOps") setName("Dependency Radar / Flow Pulse"); }} />
+          Read issues + history — Dependency Radar + Flow Pulse (cannot write)
         </label>
       </div>
     </fieldset>
@@ -3851,7 +3851,7 @@ function ApiTokensPanel({ state, setToast }) {
         return <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="font-medium">{t.name}</span>
           <span className="pill">{st}</span>
-          <span style={{ color: "var(--dim)" }}>{t.scope === "issues:read" ? "Read dependencies (Dependency Radar)" : "Create issues (SpecForge + IncidentOps)"} · {t.scope} · expires {fmtDate(t.expires_at)} · last used {t.last_used_at ? fmtDate(t.last_used_at) : "never"}</span>
+          <span style={{ color: "var(--dim)" }}>{t.scope === "issues:read" ? "Read issues + history (Dependency Radar + Flow Pulse)" : "Create issues (SpecForge + IncidentOps)"} · {t.scope} · expires {fmtDate(t.expires_at)} · last used {t.last_used_at ? fmtDate(t.last_used_at) : "never"}</span>
           {st === "Active" && (confirmRevokeId === t.id
             ? <span className="ml-auto flex gap-1.5">
                 <button type="button" className="btn btn-sm" style={{ color: "var(--danger)" }} disabled={busy}
@@ -4090,7 +4090,7 @@ function WorkspaceExtras({ state, update, isAdmin, setToast, go }) {
 
     <section id="apex-settings-integrations" className="glass p-4" aria-label="Integrations" style={{scrollMarginTop:150}}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Integrations</h2><span className="pill">{synced ? "SpecForge + IncidentOps + Dependency Radar: token API live" : "SpecForge + IncidentOps + Dependency Radar: sign in to create a token"}</span><span className="mock-badge">GitHub/Slack: Mock</span><span className="pill">GitHub: mock in Setup lab</span><span className="pill">Slack: mock in Setup lab</span>
+        <h2 className="font-semibold">Integrations</h2><span className="pill">{synced ? "SpecForge + IncidentOps + Dependency Radar + Flow Pulse: token API live" : "SpecForge + IncidentOps + Dependency Radar + Flow Pulse: sign in to create a token"}</span><span className="mock-badge">GitHub/Slack: Mock</span><span className="pill">GitHub: mock in Setup lab</span><span className="pill">Slack: mock in Setup lab</span>
       </div>
       <p className="text-sm mt-1" style={{ color: "var(--dim)" }}>
         Honest status: SpecForge can push approved stories and IncidentOps can push open follow-up actions here with an API token{synced ? "" : " once you are signed in to a synced workspace"}. No real GitHub or Slack app is connected and no external events are sent to them; saving a URL below does not connect anything.

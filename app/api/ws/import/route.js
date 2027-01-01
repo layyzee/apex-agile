@@ -3,6 +3,7 @@ import { requireUser, requireMembership } from "../../../../lib/auth/require";
 import { canWrite } from "../../../../lib/roles";
 import { previewImport } from "../../../../lib/csv";
 import { writeAudit } from "../../../../lib/audit";
+import { recordStatusHistory } from "../../../../lib/integrations";
 export const dynamic = "force-dynamic";
 // POST {workspace_id, csv, mapping?, project_key?} commit import to backlog.
 export async function POST(req){
@@ -25,7 +26,10 @@ export async function POST(req){
    const labels=Array.isArray(r.labels)?r.labels.slice(0,8):[];
    const labelSql=`{${labels.map(x=>`"${String(x).replaceAll('"','').slice(0,60)}"`).join(",")}}`;
    try{
-     await sql`insert into issues(workspace_id,project_id,sprint_id,key,title,description,type,status,priority,points,blocked,labels,reporter_user_id,assignee_user_id) values(${ws},${p.id},null,${key},${r.title},${r.description||"Imported from CSV."},${["story","bug","task","epic"].includes(r.type)?r.type:"story"},${r.status||"todo"},${["critical","high","medium","low"].includes(r.priority)?r.priority:"medium"},${r.points},false,${labelSql}::text[],${user.id},${user.id})`;
+     const ins=await sql`insert into issues(workspace_id,project_id,sprint_id,key,title,description,type,status,priority,points,blocked,labels,reporter_user_id,assignee_user_id) values(${ws},${p.id},null,${key},${r.title},${r.description||"Imported from CSV."},${["story","bug","task","epic"].includes(r.type)?r.type:"story"},${r.status||"todo"},${["critical","high","medium","low"].includes(r.priority)?r.priority:"medium"},${r.points},false,${labelSql}::text[],${user.id},${user.id}) returning id,status`;
+     // Imported status is recorded as arriving now, source 'import' —
+     // never backdated to the source system's history.
+     await recordStatusHistory({workspaceId:ws,issueId:ins[0].id,issueKey:key,fromStatus:null,toStatus:ins[0].status,source:"import",actorUserId:user.id});
      imported++; keys.push(key);
    }catch(e){ if(e?.code!=="23505") throw e; }
  }

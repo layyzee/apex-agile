@@ -219,3 +219,24 @@ create table if not exists issue_links (
   check (issue_id <> blocked_by_issue_id)
 );
 create index if not exists idx_issue_links_blocker on issue_links(workspace_id, blocked_by_issue_id);
+
+-- Status history for Flow Pulse (lib/integrations.js also creates these
+-- lazily). Recording starts at ship; no backfill. issue_history_meta is
+-- the per-workspace baseline marker (history_since).
+create table if not exists issue_status_history (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  issue_id uuid not null references issues(id) on delete cascade,
+  issue_key text not null,
+  from_status text,
+  to_status text not null,
+  source text not null default 'apex',
+  actor_user_id text,
+  changed_at timestamptz not null default now()
+);
+create index if not exists idx_issue_history_ws_time on issue_status_history(workspace_id, changed_at);
+create index if not exists idx_issue_history_issue on issue_status_history(issue_id, changed_at);
+create table if not exists issue_history_meta (
+  workspace_id uuid primary key references workspaces(id) on delete cascade,
+  history_since timestamptz not null default now()
+);
